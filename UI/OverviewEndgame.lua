@@ -356,7 +356,8 @@ function UI.BuildOverviewEndgame(panel)
   function view:Refresh()
     local settings = ns.Settings()
     local windowDays = settings.activityDays
-    local members = ns.Roster.Members()
+    -- the ranks the overview's rank filter keeps (UI/TabOverview.lua), like the level view
+    local members = UI.OverviewMembers()
     local guild = ns.GuildData()
     local activity = ns.GameActivity.Get()
     local summary = activity.summary
@@ -443,8 +444,8 @@ function UI.BuildOverviewEndgame(panel)
       block.Count:SetText(#entry.killers .. GREY .. " / " .. entry.readings .. "|r")
     end
 
-    online:Fill(ns.Census.Compute(members, false).activity)
-    changes:Fill()
+    online:Fill(ns.Census.Compute(members, windowDays).activity, windowDays)
+    changes:Fill(windowDays)
     self:Layout()
   end
 

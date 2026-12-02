@@ -108,10 +108,11 @@ function UI.OverviewOnlineBox(parent)
   title:SetPoint("TOPLEFT", 10, -8)
   local hint = W.Text(box, "GameFontDisableSmall", L.ACTIVITY_HINT)
   hint:SetPoint("LEFT", title, "RIGHT", 8, 0)
+  box.Hint = hint
   box.Rows = {}
   for bucket = 1, #ns.Census.ACTIVITY do
     local row = W.BarRow(box, 110)
-    row:SetScript("OnClick", function() UI.OverviewDrill({ activity = bucket }) end)
+    row:SetScript("OnClick", function() UI.OverviewDrill({ activity = bucket, activeDays = ns.Settings().activityDays or nil }) end)
     box.Rows[bucket] = row
   end
   function box:Arrange(height)
@@ -122,7 +123,9 @@ function UI.OverviewOnlineBox(parent)
       row:SetPoint("RIGHT", self, "RIGHT", -10, 0)
     end
   end
-  function box:Fill(counts)
+  -- windowDays: the overview's time window (nil: all members), named in the hint
+  function box:Fill(counts, windowDays)
+    self.Hint:SetText(windowDays and L.ACTIVITY_HINT_WINDOW:format(windowDays) or L.ACTIVITY_HINT)
     local max = 1
     for _, count in ipairs(counts) do max = math.max(max, count) end
     for bucket, row in ipairs(self.Rows) do
@@ -141,6 +144,7 @@ function UI.OverviewChangesBox(parent)
   local box = W.Box(parent)
   local title = W.Text(box, "GameFontNormal", L.CHANGES:format(CHANGE_DAYS))
   title:SetPoint("TOPLEFT", 10, -8)
+  box.Title = title
   box.Summary = W.Text(box, "GameFontDisableSmall")
   box.Summary:SetPoint("LEFT", title, "RIGHT", 8, 0)
   box.List = W.ScrollList(box, 18, function(row)
@@ -174,8 +178,17 @@ function UI.OverviewChangesBox(parent)
   box.List:SetPoint("BOTTOMRIGHT", -28, 8)
   box.Empty = W.Text(box, "GameFontDisable", L.CHANGES_EMPTY)
   box.Empty:SetPoint("TOPLEFT", 12, -32)
-  function box:Fill()
-    local list = ns.Census.Changes(GuildEvents(), CHANGE_DAYS)
+  -- windowDays: the overview's time window (false/nil: the whole log); members of ranks left out of the
+  -- overview are left out here too (those gone have no rank any more and stay)
+  function box:Fill(windowDays)
+    local days = windowDays or math.huge
+    self.Title:SetText(windowDays and L.CHANGES:format(windowDays) or L.CHANGES_ALL)
+    local out = ns.Settings().overviewRanks
+    local list = {}
+    for _, change in ipairs(ns.Census.Changes(GuildEvents(), days)) do
+      local m = ns.Roster.Find(change.name)
+      if not (m and type(out) == "table" and out[m.rankIndex]) then list[#list + 1] = change end
+    end
     local joins, gone = 0, 0
     for _, change in ipairs(list) do
       if change.kind == "join" then joins = joins + 1 else gone = gone + 1 end
@@ -588,8 +601,8 @@ local function Build(panel)
       row.Count:SetText(count .. (best and ("|cff999999" .. ns.L.SEP .. best .. "|r") or ""))
     end
 
-    activity:Fill(r.activity)
-    changes:Fill()
+    activity:Fill(r.activity, windowDays)
+    changes:Fill(windowDays)
 
     local maxCell = 1
     for _, row in pairs(r.matrix) do

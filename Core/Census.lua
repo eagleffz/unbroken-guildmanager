@@ -64,9 +64,10 @@ function Census.Compute(members, windowDays, profsOf, ranksOf)
   local levelSum = 0
   for _, m in ipairs(members) do
     if m.online then result.online = result.online + 1 end
-    local bucket = Census.ActivityBucket(m)
-    result.activity[bucket] = result.activity[bucket] + 1
     if Census.IsActive(m, windowDays) then
+      -- (the last online buckets too follow the time window: the overview's filter counts everywhere)
+      local bucket = Census.ActivityBucket(m)
+      result.activity[bucket] = result.activity[bucket] + 1
       result.active = result.active + 1
       levelSum = levelSum + (tonumber(m.level) or 0)
       if m.classFile then result.classes[m.classFile] = (result.classes[m.classFile] or 0) + 1 end
