@@ -1,0 +1,15 @@
+package-as: UnbrokenGuildmanager
+
+enable-nolib-creation: no
+
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
+
+# LICENSE, NOTICE.md, README.md and CHANGELOG.md stay in the package (the GPL wants the license text
+# in every copy handed on)
+ignore:
+  - .github
+  - .gitignore
+  - DEPLOY.md
+  - PRODUCT.md

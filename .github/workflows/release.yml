@@ -1,0 +1,32 @@
+# Builds the addon zip on a version tag (v1.0.1 ...), makes a GitHub release with it and, once the
+# repository variable CURSEFORGE_PROJECT_ID is set, uploads it to CurseForge. See DEPLOY.md.
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      CF_API_KEY: ${{ secrets.CF_API_KEY }}
+      GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Package, GitHub release and CurseForge upload
+        if: ${{ vars.CURSEFORGE_PROJECT_ID != '' }}
+        uses: BigWigsMods/packager@v2
+        with:
+          args: -p ${{ vars.CURSEFORGE_PROJECT_ID }}
+
+      - name: Package and GitHub release only (no CurseForge project yet)
+        if: ${{ vars.CURSEFORGE_PROJECT_ID == '' }}
+        uses: BigWigsMods/packager@v2

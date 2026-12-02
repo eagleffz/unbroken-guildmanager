@@ -1,0 +1,36 @@
+# Notice of changes (GNU GPL v3, section 5)
+
+Unbroken Guildmanager is a modified version of **Guildy 1.23.0** by **Conoar**
+(https://github.com/svengabr/Guildy), licensed under the GNU General Public License v3.0 or later.
+Unbroken Guildmanager is released under the same license (see [LICENSE](LICENSE)).
+
+## 2026-12-02 · version 1.0.0
+
+**Changed in every Lua file, the TOC and the texts** (outside `Libs/`):
+
+- Renamed from Guildy to Unbroken Guildmanager: folder and TOC `UnbrokenGuildmanager`, saved variables
+  `UnbrokenGMDB`, globals and frame names `UnbrokenGM…`, slash command `/ugm`, texture paths, addon
+  message prefixes `UNBRKGM` and `UNBRKGMDKP`, the name in the texts ("Guildmanager").
+
+**Changed files** (beyond the renaming):
+
+- `Core/API.lua` (member column API: `RegisterMemberColumn`, `TalentSpec`)
+- `Core/Search.lua` (sort values of added columns)
+- `Core/Census.lua` (level brackets 50-59 and 60)
+- `UI/TabMembers.lua` (columns of plugins, time windows)
+- `UI/TabOverview.lua` (rank filter, roles box, time window dropdown with 3 and 7 days)
+- `Locales/*.lua` (texts)
+- `UnbrokenGuildmanager.toc` (name, version, files)
+
+**New files:**
+
+- `Core/DKP.lua`, `Core/RaidGroups.lua`
+- `Game/DKP.lua`, `Game/DKPDemo.lua`, `Game/RaidGroups.lua`
+- `UI/TabDKP.lua`, `UI/DKPWindows.lua`, `UI/DKPSounds.lua`, `UI/DKPHud.lua`, `UI/DKPTrade.lua`,
+  `UI/RaidGroups.lua`
+- `Locales/DKP.lua`
+- `Plugins/SpecColumn.lua` (formerly the separate plugin Guildy_Spec)
+- `NOTICE.md`, `DEPLOY.md`, `.pkgmeta`, `.github/workflows/release.yml`, `.gitignore`
+
+The professions tab and recipe sharing were reworked in the same period (recipe database view, own
+recipe books only); those changes are part of the files listed above and of the Guildy files they touch.
