@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.8 (2026-12-03)
+
+- Member list: every column shows from the start ("Member for", "Spec" and the plugin columns too); hide what you don't want with Customize, x. Columns you hid yourself stay hidden.
+
 ## 1.1.7 (2026-12-03)
 
 - Raid groups window: "Save" button beside "Delete" (name and date as typed, sent to the guild).

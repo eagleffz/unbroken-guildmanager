@@ -31,8 +31,9 @@ local X_FROM = 60 -- a heading at least this wide has room for its x while custo
 -- The columns the player can hide (settings.memberColumns[key] = false); level and name always stay.
 -- The last column that shows reaches to the right edge, whatever its width.
 UI.MEMBER_COLUMNS = { "rank", "ilvl", "score", "zone", "lastOnline", "joined", "guildy", "note", "officerNote" }
--- The columns that only show once the player adds them (settings.memberColumns[key] = true)
-local OPTIONAL = { joined = true }
+-- The columns that only show once the player adds them (settings.memberColumns[key] = true). None since
+-- 1.1.8: every column shows from the start (also those of plugins), the player hides what they do not want.
+local OPTIONAL = {}
 local function ColumnOff(key)
   local chosen = ns.Settings().memberColumns
   if OPTIONAL[key] then return not (type(chosen) == "table" and chosen[key] == true) end
@@ -135,7 +136,7 @@ local function AddExtColumns()
       EXT[ext.key] = ext
       COLUMNS[#COLUMNS + 1] = { key = ext.key, width = ext.width, desc = ext.desc }
       UI.MEMBER_COLUMNS[#UI.MEMBER_COLUMNS + 1] = ext.key
-      if ext.optional then OPTIONAL[ext.key] = true end
+      -- (ext.optional: no longer hidden at first, every column shows from the start)
       if ext.sort then
         local failed
         ns.Search.extraGetters[ext.key] = function(m)
