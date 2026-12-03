@@ -1,12 +1,13 @@
 # Changelog
 
-## Unreleased
+## 1.1.0 (2026-12-03)
 
 - Overview: the time window and rank filter apply to every chart.
 - Rolls: the "+1" rule for main spec rolls (fewer items this raid first, a DKP setting, on by default); items won this raid shown beside the names in the loot master, roll and bid windows.
 - DKP full wipe: an officer requests it on the management tab, two more officers approve in a popup ("X wants to start a fullwipe"), then all DKP data (balances, ledger, settings, running raid) is deleted on every client, also on those that were offline; old data can no longer come back through the sync. Raid groups stay. Demo: `/dkp demo wipe`.
 - Management tab (officers and higher only, hidden for everyone else): DKP data (stats, sync now, decay, reset, full wipe with request status and the last wipe). The DKP tab's settings button leads there; the old settings dialog is gone, so the DKP rules keep their stored values (or the defaults) for now.
 - Main & alts by hand: every player sets the main and the alts of their own characters, officers those of anyone ("Edit" at the family on the character page, `/ugm twinks [name]`). Set by hand counts before guild notes and shared character lists; shared with the guild over the DKP sync and kept on a full wipe. DKP stay with each character.
+- Profile tab (every player): the own Discord name (shared with the guild, shown on the character page beside the family; one per player, kept with the main), main & alts of the own characters, characters on this account, options.
 
 ## 1.0.0 (2026-12-02) · Unbroken Guildmanager
 

@@ -60,9 +60,12 @@ local function Heading(parent, text, anchor, y)
   return heading
 end
 
-local function Build()
+local panels = {}
+
+-- The controls, built into win (the window, or a box on the profile tab, UI/TabProfile.lua): the room
+-- below 32 px from its top. Returns win with win:Select(name) and win:Refresh().
+function T.Panel(win)
   local L = ns.L
-  win = Window()
 
   -- the character shown
   local label = W.Text(win, "GameFontHighlightSmall", L.TWINK_CHAR)
@@ -71,11 +74,11 @@ local function Build()
   win.Who:SetPoint("LEFT", label, "RIGHT", 10, 0)
   win.Who:SetScript("OnEnterPressed", function(self)
     self:ClearFocus()
-    T.Open(self:GetText())
+    win:Select(self:GetText())
   end)
-  win.ShowButton = W.Button(win, L.TWINK_SHOW, function() T.Open(win.Who:GetText()) end, 70, { small = true })
+  win.ShowButton = W.Button(win, L.TWINK_SHOW, function() win:Select(win.Who:GetText()) end, 70, { small = true })
   win.ShowButton:SetPoint("LEFT", win.Who, "RIGHT", 6, 0)
-  win.Me = W.Button(win, L.TWINK_ME, function() T.Open(ns.PlayerName()) end, 60, { small = true })
+  win.Me = W.Button(win, L.TWINK_ME, function() win:Select(ns.PlayerName()) end, 60, { small = true })
   win.Me:SetPoint("LEFT", win.ShowButton, "RIGHT", 4, 0)
 
   win.State = W.Text(win, "GameFontHighlightSmall")
@@ -125,7 +128,7 @@ local function Build()
     row.Remove:SetHeight(18)
     W.Tooltip(row.Remove, L.TWINK_REMOVE, L.TWINK_REMOVE_TIP)
     row:EnableMouse(true)
-    row:SetScript("OnMouseUp", function(self) if self.name then T.Open(self.name) end end)
+    row:SetScript("OnMouseUp", function(self) if self.name then win:Select(self.name) end end)
   end, function(row, item)
     row.name = item.m.name
     row.Remove.name = item.m.name
@@ -157,6 +160,11 @@ local function Build()
   hint:SetPoint("RIGHT", -14, 0)
   hint:SetJustifyH("LEFT")
   hint:SetWordWrap(true)
+
+  win.Select = T.Select
+  win.Refresh = T.RefreshPanel
+  panels[#panels + 1] = win
+  return win
 end
 
 -- What set a link, for the lines: "set by X on date"
@@ -164,8 +172,19 @@ local function SetBy(link)
   return ns.L.TWINK_SET_BY:format(Colored(link.by), DateText(link.ts))
 end
 
-function T.Refresh()
-  if not win or not win:IsShown() then return end
+-- Shows character name in a panel
+function T.Select(win, name)
+  name = ns.Names.Trim and ns.Names.Trim(name or "") or (name or "")
+  if name == "" then name = ns.PlayerName() end
+  local m = ns.Roster.Find(name)
+  win.name = m and m.name or name
+  win.Who:SetText(win.name)
+  win.Who:ClearFocus()
+  win:Refresh()
+end
+
+function T.RefreshPanel(win)
+  if not win:IsVisible() then return end
   local L = ns.L
   local GT = ns.GameTwinks
   local m = ns.Roster.Find(win.name or "")
@@ -218,21 +237,23 @@ function T.Refresh()
   win.Add:SetEnabled(true) -- the rights depend on the name typed; Set says why not
 end
 
+-- The window, on character name (default: the player's own)
 function T.Open(name)
-  if not win then Build() end
-  name = ns.Names.Trim and ns.Names.Trim(name or "") or (name or "")
-  if name == "" then name = ns.PlayerName() end
-  local m = ns.Roster.Find(name)
-  win.name = m and m.name or name
-  win.Who:SetText(win.name)
-  win.Who:ClearFocus()
+  if not win then
+    win = Window()
+    T.Panel(win)
+  end
   win:Show()
-  T.Refresh()
+  win:Select(name)
 end
 
 function T.Toggle(name)
   if win and win:IsShown() and not name then win:Hide() return end
   T.Open(name)
+end
+
+function T.Refresh()
+  for _, panel in ipairs(panels) do panel:Refresh() end
 end
 
 for _, event in ipairs({ "TWINKS", "FAMILY", "ROSTER" }) do

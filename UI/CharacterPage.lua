@@ -801,6 +801,12 @@ local function Build()
   -- column: family, upgrades, professions
   local family = Section(right, L.FAMILY)
   page.Family = family
+  -- the player's Discord name (Game/Profile.lua) beside the heading; the right end holds "Edit"
+  family.Note:ClearAllPoints()
+  family.Note:SetPoint("LEFT", family.Title, "RIGHT", 10, 0)
+  family.Note:SetJustifyH("LEFT")
+  family.Note:SetWordWrap(false)
+  family.Note:SetWidth(170)
   family.Empty = W.Text(family, "GameFontDisableSmall", L.FAMILY_EMPTY)
   family.Empty:SetPoint("TOPLEFT", 12, -30)
   family.Empty:SetPoint("RIGHT", -12, 0)
@@ -1397,7 +1403,8 @@ local function Build()
     family.More:ClearAllPoints()
     family.More:SetPoint("TOPLEFT", 12, -28 - shown * LINE_H - 2)
     family.More:SetText(#list > shown and L.FAMILY_MORE:format(#list - shown) or "")
-    family.Note:SetText("")
+    local discord = ns.GameProfile and ns.GameProfile.Discord(m.name)
+    family.Note:SetText(discord and ("|A:UI-ChatIcon-Discord:0:0|a |cff7289da" .. discord .. "|r") or "")
     local own = db and db.ownChars
     local mine = own ~= nil and own[m.key] ~= nil
     for _, other in ipairs(list) do mine = mine or (own ~= nil and own[other.key] ~= nil) end
@@ -1940,6 +1947,7 @@ local function Build()
   end)
   ns.On("PROFS", function() page:Schedule() end)
   ns.On("FAMILY", function() page:Schedule() end)
+  ns.On("PROFILE", function() page:Schedule() end)
 end
 
 -- Open the character page of roster member m (left click on a member anywhere)

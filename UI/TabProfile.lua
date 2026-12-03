@@ -1,0 +1,147 @@
+-- Profile tab: what every player sets for themselves and tells the guild.
+--   Discord:      the player's Discord name (Game/Profile.lua), one for all their characters
+--   Main & alts:  the main and the alts of their characters (UI/Twinks.lua's panel, Game/Twinks.lua)
+--   More:         the characters on this account and the own options (UI/Options.lua)
+local _, ns = ...
+local W = ns.Widgets
+local UI = ns.UI
+
+local DISCORD_W = 340
+local TWINKS_W = 420
+
+local function DateText(ts)
+  if type(ts) ~= "number" or ts <= 0 then return "?" end
+  return date("%d.%m.%Y", ts)
+end
+
+local function Colored(name)
+  local m = name and ns.Roster.Find(name)
+  return m and W.ClassName(m.name, m.classFile) or (name or "?")
+end
+
+-- A titled box: title top left, a hairline under it
+local function Section(parent, title)
+  local box = W.Box(parent)
+  box.Heading = W.Text(box, "GameFontNormal", title)
+  box.Heading:SetPoint("TOPLEFT", 12, -10)
+  local rule = box:CreateTexture(nil, "ARTWORK")
+  rule:SetHeight(1)
+  rule:SetPoint("TOPLEFT", 10, -28)
+  rule:SetPoint("TOPRIGHT", -10, -28)
+  rule:SetColorTexture(W.GOLD[1], W.GOLD[2], W.GOLD[3], 0.25)
+  return box
+end
+
+local function Wrapped(parent, font, text)
+  local line = W.Text(parent, font, text)
+  line:SetPoint("RIGHT", -14, 0)
+  line:SetJustifyH("LEFT")
+  line:SetWordWrap(true)
+  return line
+end
+
+local function Build(panel)
+  local L = ns.L
+  local P = ns.GameProfile
+  local view = {}
+
+  local page = W.Page(panel)
+  view.Hint = page:Fill(W.Text(page.Bar, "GameFontDisableSmall", L.PROFILE_HINT))
+  local body = page.Body
+
+  -- Discord ------------------------------------------------------------------------------------------
+  local discord = Section(body, L.PROFILE_DISCORD)
+  discord:SetPoint("TOPLEFT", 0, 0)
+  discord:SetPoint("BOTTOMLEFT", 0, 0)
+  discord:SetWidth(DISCORD_W)
+  local info = Wrapped(discord, "GameFontHighlightSmall", L.PROFILE_DISCORD_INFO)
+  info:SetPoint("TOPLEFT", 14, -40)
+  local label = W.Text(discord, "GameFontHighlightSmall", L.PROFILE_DISCORD_NAME)
+  label:SetPoint("TOPLEFT", info, "BOTTOMLEFT", 0, -14)
+  view.Discord = W.EditBox(discord, 200)
+  view.Discord:SetMaxLetters(P.MAX_DISCORD)
+  view.Discord:SetPoint("TOPLEFT", label, "BOTTOMLEFT", 6, -6)
+  view.Discord:HookScript("OnTextChanged", function(_, user) if user then view:RefreshDiscord() end end)
+  local function Save()
+    local ok, why = P.SetDiscord(view.Discord:GetText())
+    view.Discord:ClearFocus()
+    if ok then
+      local name = P.Discord(ns.PlayerName())
+      ns.Print(name and L.PROFILE_DISCORD_SAVED:format(name) or L.PROFILE_DISCORD_CLEARED)
+    else
+      ns.Print(L["TWINK_ERR_" .. tostring(why):upper()] or tostring(why))
+    end
+    view:RefreshDiscord(true)
+  end
+  view.Discord:SetScript("OnEnterPressed", Save)
+  view.Save = W.Button(discord, L.DKP_SAVE, Save, 90, { small = true })
+  view.Save:SetPoint("LEFT", view.Discord, "RIGHT", 8, 0)
+  view.Clear = W.Button(discord, L.PROFILE_DISCORD_CLEAR, function()
+    view.Discord:SetText("")
+    Save()
+  end, 90, { small = true })
+  view.Clear:SetPoint("TOPLEFT", view.Discord, "BOTTOMLEFT", -6, -6)
+  view.DiscordState = Wrapped(discord, "GameFontDisableSmall")
+  view.DiscordState:SetPoint("TOPLEFT", view.Clear, "BOTTOMLEFT", 2, -10)
+  view.DiscordState:SetSpacing(3)
+
+  -- more: the characters on this account, the own options
+  local moreTitle = W.Text(discord, "GameFontNormal", L.PROFILE_MORE)
+  moreTitle:SetPoint("TOPLEFT", view.DiscordState, "BOTTOMLEFT", 0, -24)
+  local chars = W.Button(discord, L.PROFILE_ACCOUNT, function() UI.ShowOptions("members") end, 200, { small = true })
+  chars:SetPoint("TOPLEFT", moreTitle, "BOTTOMLEFT", -2, -8)
+  W.Tooltip(chars, L.PROFILE_ACCOUNT, L.OPTIONS_PLAYERS_TIP)
+  local options = W.Button(discord, L.PROFILE_OPTIONS, function() UI.ShowOptions() end, 200, { small = true })
+  options:SetPoint("TOPLEFT", chars, "BOTTOMLEFT", 0, -6)
+
+  -- main & alts --------------------------------------------------------------------------------------
+  local twinks = Section(body, L.TWINK_TITLE)
+  twinks:SetPoint("TOPLEFT", discord, "TOPRIGHT", W.GAP, 0)
+  twinks:SetPoint("BOTTOMLEFT", discord, "BOTTOMRIGHT", W.GAP, 0)
+  twinks:SetWidth(TWINKS_W)
+  view.Twinks = UI.Twinks.Panel(twinks)
+
+  -- the field as stored (not while the player types, unless force)
+  function view:RefreshDiscord(force)
+    local stored = P.Discord(ns.PlayerName()) or ""
+    if force or not self.Discord:HasFocus() and not self.typing then self.Discord:SetText(stored) end
+    local typed = P.CleanDiscord(self.Discord:GetText()) or ""
+    self.Save:SetEnabled(typed ~= stored)
+    self.Clear:SetEnabled(stored ~= "")
+    local lines = {}
+    local mainKey = P.MainKey(ns.PlayerName())
+    local main = ns.Roster.Find(mainKey)
+    if main and main.key ~= ns.Names.Key(ns.PlayerName()) then
+      lines[#lines + 1] = L.PROFILE_DISCORD_MAIN:format(Colored(main.name))
+    else
+      lines[#lines + 1] = L.PROFILE_DISCORD_ALL
+    end
+    local rec = P.Mine()
+    if rec and rec.d ~= "" then lines[#lines + 1] = L.TWINK_SET_BY:format(Colored(rec.by), DateText(rec.ts)) end
+    self.DiscordState:SetText(table.concat(lines, "\n"))
+  end
+
+  function view:Refresh()
+    if not panel:IsVisible() then return end
+    self:RefreshDiscord()
+    if not self.twinksShown then
+      self.twinksShown = true
+      self.Twinks:Select(ns.PlayerName())
+    else
+      self.Twinks:Refresh()
+    end
+  end
+
+  function view:OnShow()
+    self:RefreshDiscord(true)
+  end
+
+  for _, event in ipairs({ "PROFILE", "TWINKS", "FAMILY" }) do
+    ns.On(event, function() view:Refresh() end)
+  end
+
+  return view
+end
+
+-- every player
+UI.RegisterTab("profile", 10.6, "TAB_PROFILE", Build)
