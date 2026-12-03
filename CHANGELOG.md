@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.9 (2026-12-03)
+
+- Fixed: the member tooltip lost its icons (race, class, spec, professions) and its gold rules with EllesmereUI's skin; they now sit on a layer of their own the skin leaves alone.
+
 ## 1.1.8 (2026-12-03)
 
 - Member list: every column shows from the start ("Member for", "Spec" and the plugin columns too); hide what you don't want with Customize, x. Columns you hid yourself stay hidden.

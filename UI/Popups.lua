@@ -273,6 +273,11 @@ local function Tip()
   if tip then return tip end
   tip = W.FloatingPanel(W.Box(UIParent))
   tip:Hide()
+  -- the icons and rules on a layer of their own above the panel: a skin that paints the panel (EllesmereUI's
+  -- flat panel fades the textures a box holds) leaves them alone
+  tip.Art = ns.CreateFrame("Frame", nil, tip)
+  tip.Art:SetAllPoints()
+  tip.Art:SetFrameLevel(tip:GetFrameLevel() + 2)
   tip.texts, tip.icons, tip.rules = { used = 0 }, { used = 0 }, { used = 0 }
   -- gone with the mouse (or the controller's cursor): callers hide the game's tooltip on leave; this is
   -- the net under that
@@ -316,7 +321,7 @@ end
 
 function Card:Icon(path, size, atlas)
   local frame = self.frame
-  local icon = Acquire(frame.icons, function() return frame:CreateTexture(nil, "ARTWORK") end)
+  local icon = Acquire(frame.icons, function() return (frame.Art or frame):CreateTexture(nil, "ARTWORK") end)
   if atlas then
     icon:SetAtlas(atlas)
     icon:SetTexCoord(0, 1, 0, 1)
@@ -370,7 +375,7 @@ function Card:Layout()
   for _, row in ipairs(self.rows) do
     if row.kind == "rule" then
       local rule = Acquire(frame.rules, function()
-        local t = frame:CreateTexture(nil, "ARTWORK")
+        local t = (frame.Art or frame):CreateTexture(nil, "ARTWORK")
         t:SetColorTexture(W.GOLD[1], W.GOLD[2], W.GOLD[3], 0.3)
         t:SetHeight(1)
         return t
