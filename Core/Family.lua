@@ -26,6 +26,8 @@ function Family.ValidateLink(raw, now)
   if type(raw.ts) ~= "number" or raw.ts <= 0 or raw.ts ~= math.floor(raw.ts) or (now and raw.ts > now + 86400) then return nil end
   if type(raw.by) ~= "string" or raw.by == "" or #raw.by > 60 then return nil end
   local link = { s = raw.s, ts = raw.ts, by = raw.by }
+  -- the character's name as written (for one outside the guild, whose name the roster can't give)
+  if type(raw.n) == "string" and raw.n ~= "" and #raw.n <= 60 and not raw.n:find("|", 1, true) then link.n = raw.n end
   if raw.s == "alt" then
     if type(raw.m) ~= "string" or raw.m == "" or #raw.m > 60 then return nil end
     link.m = raw.m

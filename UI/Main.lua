@@ -370,6 +370,27 @@ local function Build()
     frame.OptionsButton:SetFrameLevel(frame:GetFrameLevel() + 510)
   end
 
+  -- sync now, left of the cog: the own summaries go out at once (the guild data and the DKP channel:
+  -- DKP, raid groups, mains & alts, Discord names), whoever has more answers; the member list is asked
+  -- for anew. At most every 15 seconds.
+  local refresh = "Interface\\Buttons\\UI-RefreshButton"
+  frame.SyncButton = W.IconButton(frame, W.TextureExists(refresh) and refresh or cog, 22, function()
+    if UI.lastSyncNow and GetTime() - UI.lastSyncNow < 15 then
+      ns.Print(ns.L.SYNC_NOW_WAIT)
+      return
+    end
+    UI.lastSyncNow = GetTime()
+    if ns.Sync and ns.Sync.SendSummary then ns.SafeCall(ns.Sync.SendSummary) end
+    if ns.GameDKP and ns.GameDKP.SendSummary then ns.SafeCall(ns.GameDKP.SendSummary, true) end
+    local ask = (C_GuildInfo and C_GuildInfo.GuildRoster) or rawget(_G, "GuildRoster")
+    if ask then pcall(ask) end
+    ns.Print(ns.L.SYNC_NOW_DONE)
+  end, ns.L.SYNC_NOW, ns.L.SYNC_NOW_TIP)
+  frame.SyncButton:SetSize(28, 22)
+  frame.SyncButton.Icon:SetSize(14, 14)
+  frame.SyncButton:SetPoint("RIGHT", frame.OptionsButton, "LEFT", -2, 0)
+  frame.SyncButton:SetFrameLevel(frame.OptionsButton:GetFrameLevel())
+
   -- guild emblem in the portrait (Blizzard's own drawing; the grey helmet when the guild has none)
   frame.Emblem = UI.GuildEmblem(frame, 60)
   frame.Emblem:SetPoint("TOPLEFT", -5, 8)

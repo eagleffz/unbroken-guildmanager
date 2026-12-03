@@ -555,6 +555,9 @@ local function Build(panel)
     if ns.Roster.Find(name) then
       items[#items + 1] = { text = L.MENU_CHARACTER, onClick = function() UI.MemberClick(ns.Roster.Find(name)) end }
       items[#items + 1] = { text = L.MENU_WHISPER, onClick = function() UI.DKPWhisper(name) end }
+      if ns.GameTwinks and ns.GameTwinks.MaySet(name, "solo") then
+        items[#items + 1] = { text = L.TWINK_MENU, onClick = function() UI.Twinks.Open(name) end }
+      end
     end
     W.OpenMenu(anchor, items, 220)
   end

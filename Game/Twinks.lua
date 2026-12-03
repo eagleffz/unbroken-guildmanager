@@ -97,10 +97,19 @@ for _, event in ipairs({ "ROSTER", "FAMILY", "TWINKS", "GUILD" }) do
   ns.On(event, function() mainsCache = nil end)
 end
 
--- A character's family: its main (a member) and the twinks of that main ({ member, ... }, by name)
+-- A name from a key ("ran fred" -> "Ran Fred"), for characters outside the guild known by key only
+local function Pretty(key)
+  return (key:gsub("(%S)(%S*)", function(first, rest) return first:upper() .. rest end))
+end
+
+-- A character's family: its main (a member), the twinks of that main in the guild ({ member, ... }, by
+-- name), and its characters outside the guild: { { key, name, link = Link or nil, account = true or
+-- nil }, ... }. Those outside are only shown (the automatic sources take only members); a twink set by
+-- hand to the main is listed with its link, the other characters of this account (when the family is
+-- the player's own) without one, ready to be set.
 function GameTwinks.FamilyOf(name)
   local m = ns.Roster.Find(name)
-  if not m then return nil, {} end
+  if not m then return nil, {}, {} end
   local mains = GameTwinks.Mains()
   local mainKey = mains[m.key] or m.key
   local main = ns.Roster.Find(mainKey) or m
@@ -109,13 +118,33 @@ function GameTwinks.FamilyOf(name)
     if other.key ~= main.key and mains[other.key] == main.key then twinks[#twinks + 1] = other end
   end
   table.sort(twinks, function(a, b) return (a.name or "") < (b.name or "") end)
-  return main, twinks
+
+  local outside, listed = {}, {}
+  local links = Family.ActiveLinks(GameTwinks.Links())
+  for key, link in pairs(links) do
+    if link.s == "alt" and ns.Names.Key(link.m) == main.key and not ns.Roster.Find(key) then
+      outside[#outside + 1] = { key = key, name = link.n or Pretty(key), link = link }
+      listed[key] = true
+    end
+  end
+  -- the account's other characters: when the main is one of them (the player's own family)
+  local own = ns.DB() and ns.DB().ownChars
+  if type(own) == "table" and own[main.key] ~= nil then
+    local player = Family.Player(own, main.key)
+    for key in pairs(own) do
+      if not listed[key] and not ns.Roster.Find(key) and not links[key] and Family.Player(own, key) == player then
+        outside[#outside + 1] = { key = key, name = Pretty(key), account = true }
+      end
+    end
+  end
+  table.sort(outside, function(a, b) return a.name < b.name end)
+  return main, twinks, outside
 end
 
 -- sending ---------------------------------------------------------------------------------------------
 
 local function Wire(key, link)
-  return { k = key, s = link.s, m = link.m, ts = link.ts, by = link.by }
+  return { k = key, s = link.s, m = link.m, n = link.n, ts = link.ts, by = link.by }
 end
 
 local function SendLinks(list)
@@ -133,29 +162,40 @@ end
 -- writing ---------------------------------------------------------------------------------------------
 
 -- Sets the link of character name: s "alt" (twink of main), "main", "solo" or "auto". Returns true, or
--- false and why ("member", "main", "self", "rights").
+-- false and why ("member", "main", "self", "rights"). A character outside the guild can be set as a
+-- twink by hand (or taken back with "auto"); the link counts once it joins the guild. The main must be
+-- in the guild.
 function GameTwinks.Set(name, s, main)
   local data = ns.GameDKP.Data()
   local links = Store(data)
   if not links or not Family.LINK_KINDS[s] then return false, "member" end
   local m = ns.Roster.Find(name)
-  if not m then return false, "member" end
+  local key, shown
+  if m then
+    key, shown = m.key, nil
+  else
+    local normal = ns.Names.Normalize(name or "")
+    if normal == "" or #normal > 60 or normal:find("|", 1, true) then return false, "member" end
+    if s ~= "alt" and s ~= "auto" then return false, "member" end
+    key = ns.Names.Key(normal)
+    shown = normal:gsub("^%l", string.upper)
+  end
   if s == "alt" then
     local mm = main and ns.Roster.Find(main)
     if not mm then return false, "main" end
-    if mm.key == m.key then return false, "self" end
+    if mm.key == key then return false, "self" end
     main = mm.name
   else
     main = nil
   end
-  local old = links[m.key]
-  local link = { s = s, m = main, by = ns.PlayerName(),
+  local old = links[key]
+  local link = { s = s, m = main, n = shown or (type(old) == "table" and old.n) or nil, by = ns.PlayerName(),
     ts = math.max(ns.Now(), (type(old) == "table" and tonumber(old.ts) or 0) + 1) }
-  if not MaySet(link.by, m.key, link, old) then return false, "rights" end
-  links[m.key] = link
+  if not MaySet(link.by, key, link, old) then return false, "rights" end
+  links[key] = link
   Changed()
-  ns.GameDKP.Send("DTWK", { l = { Wire(m.key, link) } }, "GUILD")
-  return true
+  ns.GameDKP.Send("DTWK", { l = { Wire(key, link) } }, "GUILD")
+  return true, nil, m == nil
 end
 
 -- Makes character name a main: its own link "main"; a twink of it stays one

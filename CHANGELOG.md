@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.4 (2026-12-03)
+
+- Mains & alts: only characters in the guild are linked automatically. Characters outside the guild are only shown (grey, "not in the guild"): this account's others with "Assign", alts set by hand with who set them. Typing a name outside the guild under "Add alt" assigns it by hand; it counts once the character joins.
+- Right-click menus: rows of the alts list (show here, character page, make it the main, whisper, remove/assign, copy name), the Hall of Fame ranking and the members of a rank (the member menu), the DKP player menu ("Main & alts ...").
+- Sync button in the title bar, left of the cog: sends the own data to the guild at once (guild data and the DKP channel) and asks for the member list anew; at most every 15 seconds.
+
 ## 1.1.3 (2026-12-03)
 
 - Member list: columns "Discord" (the player's Discord name) and "Main" (for an alt its main, for a main with alts "Main (n)"; sorting keeps each player's characters together). Shown from the start; drag them where you want them, x hides them.

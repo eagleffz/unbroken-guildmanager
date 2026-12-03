@@ -121,20 +121,33 @@ function T.Panel(win)
     row.Source:SetPoint("LEFT", 128, 0)
     row.Source:SetWidth(140)
     row.Source:SetWordWrap(false)
-    row.Remove = W.Button(row, L.TWINK_REMOVE, function(self)
-      if self.name then Say(ns.GameTwinks.Set(self.name, "solo")) end
+    -- the row's one action: "Remove" for a twink, "Assign" for a character of this account outside
+    -- the guild that is only shown
+    row.Action = W.Button(row, L.TWINK_REMOVE, function(self)
+      local item = self:GetParent().item
+      if item then T.Act(win, item) end
     end, 70, { small = true })
-    row.Remove:SetPoint("RIGHT", -2, 0)
-    row.Remove:SetHeight(18)
-    W.Tooltip(row.Remove, L.TWINK_REMOVE, L.TWINK_REMOVE_TIP)
+    row.Action:SetPoint("RIGHT", -2, 0)
+    row.Action:SetHeight(18)
+    W.Tooltip(row.Action, function() return row.item and row.item.assign and L.TWINK_ASSIGN or L.TWINK_REMOVE end,
+      function() return row.item and row.item.assign and L.TWINK_ASSIGN_TIP or L.TWINK_REMOVE_TIP end)
     row:EnableMouse(true)
-    row:SetScript("OnMouseUp", function(self) if self.name then win:Select(self.name) end end)
+    -- left: show the twink here; right: its menu
+    row:SetScript("OnMouseUp", function(self, button)
+      local item = self.item
+      if not item then return end
+      if button == "RightButton" then T.RowMenu(win, item, self) elseif item.m then win:Select(item.m.name) end
+    end)
   end, function(row, item)
-    row.name = item.m.name
-    row.Remove.name = item.m.name
-    row.Name:SetText(Colored(item.m) .. (item.m.online and "" or " |cff777777·|r"))
+    row.item = item
+    if item.m then
+      row.Name:SetText(Colored(item.m) .. (item.m.online and "" or " |cff777777·|r"))
+    else
+      row.Name:SetText("|cff9d9d9d" .. item.name .. "|r")
+    end
     row.Source:SetText(item.source)
-    row.Remove:SetEnabled(item.may)
+    row.Action:SetText(item.assign and L.TWINK_ASSIGN or L.TWINK_REMOVE)
+    row.Action:SetEnabled(item.may)
   end)
   win.List:SetPoint("TOPLEFT", win.TwinkHead, "BOTTOMLEFT", -6, -6)
   win.List:SetPoint("RIGHT", win, "RIGHT", -30, 0)
@@ -146,9 +159,13 @@ function T.Panel(win)
   win.AddBox = W.EditBox(win, 140)
   win.AddBox:SetPoint("BOTTOMLEFT", 20, 44)
   win.Add = W.Button(win, L.TWINK_ADD, function()
-    local ok, why = ns.GameTwinks.Set(win.AddBox:GetText(), "alt", win.mainName)
+    local typed = win.AddBox:GetText()
+    local ok, why, outside = ns.GameTwinks.Set(typed, "alt", win.mainName)
     Say(ok, why)
-    if ok then win.AddBox:SetText("") end
+    if ok then
+      win.AddBox:SetText("")
+      if outside then ns.Print(L.TWINK_ADDED_OUTSIDE:format(ns.Names.Normalize(typed))) end
+    end
     win.AddBox:ClearFocus()
   end, 150, { small = true })
   win.Add:SetPoint("LEFT", win.AddBox, "RIGHT", 8, 0)
@@ -170,6 +187,37 @@ end
 -- What set a link, for the lines: "set by X on date"
 local function SetBy(link)
   return ns.L.TWINK_SET_BY:format(Colored(link.by), DateText(link.ts))
+end
+
+-- A row's action: a twink in the guild stands on its own ("solo"), one outside loses its link ("auto"),
+-- a character of this account outside the guild becomes a twink of the main
+function T.Act(win, item)
+  if item.assign then
+    Say(ns.GameTwinks.Set(item.name, "alt", win.mainName))
+  elseif item.m then
+    Say(ns.GameTwinks.Set(item.m.name, "solo"))
+  else
+    Say(ns.GameTwinks.Set(item.name, "auto"))
+  end
+end
+
+-- The right-click menu of a row
+function T.RowMenu(win, item, anchor)
+  local L = ns.L
+  local GT = ns.GameTwinks
+  local items = { { text = item.m and Colored(item.m) or ("|cff9d9d9d" .. item.name .. "|r"), isTitle = true } }
+  if item.m then
+    local m = item.m
+    items[#items + 1] = { text = L.TWINK_MENU_SHOW, onClick = function() win:Select(m.name) end }
+    items[#items + 1] = { text = L.MEMBER_OPEN_PAGE, onClick = function() UI.ShowMember(m) end }
+    items[#items + 1] = { text = L.TWINK_MENU_MAKE_MAIN, disabled = not GT.MaySet(m.name, "main"),
+      onClick = function() Say(GT.Set(m.name, "main")) end }
+    items[#items + 1] = { text = L.WHISPER, disabled = not m.online, onClick = function() UI.Whisper(m.fullName) end }
+  end
+  items[#items + 1] = { text = item.assign and L.TWINK_ASSIGN or L.TWINK_REMOVE, disabled = not item.may,
+    onClick = function() T.Act(win, item) end }
+  items[#items + 1] = { text = L.COPY_NAME, onClick = function() UI.CopyText(item.m and item.m.name or item.name) end }
+  W.OpenMenu(anchor or UI.CursorAnchor(), items, 200)
 end
 
 -- Shows character name in a panel
@@ -199,7 +247,7 @@ function T.RefreshPanel(win)
   win.name = m.name
   local links = GT.Links()
   local link = links[m.key]
-  local main, twinks = GT.FamilyOf(m.name)
+  local main, twinks, outside = GT.FamilyOf(m.name)
   win.mainName = main.name
 
   -- the state of this character
@@ -231,6 +279,16 @@ function T.RefreshPanel(win)
     local own = links[t.key]
     local source = (own and own.s == "alt") and SetBy(own) or L.TWINK_FOUND
     items[#items + 1] = { m = t, source = source, may = GT.MaySet(t.name, "solo") }
+  end
+  -- outside the guild: only shown; set by hand, or (this account's) ready to be assigned
+  for _, o in ipairs(outside) do
+    if o.link then
+      items[#items + 1] = { name = o.name, key = o.key, source = L.TWINK_OUTSIDE_SET:format(Colored(o.link.by)),
+        may = GT.MaySet(o.name, "auto") }
+    else
+      items[#items + 1] = { name = o.name, key = o.key, source = L.TWINK_OUTSIDE_ACCOUNT, assign = true,
+        may = GT.MaySet(o.name, "alt", main.name) }
+    end
   end
   win.List:SetItems(items)
   win.Empty:SetShown(#items == 0)

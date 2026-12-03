@@ -123,7 +123,10 @@ local function Build(panel)
     row.Highlight = row:CreateTexture(nil, "HIGHLIGHT")
     row.Highlight:SetAllPoints()
     row.Highlight:SetColorTexture(1, 1, 1, 0.08)
-    row:SetScript("OnMouseUp", function(self) if self.member then UI.ShowMember(self.member) end end)
+    row:SetScript("OnMouseUp", function(self, button)
+      if not self.member then return end
+      if button == "RightButton" then UI.MemberMenu(self.member, self) else UI.ShowMember(self.member) end
+    end)
     row:SetScript("OnEnter", function(self) if self.member then UI.MemberTooltip(self, self.member) end end)
     row:SetScript("OnLeave", function() GameTooltip:Hide() end)
   end, function(row, m)

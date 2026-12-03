@@ -906,6 +906,11 @@ local function MemberTable(titleText, cols, fill)
     row:EnableMouse(true)
     row:SetScript("OnEnter", function(self) if self.member then UI.MemberTooltip(self, self.member) end end)
     row:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    -- left: the character page, right: the member menu
+    row:SetScript("OnMouseUp", function(self, button)
+      if not self.member then return end
+      if button == "RightButton" then UI.MemberMenu(self.member, self) else UI.MemberClick(self.member) end
+    end)
   end, function(row, item, i)
     row.member = item.member
     row.Rank:SetText(i)

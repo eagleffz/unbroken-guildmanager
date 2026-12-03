@@ -227,9 +227,9 @@ function W.EditTools(page, onToggle, presets, tip)
   local L = ns.L
   local tools = ns.CreateFrame("Frame", nil, page.Bar)
   tools:SetHeight(22)
-  local cog = ns.UI and ns.UI.frame and ns.UI.frame.OptionsButton
+  local cog = ns.UI and ns.UI.frame and (ns.UI.frame.SyncButton or ns.UI.frame.OptionsButton)
   if cog then
-    tools:SetPoint("RIGHT", cog, "LEFT", -8, 0)
+    tools:SetPoint("RIGHT", cog, "LEFT", -6, 0)
     tools:SetFrameLevel(cog:GetFrameLevel() or 1) -- on the title bar's level, like the cog
   else
     page:Right(tools) -- (no window around the page: at the right end of its toolbar)
