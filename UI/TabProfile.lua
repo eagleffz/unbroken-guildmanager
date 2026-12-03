@@ -95,7 +95,7 @@ local function Build(panel)
   options:SetPoint("TOPLEFT", chars, "BOTTOMLEFT", 0, -6)
 
   -- main & alts --------------------------------------------------------------------------------------
-  local twinks = Section(body, L.TWINK_TITLE)
+  local twinks = Section(body, L.FAMILY)
   twinks:SetPoint("TOPLEFT", discord, "TOPRIGHT", W.GAP, 0)
   twinks:SetPoint("BOTTOMLEFT", discord, "BOTTOMRIGHT", W.GAP, 0)
   twinks:SetWidth(TWINKS_W)

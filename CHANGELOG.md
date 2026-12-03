@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1 (2026-12-03)
+
+- "Family" is now called "My characters" (on other players' pages "Characters of <main>"), also on the profile tab.
+
 ## 1.1.0 (2026-12-03)
 
 - Overview: the time window and rank filter apply to every chart.

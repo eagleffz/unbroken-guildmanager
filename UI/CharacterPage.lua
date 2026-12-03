@@ -1403,6 +1403,19 @@ local function Build()
     family.More:ClearAllPoints()
     family.More:SetPoint("TOPLEFT", 12, -28 - shown * LINE_H - 2)
     family.More:SetText(#list > shown and L.FAMILY_MORE:format(#list - shown) or "")
+    -- the heading: "My characters" on the player's own ones, else "Characters of <main>"
+    local GT = ns.GameTwinks
+    if GT then
+      local mains = GT.Mains()
+      local mainKey = mains[m.key] or m.key
+      local meKey = ns.Names.Key(ns.PlayerName())
+      if mainKey == (mains[meKey] or meKey) then
+        family.Title:SetText(L.FAMILY)
+      else
+        local main = ns.Roster.Find(mainKey) or m
+        family.Title:SetText(L.CHARS_OF:format(main.name or "?"))
+      end
+    end
     local discord = ns.GameProfile and ns.GameProfile.Discord(m.name)
     family.Note:SetText(discord and ("|A:UI-ChatIcon-Discord:0:0|a |cff7289da" .. discord .. "|r") or "")
     local own = db and db.ownChars
