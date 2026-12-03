@@ -409,6 +409,27 @@ local function Build()
     end }, L.RG_DELETE, true)
   end, 80, { small = true })
   E.Delete:SetPoint("BOTTOMRIGHT", -10, 10)
+  -- save: what is typed in name and date now (they also save when the field is left), sent to the guild
+  E.Save = W.Button(E, L.DKP_SAVE, function()
+    local group = win.pick and G.Get(win.pick)
+    if not group then return end
+    if not ns.GameDKP.CanEdit() then ns.Print(L.DKP_ERR_RIGHTS) return end
+    local name = (E.Name:GetText() or ""):match("^%s*(.-)%s*$")
+    local when = (E.When:GetText() or ""):match("^%s*(.-)%s*$")
+    E.Name:ClearFocus()
+    E.When:ClearFocus()
+    group = G.Get(win.pick) or group
+    if (name ~= "" and name ~= group.name) or when ~= (group.when or "") then
+      group = G.Change(group.id, function(copy)
+        if name ~= "" then copy.name = name end
+        copy.when = when ~= "" and when or nil
+      end) or group
+    end
+    ns.Print(L.RG_SAVED:format(group.name))
+    RGW.Refresh()
+  end, 110)
+  E.Save:SetPoint("RIGHT", E.Delete, "LEFT", -10, 0)
+  W.Tooltip(E.Save, L.DKP_SAVE, L.RG_SAVE_TIP)
   E.None = W.Text(right, "GameFontDisable", L.RG_PICK_ONE)
   E.None:SetPoint("CENTER")
 
@@ -513,7 +534,7 @@ function RGW.Refresh()
   if not E.When:HasFocus() then E.When:SetText(group.when or "") end
   E.Size:SetValue(group.size)
   E.Raid:SetText(G.RaidName(group) or L.RG_RAID)
-  for _, control in ipairs({ E.Name, E.When, E.Raid, E.Invite, E.Start, E.Delete }) do control:SetEnabled(can) end
+  for _, control in ipairs({ E.Name, E.When, E.Raid, E.Invite, E.Start, E.Delete, E.Save }) do control:SetEnabled(can) end
   for _, button in ipairs(E.Size.buttons) do if button.value ~= group.size then button:SetEnabled(can) end end
 
   -- how it is made up

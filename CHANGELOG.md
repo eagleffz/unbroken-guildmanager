@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.7 (2026-12-03)
+
+- Raid groups window: "Save" button beside "Delete" (name and date as typed, sent to the guild).
+
 ## 1.1.6 (2026-12-03)
 
 - DKP tab: "Create raid" (officers) sets up a raid in one small window (name, size, raid, date) and saves it as a raid group for the guild, without opening the raid groups window or starting the raid.
