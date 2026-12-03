@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.5 (2026-12-03)
+
+- The "My chars" tab now stands before "DKP".
+
 ## 1.1.4 (2026-12-03)
 
 - Mains & alts: only characters in the guild are linked automatically. Characters outside the guild are only shown (grey, "not in the guild"): this account's others with "Assign", alts set by hand with who set them. Typing a name outside the guild under "Add alt" assigns it by hand; it counts once the character joins.

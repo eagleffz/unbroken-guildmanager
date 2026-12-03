@@ -144,4 +144,4 @@ local function Build(panel)
 end
 
 -- every player
-UI.RegisterTab("profile", 10.6, "TAB_PROFILE", Build)
+UI.RegisterTab("profile", 10.4, "TAB_PROFILE", Build)
