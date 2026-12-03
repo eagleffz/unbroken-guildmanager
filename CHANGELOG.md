@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.2 (2026-12-03)
+
+- The profile tab is now called "My chars".
+
 ## 1.1.1 (2026-12-03)
 
 - "Family" is now called "My characters" (on other players' pages "Characters of <main>"), also on the profile tab.
