@@ -106,7 +106,7 @@ function GameActivity.Get()
     return c
   end
   local members = ns.Roster.Members()
-  local mains = ns.Family.Mains(members, guild and guild.families, db and db.ownChars)
+  local mains = ns.Family.Mains(members, guild and guild.families, db and db.ownChars, ns.GameTwinks and ns.GameTwinks.Links())
   local function RecordOf(m) return guild and guild.members[m.key] or nil end
   local since = guild and guild.seenSince
   local players, byKey = A.Players(members, mains, RecordOf, now, Date, since)

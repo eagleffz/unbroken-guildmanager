@@ -6,6 +6,7 @@
 --     DSUM {g = digest, c = config ts}   "this is what I have" (after login, every 15 min)
 --     DENT {e = {Entry, ...}}             entries (new ones right away, missing ones on a summary)
 --     DCFG {c = config}                   the guild's DKP settings, the newest wins
+--     WREQ/WOK/WNO/WCAN {id}, WIPE {w}   a full wipe: asked for, agreed, refused, asked back, done
 --   RAID / PARTY channel (a loot session, led by one loot master):
 --     AUC  {s, m = "bid"|"roll", i = item link, e = seconds left, mb = least bid, st = step}
 --     AUX  {s, e}                         the time left changed (a late bid, "longer")
@@ -51,6 +52,15 @@ function GameDKP.RealData()
   if type(guild.dkp.entries) ~= "table" then guild.dkp.entries = {} end
   return guild.dkp
 end
+
+-- The full wipe the guild's DKP starts from (nil: none yet). Sync messages carry its id; messages of
+-- another wipe's data are not taken (see "full wipe" below).
+local function WipeId()
+  local data = GameDKP.RealData()
+  local w = data and type(data.wipe) == "table" and data.wipe
+  return w and w.id or nil
+end
+GameDKP.WipeId = WipeId
 
 function GameDKP.Config()
   local data = GameDKP.Data()
@@ -298,7 +308,7 @@ function GameDKP.Write(kind, fields)
   if not entry then return nil, "invalid" end
   DKP.Add(data, entry)
   Changed()
-  Send("DENT", { e = { entry } }, "GUILD")
+  Send("DENT", { e = { entry }, w = WipeId() }, "GUILD")
   return entry
 end
 
@@ -313,8 +323,36 @@ function GameDKP.Adjust(names, amount, reason, pool)
   return GameDKP.Write("adjust", { n = names, a = amount, r = reason, g = pool })
 end
 
-function GameDKP.Charge(name, amount, link, reason, pool)
-  return GameDKP.Write("loot", { n = { name }, a = math.max(0, amount), i = link, r = reason, g = pool })
+-- how: nil (won), "de" (disenchanter) or "self" (the loot master kept it); only won items count for "+1"
+function GameDKP.Charge(name, amount, link, reason, pool, how)
+  return GameDKP.Write("loot", { n = { name }, a = math.max(0, amount), i = link, r = reason, g = pool, h = how })
+end
+
+-- Items won in the raid running now: { [nameKey] = count }, from the ledger (loot since the raid's start,
+-- not undone, not disenchanted nor kept by the loot master); every client works it out the same way
+local wonCache = {}
+function GameDKP.WonThisRaid()
+  local raid = GameDKP.Raid()
+  local start = (raid and raid.start) or (GameDKP.raidInfo and GameDKP.raidInfo.start)
+  local data = GameDKP.Data()
+  if not start or not data then return {} end
+  if wonCache.version == GameDKP.version and wonCache.start == start and wonCache.data == data then return wonCache.won end
+  local _, undone = GameDKP.Standings()
+  local won = {}
+  for id, e in pairs(data.entries) do
+    if e.k == "loot" and not e.h and e.ts >= start and not undone[id] and e.n and e.n[1] then
+      local key = ns.Names.Key(e.n[1])
+      won[key] = (won[key] or 0) + 1
+    end
+  end
+  wonCache = { version = GameDKP.version, start = start, data = data, won = won }
+  return won
+end
+
+-- The items won this raid when the "+1" rule is on (DKP settings), else nil: what DKP.RollOrder takes
+function GameDKP.PlusOne()
+  if not GameDKP.Config().plusOne then return nil end
+  return GameDKP.WonThisRaid()
 end
 
 function GameDKP.Decay(percent, pool)
@@ -346,7 +384,7 @@ function GameDKP.SaveConfig(values)
   config.ts, config.by = math.max(ns.Now(), DKP.Config(data.config).ts + 1), ns.PlayerName()
   data.config = config
   Changed()
-  Send("DCFG", { c = config }, "GUILD")
+  Send("DCFG", { c = config, w = WipeId() }, "GUILD")
   return true
 end
 
@@ -361,7 +399,7 @@ local function SendSummary(force)
   if not data then return end
   if not force and GetTime() - lastSummary < 20 then return end
   lastSummary = GetTime()
-  local summary = { g = DKP.Digest(data), c = DKP.Config(data.config).ts }
+  local summary = { g = DKP.Digest(data), c = DKP.Config(data.config).ts, w = data.wipe }
   -- other parts add their own fields (Game/RaidGroups.lua: p, r)
   for _, add in ipairs(GameDKP.summaryParts) do ns.SafeCall(add, summary, data) end
   Send("DSUM", summary, "GUILD")
@@ -394,7 +432,251 @@ local function Take(list, sender)
   return added
 end
 
+-- full wipe -------------------------------------------------------------------------------------------
+-- Every DKP of the guild gone, as on the first day: the ledger, the settings, the running raid. The raid
+-- groups and the list of raids stay. An officer asks for it (WREQ), two other officers agree in a popup
+-- (WOK; WNO: no), then the asking client wipes and sends the record (WIPE) to the guild. The record
+-- { id, ts, by, ok = { the agreeing officers } } stays in guild.dkp.wipe: summaries carry it, so a client
+-- that was offline wipes when it meets a newer one, and entries, summaries and settings of the data from
+-- before (another wipe id) are not taken any more - the old DKP can not come back by the sync.
+--   GUILD: WREQ {id}, WOK {id}, WNO {id}, WCAN {id} (asked back), WIPE {w = record}
+GameDKP.WIPE_NEED = 2        -- officers besides the asking one
+local WIPE_TTL = 300         -- seconds a request stays open
+GameDKP.wipeAsk = nil        -- the player's own request: { id, at, ok = { names }, no = { names } }
+GameDKP.wipeAsks = {}        -- other officers' open requests for the player to answer: { { id, by, at } }
+
+local function IsInt(n) return type(n) == "number" and n == math.floor(n) end
+
+-- A clean copy of a wipe record from the channel, nil when it is none
+local function CleanWipe(w)
+  if type(w) ~= "table" or type(w.id) ~= "string" or #w.id > 80 or type(w.by) ~= "string" or w.by == ""
+    or not IsInt(w.ts) or w.ts <= 0 or w.ts > ns.Now() + 86400 or type(w.ok) ~= "table" then
+    return nil
+  end
+  local clean = { id = w.id, ts = w.ts, by = w.by, ok = {} }
+  for _, name in ipairs(w.ok) do
+    if type(name) == "string" and name ~= "" and #name <= 60 and #clean.ok < 10 then clean.ok[#clean.ok + 1] = name end
+  end
+  return clean
+end
+
+-- Whether wipe a is newer than b (nil: none)
+local function WipeNewer(a, b)
+  if not a then return false end
+  if not b then return true end
+  if a.ts ~= b.ts then return a.ts > b.ts end
+  return a.id > b.id
+end
+
+-- Whether a wipe record counts: asked for by an officer and agreed to by enough other officers - or
+-- passed on by an officer (one of them may have left the guild or lost the rank since)
+local function WipeTrusted(w, sender)
+  if not w or #ns.Roster.Members() == 0 then return false end
+  local seen, count = { [ns.Names.Key(w.by)] = true }, 0
+  local all = ns.Roster.IsOfficer(w.by) == true
+  for _, name in ipairs(w.ok) do
+    local key = ns.Names.Key(name)
+    if not seen[key] then
+      seen[key] = true
+      count = count + 1
+      if ns.Roster.IsOfficer(name) ~= true then all = false end
+    end
+  end
+  if count < GameDKP.WIPE_NEED then return false end
+  return all or ns.Roster.IsOfficer(sender) == true
+end
+
+local function NamesOf(list) return table.concat(list, ", ") end
+
+-- Wipes the DKP (data: the guild's, or the demo's) and keeps the record
+local function ApplyWipe(w, data)
+  data = data or GameDKP.RealData()
+  if not data then return end
+  data.entries = {}
+  data.config = nil
+  data.raid = nil
+  data.wipe = w
+  if data == GameDKP.RealData() then
+    seenIds, pending = {}, {}
+    for i = #GameDKP.wipeAsks, 1, -1 do
+      if GameDKP.wipeAsks[i].id == w.id then table.remove(GameDKP.wipeAsks, i) end
+    end
+  end
+  GameDKP.missedBosses = {}
+  cache = {}
+  Changed()
+  ns.Fire("DKP_RAID")
+  ns.Fire("DKP_WIPE")
+  ns.Print("|cffff5a4a" .. ns.L.WIPE_DONE:format(w.by, NamesOf(w.ok)) .. "|r")
+end
+
+-- Another client still has the data from before: the record to the guild (once in a while, and not when
+-- someone else just sent it)
+local lastWipeOffer = -math.huge
+local function OfferWipe()
+  if GetTime() - lastWipeOffer < 120 then return end
+  lastWipeOffer = GetTime()
+  C_Timer.After(2 + math.random() * 6, function()
+    local data = GameDKP.RealData()
+    if data and data.wipe then Send("WIPE", { w = data.wipe }, "GUILD") end
+  end)
+end
+
+local function WipeChanged() ns.Fire("DKP_WIPE") end
+
+-- Asks for a full wipe. Officers only. In demo mode two invented officers agree.
+function GameDKP.RequestWipe()
+  if not GameDKP.CanEdit() then return nil, "rights" end
+  if not GameDKP.RealData() then return nil, "guild" end
+  if GameDKP.wipeAsk then return nil, "pending" end
+  local me = ns.PlayerName()
+  local id = ns.Names.Key(me) .. "@" .. ns.Now()
+  GameDKP.wipeAsk = { id = id, at = GetTime(), ok = {}, no = {} }
+  if GameDKP.demo then
+    local count = 0
+    for _, person in pairs(GameDKP.demo.people or {}) do
+      count = count + 1
+      if count > GameDKP.WIPE_NEED then break end
+      C_Timer.After(1.5 * count, function() GameDKP.SYNC.WOK({ id = id }, person.name) end)
+    end
+  else
+    Send("WREQ", { id = id }, "GUILD")
+  end
+  C_Timer.After(WIPE_TTL, function()
+    local ask = GameDKP.wipeAsk
+    if ask and ask.id == id then
+      GameDKP.wipeAsk = nil
+      ns.Print(ns.L.WIPE_EXPIRED)
+      WipeChanged()
+    end
+  end)
+  WipeChanged()
+  return true
+end
+
+function GameDKP.CancelWipe()
+  local ask = GameDKP.wipeAsk
+  if not ask then return end
+  GameDKP.wipeAsk = nil
+  if not GameDKP.demo then Send("WCAN", { id = ask.id }, "GUILD") end
+  ns.Print(ns.L.WIPE_CANCELLED)
+  WipeChanged()
+end
+
+-- The answer to another officer's request (yes: agree)
+function GameDKP.AnswerWipe(id, yes)
+  local ask
+  for i, item in ipairs(GameDKP.wipeAsks) do
+    if item.id == id then
+      ask = table.remove(GameDKP.wipeAsks, i)
+      break
+    end
+  end
+  if not ask then return end
+  WipeChanged()
+  if ask.demo then
+    -- demo: with the player's yes a second invented officer agrees, then the demo's DKP is wiped
+    if yes and GameDKP.demo then
+      C_Timer.After(1.5, function()
+        if not GameDKP.demo then return end
+        ApplyWipe({ id = id, ts = ns.Now(), by = ask.by, ok = { ns.PlayerName(), ask.other } }, GameDKP.demo)
+      end)
+    end
+    return
+  end
+  if yes and not GameDKP.CanEdit() then return end
+  Send(yes and "WOK" or "WNO", { id = id }, "GUILD")
+end
+
+-- Demo: an invented officer asks for a wipe of the demo's DKP (/dkp demo wipe)
+function GameDKP.DemoWipeAsk()
+  local names = {}
+  for _, person in pairs(GameDKP.demo and GameDKP.demo.people or {}) do names[#names + 1] = person.name end
+  if #names < 2 then return end
+  table.sort(names)
+  local id = "demo@" .. GetTime()
+  table.insert(GameDKP.wipeAsks, { id = id, by = names[1], other = names[2], at = GetTime(), demo = true })
+  ns.Fire("DKP_WIPE_ASK")
+end
+
+-- Whether a sender counts as an officer for the requests (demo: the invented ones do)
+local function WipeOfficer(sender)
+  if GameDKP.demo then return true end
+  return ns.Roster.IsOfficer(sender) == true
+end
+
 local SYNC = {}
+
+function SYNC.WREQ(d, sender)
+  if type(d.id) ~= "string" or #d.id > 80 or not ns.Roster.IsOfficer(sender) or not GameDKP.CanEdit() then return end
+  for _, item in ipairs(GameDKP.wipeAsks) do if item.id == d.id then return end end
+  table.insert(GameDKP.wipeAsks, { id = d.id, by = sender, at = GetTime() })
+  C_Timer.After(WIPE_TTL, function()
+    for i, item in ipairs(GameDKP.wipeAsks) do
+      if item.id == d.id then
+        table.remove(GameDKP.wipeAsks, i)
+        WipeChanged()
+        return
+      end
+    end
+  end)
+  ns.Fire("DKP_WIPE_ASK")
+end
+
+function SYNC.WCAN(d, sender)
+  for i, item in ipairs(GameDKP.wipeAsks) do
+    if item.id == d.id and ns.Names.Same(item.by, sender) then
+      table.remove(GameDKP.wipeAsks, i)
+      ns.Print(ns.L.WIPE_THEY_CANCELLED:format(sender))
+      WipeChanged()
+      return
+    end
+  end
+end
+
+local function Has(list, name)
+  for _, other in ipairs(list) do if ns.Names.Same(other, name) then return true end end
+  return false
+end
+
+function SYNC.WOK(d, sender)
+  local ask = GameDKP.wipeAsk
+  if not ask or d.id ~= ask.id or ns.Names.Same(sender, ns.PlayerName()) or not WipeOfficer(sender) then return end
+  if Has(ask.ok, sender) then return end
+  ask.ok[#ask.ok + 1] = sender
+  ns.Print(ns.L.WIPE_AGREED:format(sender, #ask.ok, GameDKP.WIPE_NEED))
+  if #ask.ok >= GameDKP.WIPE_NEED then
+    GameDKP.wipeAsk = nil
+    local record = { id = ask.id, ts = ns.Now(), by = ns.PlayerName(), ok = ask.ok }
+    if GameDKP.demo then
+      ApplyWipe(record, GameDKP.demo)
+    else
+      ApplyWipe(record)
+      lastWipeOffer = GetTime()
+      Send("WIPE", { w = record }, "GUILD")
+    end
+  end
+  WipeChanged()
+end
+
+function SYNC.WNO(d, sender)
+  local ask = GameDKP.wipeAsk
+  if not ask or d.id ~= ask.id or Has(ask.no, sender) then return end
+  ask.no[#ask.no + 1] = sender
+  ns.Print(ns.L.WIPE_REFUSED:format(sender))
+  WipeChanged()
+end
+
+function SYNC.WIPE(d, sender)
+  local data = GameDKP.RealData()
+  local w = CleanWipe(d.w)
+  if not data or not w then return end
+  if w.id == WipeId() then
+    lastWipeOffer = GetTime() -- someone else told the guild already
+    return
+  end
+  if WipeNewer(w, data.wipe) and WipeTrusted(w, sender) then ApplyWipe(w) end
+end
 
 function SYNC.DSUM(d, sender)
   local data = GameDKP.RealData()
@@ -402,13 +684,23 @@ function SYNC.DSUM(d, sender)
   local theirs = type(d.g) == "table" and d.g or {}
   local arrived = GetTime()
   for _, read in ipairs(GameDKP.summaryReaders) do ns.SafeCall(read, d, sender, data) end
+  -- a full wipe: theirs is newer - wipe too (when it counts); mine is newer - they get it, and nothing of
+  -- their old data comes here
+  local wipe = CleanWipe(d.w)
+  if WipeNewer(wipe, data.wipe) then
+    if not WipeTrusted(wipe, sender) then return end
+    ApplyWipe(wipe)
+  elseif WipeNewer(data.wipe, wipe) then
+    OfferWipe()
+    return
+  end
   -- they know entries I lack: my summary, so they offer them
   if DKP.Behind(data, theirs) then C_Timer.After(math.random(2, 6), function() SendSummary() end) end
   local config = DKP.Config(data.config)
   if config.ts > (tonumber(d.c) or 0) then
     C_Timer.After(math.random(1, 5), function()
       local now = GameDKP.RealData()
-      if now then Send("DCFG", { c = DKP.Config(now.config) }, "GUILD") end
+      if now then Send("DCFG", { c = DKP.Config(now.config), w = WipeId() }, "GUILD") end
     end)
   end
   if #DKP.Missing(data, theirs, 1) == 0 then return end
@@ -421,19 +713,20 @@ function SYNC.DSUM(d, sender)
         seenIds[entry.id] = GetTime()
         batch[#batch + 1] = entry
         if #batch == BATCH then
-          Send("DENT", { e = batch }, "GUILD")
+          Send("DENT", { e = batch, w = WipeId() }, "GUILD")
           batch = {}
         end
       end
     end
-    if #batch > 0 then Send("DENT", { e = batch }, "GUILD") end
+    if #batch > 0 then Send("DENT", { e = batch, w = WipeId() }, "GUILD") end
   end)
 end
 
 function SYNC.DENT(d, sender)
-  if type(d.e) ~= "table" then return end
+  -- (entries of the data from before a full wipe, or of a newer one this client has yet to meet: not taken)
+  if type(d.e) ~= "table" or d.w ~= WipeId() then return end
   if not RosterReady() then
-    pending[#pending + 1] = { list = d.e, sender = sender }
+    pending[#pending + 1] = { list = d.e, sender = sender, w = d.w }
     return
   end
   if Take(d.e, sender) > 0 then Changed() end
@@ -441,7 +734,7 @@ end
 
 function SYNC.DCFG(d)
   local data = GameDKP.RealData()
-  if not data or type(d.c) ~= "table" or type(d.c.by) ~= "string" then return end
+  if not data or type(d.c) ~= "table" or type(d.c.by) ~= "string" or d.w ~= WipeId() then return end
   if not ns.Roster.IsOfficer(d.c.by) then return end
   if DKP.MergeConfig(data, d.c) then Changed() end
 end
@@ -453,7 +746,7 @@ ns.On("ROSTER", function()
   local list = pending
   pending = {}
   local added = 0
-  for _, item in ipairs(list) do added = added + Take(item.list, item.sender) end
+  for _, item in ipairs(list) do if item.w == WipeId() then added = added + Take(item.list, item.sender) end end
   if added > 0 then Changed() end
 end)
 ns.On("GUILD", function() cache = {}; Changed() end)
@@ -999,7 +1292,7 @@ local function CloseSession()
   if sessionTimer then sessionTimer:Cancel(); sessionTimer = nil end
   -- a roll: the outcome, a tie is rolled again among the tied (unless switched off)
   if s.mode == "roll" then
-    s.result = DKP.RollResult(s)
+    s.result = DKP.RollResult(s, GameDKP.PlusOne())
     if s.result.tie then
       Announce(ns.L.DKP_SAY_TIE:format(Names(s.result.tie), s.result.value))
       if ns.Settings().dkpAutoReroll ~= false then
@@ -1150,7 +1443,7 @@ function GameDKP.Assign(name, amount, how, comment)
     or (s.mode == "bid" and ns.L.DKP_REASON_AUCTION) or ns.L.DKP_REASON_ROLL
   comment = type(comment) == "string" and comment:gsub("|", ""):match("^%s*(.-)%s*$") or ""
   if comment ~= "" then reason = reason .. ": " .. comment:sub(1, 80) end
-  local entry, why = GameDKP.Charge(name, amount, s.link, reason, s.pool or "")
+  local entry, why = GameDKP.Charge(name, amount, s.link, reason, s.pool or "", how)
   if not entry then return false, why end
   s.done, s.closed, s.winner, s.price, s.how = true, true, name, amount, how
   s.entryId, s.assignedAt, s.undone, s.given = entry.id, GetTime(), nil, nil

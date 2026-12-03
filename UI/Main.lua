@@ -46,8 +46,10 @@ UI.MIN_W, UI.MIN_H, UI.MAX_W, UI.MAX_H = 1130, 560, 4000, 2400
 -- Tab modules call this at load time; builder(panel) returns a view with Refresh(event) and optional
 -- OnShow() / OnHide(). side: no button in the bottom row (reached by a side tab, the communities)
 -- label: the key of the tab's name (the text is read when the window is built, in the language then in force)
-function UI.RegisterTab(key, order, label, builder, side)
-  local tab = { key = key, order = order, label = label, builder = builder, side = side }
+-- visible: optional function, the tab (and its button) only while it returns true (the management tab:
+-- officers only); such a tab goes last in the row, so hiding it leaves no gap
+function UI.RegisterTab(key, order, label, builder, side, visible)
+  local tab = { key = key, order = order, label = label, builder = builder, side = side, visible = visible }
   tabs[#tabs + 1] = tab
   byKey[key] = tab
   table.sort(tabs, function(a, b) return a.order < b.order end)
@@ -543,8 +545,13 @@ function UI.Content()
   return frame.Content
 end
 
+local function TabVisible(tab)
+  return not tab.visible or tab.visible() == true
+end
+
 function UI.SelectTab(key)
   if noGuild and byKey.communities and not (byKey[key] and byKey[key].side) then key = "communities" end
+  if byKey[key] and not TabVisible(byKey[key]) then key = "chat" end
   local tab = byKey[key]
   if not tab or not frame then return end
   if page then
@@ -671,7 +678,7 @@ local function LayoutTabs()
   for i, tab in ipairs(tabs) do
     local button = tab.button
     if button then
-      button:SetShown(not noGuild)
+      button:SetShown(not noGuild and TabVisible(tab))
       if not button.anchored then
         button.anchored = true
         if tab.index == 1 then
@@ -1040,7 +1047,13 @@ end
 ns.On("COMMUNITY", function() UI.UpdateUnread() end)
 ns.On("CHAT", function(kind) if kind == "community" then UI.UpdateUnread() end end)
 
-ns.On("ROSTER", function() if frame then UpdateTitle() end end)
+ns.On("ROSTER", function()
+  if not frame then return end
+  UpdateTitle()
+  -- a rank changed: tabs for some ranks only (management) come or go
+  LayoutTabs()
+  if current and not TabVisible(current) and frame:IsShown() then UI.SelectTab("chat") end
+end)
 ns.On("VERSION", function() UI.UpdateVersion() end)
 ns.On("GUILD", function()
   if not frame then return end

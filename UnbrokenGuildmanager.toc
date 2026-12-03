@@ -67,6 +67,7 @@ Game\Harvest.lua
 Game\Sync.lua
 Game\DKP.lua
 Game\RaidGroups.lua
+Game\Twinks.lua
 Game\DKPDemo.lua
 Game\Bank.lua
 Game\Prices.lua
@@ -108,6 +109,8 @@ UI\DKPSounds.lua
 UI\DKPHud.lua
 UI\DKPTrade.lua
 UI\RaidGroups.lua
+UI\TabManage.lua
+UI\Twinks.lua
 UI\TabEvents.lua
 UI\BankWidgets.lua
 UI\BankContents.lua

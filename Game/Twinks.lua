@@ -1,0 +1,223 @@
+-- Twinks set by hand: every player says which of their characters is the main and which are twinks,
+-- officers can do it for anyone. These links come before the automatic ones (Core/Family.lua: shared
+-- character lists, the account's characters, guild notes). DKP stay with each character.
+--   Stored with the DKP data (guild.dkp.twinks = { [charKey] = Link }), kept on a full wipe; shared on the
+--   DKP channel (Game/DKP.lua):
+--     DSUM carries tw = { t = newest ts, n = count }
+--     DTWK {l = { {k = charKey, s, m, ts, by}, ... }}   links (new ones right away, newer ones on a summary)
+-- Who may set the link of a character:
+--   * the character itself, and the other characters its player shares as theirs (guild.families)
+--   * the main a twink is set to ("X is my twink"), and the main it had to let it go
+--   * officers, for anyone
+local _, ns = ...
+local Family = ns.Family
+
+local GameTwinks = {}
+ns.GameTwinks = GameTwinks
+
+local BATCH = 15
+
+local version = 0
+GameTwinks.version = 0
+
+local function Store(data)
+  if not data then return nil end
+  if type(data.twinks) ~= "table" then data.twinks = {} end
+  return data.twinks
+end
+
+-- The links of the guild: { [key] = Link } (in demo mode the demo's, which start empty)
+function GameTwinks.Links()
+  return Store(ns.GameDKP.Data()) or {}
+end
+
+local function Changed()
+  version = version + 1
+  GameTwinks.version = version
+  ns.Fire("FAMILY")
+  ns.Fire("TWINKS")
+end
+
+-- Whether a and b are characters of one player by what UnbrokenGM users share (FAM, Game/Sync.lua), or
+-- of this account
+local function SameAccount(a, b)
+  local ka, kb = ns.Names.Key(a), ns.Names.Key(b)
+  if ka == kb then return true end
+  local guild = ns.GuildData()
+  for owner, rec in pairs(guild and type(guild.families) == "table" and guild.families or {}) do
+    if type(rec) == "table" and type(rec.chars) == "table" then
+      local hasA, hasB = owner == ka, owner == kb
+      for _, name in ipairs(rec.chars) do
+        local key = ns.Names.Key(name)
+        if key == ka then hasA = true end
+        if key == kb then hasB = true end
+      end
+      if hasA and hasB then return true end
+    end
+  end
+  local own = ns.DB() and ns.DB().ownChars
+  if type(own) == "table" and own[ka] ~= nil and own[kb] ~= nil then
+    return Family.Player(own, ka) == Family.Player(own, kb)
+  end
+  return false
+end
+GameTwinks.SameAccount = SameAccount
+
+-- Whether author may give character key the link (old: the link it has now)
+local function MaySet(author, key, link, old)
+  if ns.GameDKP.demo then return true end
+  if ns.Roster.IsOfficer(author) == true then return true end
+  local authorKey = ns.Names.Key(author)
+  if authorKey == key or SameAccount(author, key) then return true end
+  -- the main it is set to, or the main it had (letting it go)
+  if link.s == "alt" and ns.Names.Key(link.m) == authorKey then return true end
+  if type(old) == "table" and old.s == "alt" and ns.Names.Key(old.m) == authorKey then return true end
+  return false
+end
+
+-- Whether the player may set the link of character name to kind s (with main for "alt")
+function GameTwinks.MaySet(name, s, main)
+  local key = ns.Names.Key(name)
+  return MaySet(ns.PlayerName(), key, { s = s, m = main }, GameTwinks.Links()[key])
+end
+
+-- The main of every member, with the links set by hand: { [key] = mainKey }
+function GameTwinks.Mains()
+  local guild, db = ns.GuildData(), ns.DB()
+  return Family.Mains(ns.Roster.Members(), guild and guild.families, db and db.ownChars, GameTwinks.Links())
+end
+
+-- A character's family: its main (a member) and the twinks of that main ({ member, ... }, by name)
+function GameTwinks.FamilyOf(name)
+  local m = ns.Roster.Find(name)
+  if not m then return nil, {} end
+  local mains = GameTwinks.Mains()
+  local mainKey = mains[m.key] or m.key
+  local main = ns.Roster.Find(mainKey) or m
+  local twinks = {}
+  for _, other in ipairs(ns.Roster.Members()) do
+    if other.key ~= main.key and mains[other.key] == main.key then twinks[#twinks + 1] = other end
+  end
+  table.sort(twinks, function(a, b) return (a.name or "") < (b.name or "") end)
+  return main, twinks
+end
+
+-- sending ---------------------------------------------------------------------------------------------
+
+local function Wire(key, link)
+  return { k = key, s = link.s, m = link.m, ts = link.ts, by = link.by }
+end
+
+local function SendLinks(list)
+  local batch = {}
+  for _, item in ipairs(list) do
+    batch[#batch + 1] = item
+    if #batch == BATCH then
+      ns.GameDKP.Send("DTWK", { l = batch }, "GUILD")
+      batch = {}
+    end
+  end
+  if #batch > 0 then ns.GameDKP.Send("DTWK", { l = batch }, "GUILD") end
+end
+
+-- writing ---------------------------------------------------------------------------------------------
+
+-- Sets the link of character name: s "alt" (twink of main), "main", "solo" or "auto". Returns true, or
+-- false and why ("member", "main", "self", "rights").
+function GameTwinks.Set(name, s, main)
+  local data = ns.GameDKP.Data()
+  local links = Store(data)
+  if not links or not Family.LINK_KINDS[s] then return false, "member" end
+  local m = ns.Roster.Find(name)
+  if not m then return false, "member" end
+  if s == "alt" then
+    local mm = main and ns.Roster.Find(main)
+    if not mm then return false, "main" end
+    if mm.key == m.key then return false, "self" end
+    main = mm.name
+  else
+    main = nil
+  end
+  local old = links[m.key]
+  local link = { s = s, m = main, by = ns.PlayerName(),
+    ts = math.max(ns.Now(), (type(old) == "table" and tonumber(old.ts) or 0) + 1) }
+  if not MaySet(link.by, m.key, link, old) then return false, "rights" end
+  links[m.key] = link
+  Changed()
+  ns.GameDKP.Send("DTWK", { l = { Wire(m.key, link) } }, "GUILD")
+  return true
+end
+
+-- Makes character name a main: its own link "main"; a twink of it stays one
+function GameTwinks.MakeMain(name) return GameTwinks.Set(name, "main") end
+
+-- sync ------------------------------------------------------------------------------------------------
+
+local function Digest(links)
+  local t, n = 0, 0
+  for _, link in pairs(links) do
+    if type(link) == "table" and type(link.ts) == "number" then
+      n = n + 1
+      if link.ts > t then t = link.ts end
+    end
+  end
+  return t, n
+end
+
+local lastOffer = -math.huge
+
+table.insert(ns.GameDKP.summaryParts, function(summary, data)
+  local t, n = Digest(Store(data))
+  summary.tw = { t = t, n = n }
+end)
+
+table.insert(ns.GameDKP.summaryReaders, function(d, _, data)
+  local links = Store(data)
+  local mt, mn = Digest(links)
+  local theirs = type(d.tw) == "table" and d.tw or {}
+  local tt, tn = tonumber(theirs.t) or 0, tonumber(theirs.n) or 0
+  if mt == tt and mn == tn then return end
+  if tt > mt or (tt == mt and tn > mn) then
+    -- theirs is ahead: my summary, so they send
+    C_Timer.After(math.random(2, 6), function() ns.GameDKP.SendSummary() end)
+    return
+  end
+  -- mine is ahead: what they lack (newer than their newest; everything when only the count differs)
+  if GetTime() - lastOffer < 20 then return end
+  lastOffer = GetTime()
+  C_Timer.After(1 + math.random() * 4, function()
+    local now = Store(ns.GameDKP.RealData())
+    if not now then return end
+    local list = {}
+    for key, link in pairs(now) do
+      if type(link) == "table" and (link.ts > tt or mt == tt) then list[#list + 1] = Wire(key, link) end
+    end
+    SendLinks(list)
+  end)
+end)
+
+ns.GameDKP.SYNC.DTWK = function(d, sender)
+  local links = Store(ns.GameDKP.RealData())
+  if not links or type(d.l) ~= "table" then return end
+  local taken = false
+  for i, raw in ipairs(d.l) do
+    if i > 50 then break end
+    local key = type(raw) == "table" and type(raw.k) == "string" and #raw.k <= 60 and raw.k or nil
+    local link = key and Family.ValidateLink(raw, ns.Now())
+    -- the author's right, judged here (a relayed link keeps its author)
+    if link and Family.LinkNewer(link, links[key]) and MaySet(link.by, key, link, links[key]) then
+      links[key] = link
+      taken = true
+    end
+  end
+  if taken and not ns.GameDKP.demo then Changed() end
+end
+
+-- the guild's members came in (rights can be checked now): the views anew
+ns.On("ROSTER", function()
+  if GameTwinks.rosterSeen then return end
+  if #ns.Roster.Members() > 0 then
+    GameTwinks.rosterSeen = true
+    ns.Fire("FAMILY")
+  end
+end)

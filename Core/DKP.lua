@@ -38,7 +38,8 @@ DKP.DEFAULTS = {
   rollTime = 20,   -- seconds a roll runs
   rollPrice = 0,   -- DKP a rolled item costs
   quality = 4,     -- items from this quality on go to the loot master window (4 = epic)
-  negative = false -- bids beyond the bidder's balance
+  negative = false, -- bids beyond the bidder's balance
+  plusOne = true    -- main spec rolls: who got no item in this raid yet comes first (the "+1" rule)
 }
 -- the bounds of each number in the settings
 local LIMITS = {
@@ -56,7 +57,8 @@ function DKP.Config(stored)
   for key, default in pairs(DKP.DEFAULTS) do
     local value = stored[key]
     if type(default) == "boolean" then
-      config[key] = value == true
+      -- (not stored: the default, so a switch that starts on stays on for settings saved before it)
+      if value == nil then config[key] = default else config[key] = value == true end
     elseif IsInt(value) and value >= LIMITS[key][1] and value <= LIMITS[key][2] then
       config[key] = value
     else
@@ -123,7 +125,12 @@ function DKP.Validate(raw, now)
     end
     if raw.k == "loot" and #e.n ~= 1 then return nil end
     e.a = raw.a
-    if raw.k == "loot" then e.i = Text(raw.i) end
+    if raw.k == "loot" then
+      e.i = Text(raw.i)
+      -- how it was handed out when not won: "de" (disenchanter), "self" (the loot master kept it); those
+      -- do not count as an item won for the "+1" rule
+      if raw.h == "de" or raw.h == "self" then e.h = raw.h end
+    end
   end
   return e
 end
@@ -311,13 +318,23 @@ DKP.ROLL_RANGE = { ms = 100, os = 99 }
 local ROLL_RANK = { ms = 2, os = 1 }
 
 -- The rolls best first: main spec before off spec, then the higher number, then the name
-function DKP.RollOrder(roll)
+-- won: { [nameKey] = items won in this raid } for the "+1" rule, nil without it. With it, main spec
+-- rolls go by fewer items first (none, then one, ...), then by the number; off spec stays as it is.
+local function Won(won, entry)
+  if not won or entry.kind ~= "ms" then return 0 end
+  return won[ns.Names.Key(entry.name)] or 0
+end
+DKP.Won = Won
+
+function DKP.RollOrder(roll, won)
   local list = {}
   for _, entry in pairs(roll.rolls or {}) do
     if entry.value then list[#list + 1] = entry end
   end
   table.sort(list, function(a, b)
     if ROLL_RANK[a.kind] ~= ROLL_RANK[b.kind] then return ROLL_RANK[a.kind] > ROLL_RANK[b.kind] end
+    local x, y = Won(won, a), Won(won, b)
+    if x ~= y then return x < y end
     if a.value ~= b.value then return a.value > b.value end
     return a.name < b.name
   end)
@@ -325,14 +342,17 @@ function DKP.RollOrder(roll)
 end
 
 -- The outcome of a roll: { winner = name } or { tie = { names }, value }, or {} without rolls.
--- A tie: the best rolls of the same kind and number (the idea from auxLoot's RollTracker.Result).
-function DKP.RollResult(roll)
-  local list = DKP.RollOrder(roll)
+-- A tie: the best rolls of the same kind, number and (with the "+1" rule) items won (the idea from
+-- auxLoot's RollTracker.Result).
+function DKP.RollResult(roll, won)
+  local list = DKP.RollOrder(roll, won)
   local top = list[1]
   if not top then return {} end
   local tied = { top.name }
   for i = 2, #list do
-    if list[i].kind == top.kind and list[i].value == top.value then tied[#tied + 1] = list[i].name end
+    if list[i].kind == top.kind and list[i].value == top.value and Won(won, list[i]) == Won(won, top) then
+      tied[#tied + 1] = list[i].name
+    end
   end
   if #tied > 1 then return { tie = tied, value = top.value, kind = top.kind } end
   return { winner = top.name, value = top.value, kind = top.kind }

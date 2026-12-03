@@ -137,6 +137,10 @@ function Demo.Command(rest)
     Demo.Loot()
   elseif rest == "boss" then
     Demo.Boss()
+  elseif rest == "wipe" then
+    -- an invented officer asks for a full wipe: the popup to agree (only the demo's DKP goes)
+    if not GameDKP.demo then Demo.Toggle() end
+    GameDKP.DemoWipeAsk()
   else
     Demo.Toggle()
   end

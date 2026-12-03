@@ -6,10 +6,52 @@
 --     guild.families[ownerKey] = FamilyRec = { ts, chars = { "Name", ... } }
 --   * notes: a public or officer note naming another member with a twink word ("Twink von Ran Fred",
 --     "Main: Ran Fred", "alt of Ran Fred")
+-- Links set by hand (Game/Twinks.lua: each player for their own characters, officers for everyone) come
+-- before all three: { [key] = Link }, Link = { s = kind, m = the main's name (s "alt"), ts, by }
+--   s "alt":  a twink of m; the automatic sources no longer move it
+--   s "main": a main; it stays in its family and is that family's main
+--   s "solo": nobody's twink and no one's main; the automatic sources no longer link it
+--   s "auto": back to the automatic sources (kept so the change reaches every client)
 local _, ns = ...
 
 local Family = {}
 ns.Family = Family
+
+Family.LINK_KINDS = { alt = true, main = true, solo = true, auto = true }
+
+-- A Link from the wire or the store, nil when malformed. now: the time here (a link from more than a day
+-- ahead is garbage)
+function Family.ValidateLink(raw, now)
+  if type(raw) ~= "table" or not Family.LINK_KINDS[raw.s] then return nil end
+  if type(raw.ts) ~= "number" or raw.ts <= 0 or raw.ts ~= math.floor(raw.ts) or (now and raw.ts > now + 86400) then return nil end
+  if type(raw.by) ~= "string" or raw.by == "" or #raw.by > 60 then return nil end
+  local link = { s = raw.s, ts = raw.ts, by = raw.by }
+  if raw.s == "alt" then
+    if type(raw.m) ~= "string" or raw.m == "" or #raw.m > 60 then return nil end
+    link.m = raw.m
+  end
+  return link
+end
+
+-- Whether link a replaces link b (the newer one; at the same second the author's name decides, so every
+-- client keeps the same)
+function Family.LinkNewer(a, b)
+  if not a then return false end
+  if not b then return true end
+  if a.ts ~= b.ts then return a.ts > b.ts end
+  return a.by > b.by
+end
+
+-- The links that count: { [key] = Link } without "auto" and without a twink of itself
+function Family.ActiveLinks(links)
+  local active = {}
+  for key, link in pairs(type(links) == "table" and links or {}) do
+    if type(link) == "table" and link.s ~= "auto" then
+      if link.s ~= "alt" or ns.Names.Key(link.m) ~= key then active[key] = link end
+    end
+  end
+  return active
+end
 
 Family.MAX_CHARS = 20
 -- words that mark a note as pointing at the member's main (or twink); lowercase, matched as words
@@ -239,8 +281,15 @@ function Family.NoteLinks(note, selfKey, members)
 end
 
 -- Groups of member keys: { [key] = groupId }. members: { {key, name, note, officerNote} } (the
--- roster), families: guild.families, ownChars: UnbrokenGMDB.ownChars. Only members of the roster count.
-function Family.Groups(members, families, ownChars)
+-- roster), families: guild.families, ownChars: UnbrokenGMDB.ownChars, links: the links set by hand
+-- (Game/Twinks.lua). Only members of the roster count.
+function Family.Groups(members, families, ownChars, links)
+  links = Family.ActiveLinks(links)
+  -- characters set to "alt" or "solo" by hand: the automatic sources leave them alone
+  local fixed = {}
+  for key, link in pairs(links) do
+    if link.s == "alt" or link.s == "solo" then fixed[key] = true end
+  end
   local parent, inRoster, byKey = {}, {}, {}
   for _, m in ipairs(members) do
     parent[m.key] = m.key
@@ -254,10 +303,14 @@ function Family.Groups(members, families, ownChars)
     end
     return key
   end
-  local function Join(a, b)
+  local function Link(a, b)
     if not (inRoster[a] and inRoster[b]) then return end
     local ra, rb = Find(a), Find(b)
     if ra ~= rb then parent[rb] = ra end
+  end
+  local function Join(a, b)
+    if fixed[a] or fixed[b] then return end
+    Link(a, b)
   end
   local function JoinAll(keys)
     local first
@@ -286,14 +339,18 @@ function Family.Groups(members, families, ownChars)
     for _, other in ipairs(Family.NoteLinks(m.note, m.key, members)) do Join(m.key, other) end
     for _, other in ipairs(Family.NoteLinks(m.officerNote, m.key, members)) do Join(m.key, other) end
   end
+  -- the twinks set by hand, with their main
+  for key, link in pairs(links) do
+    if link.s == "alt" then Link(ns.Names.Key(link.m), key) end
+  end
   local groups = {}
   for key in pairs(inRoster) do groups[key] = Find(key) end
   return groups, byKey
 end
 
 -- The other characters of member key, highest level first: { member, ... }
-function Family.Of(key, members, families, ownChars)
-  local groups, byKey = Family.Groups(members, families, ownChars)
+function Family.Of(key, members, families, ownChars, links)
+  local groups, byKey = Family.Groups(members, families, ownChars, links)
   local group = groups[key]
   local list = {}
   if not group then return list end
@@ -320,9 +377,22 @@ function Family.ParseNote(note)
 end
 
 -- Main of every member in a family: { [key] = mainKey } (members without family are left out).
--- The main is the one whose note says "Main", else the one an "Alt" note names, else the highest level.
-function Family.Mains(members, families, ownChars)
-  local groups, byKey = Family.Groups(members, families, ownChars)
+-- The main is the one set by hand (a "main" link, or named by a twink's link and no twink itself), else
+-- the one whose note says "Main", else the one an "Alt" note names, else the highest level. A twink set
+-- by hand is never the main.
+function Family.Mains(members, families, ownChars, links)
+  local groups, byKey = Family.Groups(members, families, ownChars, links)
+  local active = Family.ActiveLinks(links)
+  local function HandRank(key)
+    local link = active[key]
+    if link and link.s == "alt" then return 0 end
+    if link and link.s == "main" then return 3 end
+    return 1
+  end
+  local namedByLink = {}
+  for _, link in pairs(active) do
+    if link.s == "alt" then namedByLink[ns.Names.Key(link.m)] = true end
+  end
   local byGroup = {}
   for key, id in pairs(groups) do
     byGroup[id] = byGroup[id] or {}
@@ -339,6 +409,10 @@ function Family.Mains(members, families, ownChars)
   for _, list in pairs(byGroup) do
     if #list > 1 then
       table.sort(list, function(a, b)
+        local ar, br = HandRank(a.key), HandRank(b.key)
+        if ar == 1 and namedByLink[a.key] then ar = 2 end
+        if br == 1 and namedByLink[b.key] then br = 2 end
+        if ar ~= br then return ar > br end
         local am, bm = Family.ParseNote(a.note or "") == "main", Family.ParseNote(b.note or "") == "main"
         if am ~= bm then return am end
         if (named[a.key] or false) ~= (named[b.key] or false) then return named[a.key] or false end

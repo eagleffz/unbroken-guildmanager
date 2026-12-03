@@ -1,0 +1,213 @@
+-- Management tab: what only officers (and higher) do for the whole guild. Only officers see the tab at
+-- all (UI.RegisterTab's visible); everything here also checks the rights again when used.
+--   DKP data: the ledger in numbers, sync now, decay, reset of a pool, the full wipe (two more officers
+--             agree, Game/DKP.lua) and the last full wipe
+-- (The DKP rules and the raid & loot box were here at first; taken out for now. The rules keep what
+-- the guild has stored, else Core/DKP.lua DEFAULTS.)
+local _, ns = ...
+local W = ns.Widgets
+local UI = ns.UI
+
+local BOX_W = 420
+
+local function DateText(ts)
+  if type(ts) ~= "number" or ts <= 0 then return "?" end
+  return date("%d.%m.%Y %H:%M", ts)
+end
+
+local function Colored(name)
+  local m = ns.GameDKP.Member(name)
+  return m and W.ClassName(m.name, m.classFile) or (name or "?")
+end
+
+local function Say(why)
+  if not why then return end
+  local key = "DKP_ERR_" .. tostring(why):upper()
+  local text = ns.L[key]
+  ns.Print(text ~= key and text or why)
+end
+
+-- Every pool there is: those with DKP (also of groups deleted since), then the planned groups
+local function PoolItems(onPick, withAll)
+  local L = ns.L
+  local G = ns.GameDKP
+  local items, listed = {}, {}
+  local function Item(pool)
+    if listed[pool] then return end
+    listed[pool] = true
+    local count = 0
+    for _ in pairs(G.Standings(pool)) do count = count + 1 end
+    items[#items + 1] = { text = G.PoolName(pool) .. "  |cff999999(" .. count .. ")|r", onClick = function() onPick(pool) end }
+  end
+  if G.AllPools()[""] then Item("") end
+  for _, group in ipairs(ns.GameRaidGroups.Groups()) do Item(group.id) end
+  for pool in pairs(G.AllPools()) do Item(pool) end
+  if withAll then items[#items + 1] = { text = "|cffff5a4a" .. L.RESET_ALL .. "|r", onClick = function() onPick("*") end } end
+  return items
+end
+
+-- A titled box: title top left, a hairline under it
+local function Section(parent, title)
+  local box = W.Box(parent)
+  box.Title = W.Text(box, "GameFontNormal", title)
+  box.Title:SetPoint("TOPLEFT", 12, -10)
+  local rule = box:CreateTexture(nil, "ARTWORK")
+  rule:SetHeight(1)
+  rule:SetPoint("TOPLEFT", 10, -28)
+  rule:SetPoint("TOPRIGHT", -10, -28)
+  rule:SetColorTexture(W.GOLD[1], W.GOLD[2], W.GOLD[3], 0.25)
+  return box
+end
+
+local function Build(panel)
+  local L = ns.L
+  local G = ns.GameDKP
+  local view = {}
+
+  local page = W.Page(panel)
+  view.Hint = page:Fill(W.Text(page.Bar, "GameFontDisableSmall", L.MANAGE_HINT))
+  local body = page.Body
+
+  -- DKP data ----------------------------------------------------------------------------------------
+  local data = Section(body, L.MANAGE_DATA)
+  data:SetPoint("TOPLEFT", 0, 0)
+  data:SetPoint("BOTTOMLEFT", 0, 0)
+  data:SetWidth(BOX_W)
+  view.Stats = W.Text(data, "GameFontHighlightSmall")
+  view.Stats:SetPoint("TOPLEFT", 14, -40)
+  view.Stats:SetPoint("RIGHT", -12, 0)
+  view.Stats:SetJustifyH("LEFT")
+  view.Stats:SetWordWrap(true)
+  view.Stats:SetSpacing(3)
+  view.Sync = W.Button(data, L.MANAGE_SYNC, function()
+    G.SendSummary(true)
+    ns.Print(L.MANAGE_SYNC_DONE)
+  end, 150, { small = true })
+  view.Sync:SetPoint("TOPLEFT", 12, -100)
+  W.Tooltip(view.Sync, L.MANAGE_SYNC, L.MANAGE_SYNC_TIP)
+
+  -- decay: a pool, then the question
+  view.Decay = W.Button(data, L.DKP_DECAY, function(self)
+    local percent = G.Config().decay
+    if percent <= 0 then return end
+    W.OpenMenu(self, PoolItems(function(pool)
+      UI.Confirm(L.DKP_DECAY_CONFIRM_POOL:format(percent, G.PoolName(pool)), { run = function()
+        local ok, why = G.Decay(percent, pool)
+        if not ok then Say(why) end
+      end }, L.DKP_DECAY, true)
+    end), 220)
+  end, 150, { small = true })
+  view.Decay:SetPoint("TOPLEFT", view.Sync, "BOTTOMLEFT", 0, -6)
+  W.Tooltip(view.Decay, L.DKP_DECAY, function() return L.DKP_DECAY_TIP:format(G.Config().decay) end)
+
+  -- reset: a pool or all, then the red question (an entry in the ledger, undone there)
+  view.Reset = W.Button(data, "|cffff5a4a" .. L.RESET_BUTTON .. "|r", function(self)
+    if not G.CanEdit() then Say("rights") return end
+    local items = PoolItems(function(pool)
+      local count = 0
+      if pool == "*" then
+        for _, book in pairs(G.AllPools()) do for _ in pairs(book) do count = count + 1 end end
+      else
+        for _ in pairs(G.Standings(pool)) do count = count + 1 end
+      end
+      local what = pool == "*" and L.RESET_ALL or G.PoolName(pool)
+      UI.Confirm(L.RESET_CONFIRM:format(what, count), { run = function()
+        ns.Settings().dkpPool = pool -- the DKP tab shows what was reset
+        local entry, why = G.Reset(pool)
+        if entry then ns.Print(L.RESET_DONE:format(what)) else Say(why) end
+      end }, L.RESET_BUTTON, true)
+    end, true)
+    table.insert(items, 1, { text = L.RESET_WHICH, isTitle = true })
+    W.OpenMenu(self, items, 220)
+  end, 150, { small = true })
+  view.Reset:SetPoint("LEFT", view.Decay, "RIGHT", 8, 0)
+  W.Tooltip(view.Reset, L.RESET_BUTTON, L.RESET_TIP)
+
+  -- the full wipe
+  local wipeTitle = W.Text(data, "GameFontNormal", L.WIPE_TITLE)
+  wipeTitle:SetPoint("TOPLEFT", view.Decay, "BOTTOMLEFT", 2, -18)
+  wipeTitle:SetTextColor(1, 0.35, 0.29)
+  view.WipeInfo = W.Text(data, "GameFontHighlightSmall", L.WIPE_INFO)
+  view.WipeInfo:SetPoint("TOPLEFT", wipeTitle, "BOTTOMLEFT", 0, -6)
+  view.WipeInfo:SetPoint("RIGHT", -12, 0)
+  view.WipeInfo:SetJustifyH("LEFT")
+  view.WipeInfo:SetWordWrap(true)
+  view.Wipe = W.Button(data, "", function()
+    if G.wipeAsk then G.CancelWipe() return end
+    if not G.CanEdit() then Say("rights") return end
+    UI.Confirm(L.WIPE_CONFIRM:format(G.WIPE_NEED), { run = function()
+      local ok, why = G.RequestWipe()
+      if ok then ns.Print(L.WIPE_ASKED:format(G.WIPE_NEED)) else Say(why) end
+    end }, L.WIPE_REQUEST, true)
+  end, 220, { small = true })
+  view.Wipe:SetPoint("TOPLEFT", view.WipeInfo, "BOTTOMLEFT", -2, -8)
+  W.Tooltip(view.Wipe, L.WIPE_REQUEST, L.WIPE_TIP)
+  view.Answer = W.Button(data, L.MANAGE_WIPE_ANSWER, function() UI.DKPWipePopup.Show() end, 120, { small = true })
+  view.Answer:SetPoint("LEFT", view.Wipe, "RIGHT", 6, 0)
+  view.WipeState = W.Text(data, "GameFontHighlightSmall")
+  view.WipeState:SetPoint("TOPLEFT", view.Wipe, "BOTTOMLEFT", 2, -8)
+  view.WipeState:SetPoint("RIGHT", -12, 0)
+  view.WipeState:SetJustifyH("LEFT")
+  view.WipeState:SetWordWrap(true)
+  view.WipeState:SetSpacing(3)
+
+  function view:Refresh()
+    if not panel:IsVisible() then return end
+    local can = G.CanEdit()
+    local stored = G.RealData()
+    local entries, players = 0, {}
+    for _ in pairs(stored and stored.entries or {}) do entries = entries + 1 end
+    local pools = 0
+    for _, book in pairs(G.AllPools()) do
+      pools = pools + 1
+      for key in pairs(book) do players[key] = true end
+    end
+    local playerCount = 0
+    for _ in pairs(players) do playerCount = playerCount + 1 end
+    local stats = L.MANAGE_STATS:format(entries, pools, playerCount)
+    if G.demo then stats = stats .. "\n|cffff9a5a" .. L.MANAGE_DEMO .. "|r" end
+    self.Stats:SetText(stats)
+    self.Sync:SetEnabled(not G.demo)
+    self.Decay:SetEnabled(can and G.Config().decay > 0)
+    self.Reset:SetEnabled(can)
+
+    local ask = G.wipeAsk
+    if ask then
+      self.Wipe:SetText(L.WIPE_CANCEL:format(#ask.ok, G.WIPE_NEED))
+    else
+      self.Wipe:SetText("|cffff5a4a" .. L.WIPE_REQUEST .. "|r")
+    end
+    self.Wipe:SetEnabled(can or ask ~= nil)
+    self.Answer:SetShown(#G.wipeAsks > 0)
+    local lines = {}
+    if ask then
+      local ok = {}
+      for i, name in ipairs(ask.ok) do ok[i] = Colored(name) end
+      lines[#lines + 1] = L.MANAGE_WIPE_MINE:format(#ask.ok, G.WIPE_NEED, #ok > 0 and table.concat(ok, ", ") or "-")
+      if #ask.no > 0 then
+        local no = {}
+        for i, name in ipairs(ask.no) do no[i] = Colored(name) end
+        lines[#lines + 1] = L.MANAGE_WIPE_NO:format(table.concat(no, ", "))
+      end
+    end
+    for _, item in ipairs(G.wipeAsks) do lines[#lines + 1] = "|cffff9a5a" .. L.WIPE_ASKS:format(Colored(item.by)) .. "|r" end
+    local last = stored and type(stored.wipe) == "table" and stored.wipe
+    if last then
+      local ok = {}
+      for i, name in ipairs(last.ok or {}) do ok[i] = Colored(name) end
+      lines[#lines + 1] = "|cffaaaaaa" .. L.MANAGE_WIPE_LAST:format(DateText(last.ts), Colored(last.by), table.concat(ok, ", ")) .. "|r"
+    else
+      lines[#lines + 1] = "|cffaaaaaa" .. L.MANAGE_WIPE_NEVER .. "|r"
+    end
+    self.WipeState:SetText(table.concat(lines, "\n"))
+  end
+
+  for _, event in ipairs({ "DKP", "DKP_WIPE", "DKP_WIPE_ASK" }) do
+    ns.On(event, function() view:Refresh() end)
+  end
+
+  return view
+end
+
+-- officers and higher only (the rank may read the officer chat; in demo mode the player)
+UI.RegisterTab("manage", 10.8, "TAB_MANAGE", Build, nil, function() return ns.GameDKP.CanEdit() end)

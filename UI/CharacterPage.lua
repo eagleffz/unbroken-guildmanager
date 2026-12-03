@@ -815,8 +815,20 @@ local function Build()
   -- "Wrong?" in the heading line: where the links come from and the way to fix them. Opens the options
   -- where they are fixed: the Members page with "Characters on this account" when the family holds a
   -- character of this account (a copied WTF folder, a shared account), else the FAQ
+  -- "Edit": the main and the twinks set by hand (UI/Twinks.lua; the player for their own characters,
+  -- officers for anyone)
+  family.Edit = ns.CreateFrame("Button", nil, family)
+  family.Edit:SetPoint("TOPRIGHT", -12, -8)
+  family.Edit:SetHeight(16)
+  family.Edit.Text = W.Text(family.Edit, "GameFontNormalSmall", L.TWINK_EDIT)
+  family.Edit.Text:SetPoint("RIGHT", 0, 0)
+  family.Edit:SetWidth(TextWidth(family.Edit.Text) + 4)
+  W.Tooltip(family.Edit, L.TWINK_TITLE, L.TWINK_EDIT_TIP)
+  family.Edit:HookScript("OnEnter", function(self) self.Text:SetFontObject("GameFontHighlightSmall") end)
+  family.Edit:HookScript("OnLeave", function(self) self.Text:SetFontObject("GameFontNormalSmall") end)
+  family.Edit:SetScript("OnClick", function() if page.member then UI.Twinks.Open(page.member.name) end end)
   family.Fix = ns.CreateFrame("Button", nil, family)
-  family.Fix:SetPoint("TOPRIGHT", -12, -8)
+  family.Fix:SetPoint("RIGHT", family.Edit, "LEFT", -10, 0)
   family.Fix:SetHeight(16)
   family.Fix.Text = W.Text(family.Fix, "GameFontDisableSmall", L.FAMILY_WRONG)
   family.Fix.Text:SetPoint("RIGHT", 0, 0)
@@ -1370,7 +1382,7 @@ local function Build()
   -- the family as a list, as many lines as the box has room for (lines), "+N" after
   function page:RenderFamily(m, lines)
     local guild, db = ns.GuildData(), ns.DB()
-    local list = ns.Family.Of(m.key, ns.Roster.Members(), guild and guild.families, db and db.ownChars)
+    local list = ns.Family.Of(m.key, ns.Roster.Members(), guild and guild.families, db and db.ownChars, ns.GameTwinks and ns.GameTwinks.Links())
     lines = math.max(1, math.min(lines or FAMILY_LINES, FAMILY_LINES))
     local shown = math.min(#list, lines)
     for i, line in ipairs(family.Lines) do

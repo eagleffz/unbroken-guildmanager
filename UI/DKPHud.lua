@@ -270,10 +270,10 @@ function HUD.Refresh()
       if a.mode == "bid" then
         state = a.high and L.HUD_HIGH:format(a.high.amount, Colored(a.high.name)) or L.HUD_NO_BID
       else
-        local best
-        for _, roll in pairs(a.rolls) do
-          if roll.value and (not best or roll.value > best.value) then best = roll end
-        end
+        -- the best as the loot master counts it: main spec first, the "+1" rule, then the number
+        local rolls = {}
+        for _, roll in pairs(a.rolls) do if roll.value then rolls[#rolls + 1] = roll end end
+        local best = ns.DKP.RollOrder({ rolls = rolls }, G.PlusOne())[1]
         state = best and L.HUD_BEST_ROLL:format(best.value, Colored(best.name)) or L.HUD_NO_ROLL
       end
       Add(a.link .. "  " .. (left > 0 and (left .. " s") or L.HUD_DECIDING), { item = a.link })

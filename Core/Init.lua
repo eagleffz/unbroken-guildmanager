@@ -261,6 +261,8 @@ SlashCmdList.UNBROKENGM = function(msg)
     C_Timer.After(2, function() ns.TradeSkill.Probe(args) end)
   elseif msg:match("^probe") then
     ns.TradeSkill.Probe(raw:sub(6))
+  elseif msg == "twinks" or msg:match("^twinks ") then
+    ns.UI.Twinks.Open(ns.Names.Trim(raw:sub(7)))
   elseif msg == "bl" or msg:match("^bl ") then
     ns.UI.BlacklistAdd(ns.Names.Trim(raw:sub(3)))
   elseif msg == "shots backdrop" then

@@ -411,6 +411,12 @@ local function Candidates(s)
   local L = ns.L
   local G = ns.GameDKP
   local list = {}
+  -- items won in this raid: shown with every name; with the "+1" rule they order the main spec rolls
+  local won = G.WonThisRaid()
+  local function WonNote(name)
+    local n = won[ns.Names.Key(name)] or 0
+    return n > 0 and ("|cffff9a5a" .. L.DKP_WON_N:format(n) .. "|r  ") or ""
+  end
   if s.mode == "bid" then
     local best = {}
     for _, bid in ipairs(s.bids) do
@@ -419,7 +425,7 @@ local function Candidates(s)
     end
     for _, bid in pairs(best) do
       list[#list + 1] = { name = bid.name, amount = bid.amount, value = bid.amount .. " DKP",
-        extra = L.DKP_HAS:format(G.Balance(bid.name)), at = bid.at }
+        extra = WonNote(bid.name) .. L.DKP_HAS:format(G.Balance(bid.name)), at = bid.at }
     end
     table.sort(list, function(a, b)
       if a.amount ~= b.amount then return a.amount > b.amount end
@@ -428,8 +434,10 @@ local function Candidates(s)
   else
     local tied = {}
     for _, name in ipairs(s.result and s.result.tie or {}) do tied[ns.Names.Key(name)] = true end
-    for _, roll in ipairs(ns.DKP.RollOrder(s)) do
+    for _, roll in ipairs(ns.DKP.RollOrder(s, G.PlusOne())) do
       local notes = {}
+      local wonNote = WonNote(roll.name)
+      if wonNote ~= "" then notes[#notes + 1] = wonNote end
       if tied[ns.Names.Key(roll.name)] then notes[#notes + 1] = "|cffffd100" .. L.DKP_TIE .. "|r" end
       if roll.by == "lm" then notes[#notes + 1] = L.DKP_ROLLED_BY_LM end
       if (roll.count or 1) > 1 then notes[#notes + 1] = "|cffff9a5a" .. L.DKP_ROLLED_N:format(roll.count) .. "|r" end
@@ -814,6 +822,8 @@ local function ListLines(a)
   local L = ns.L
   local me = ns.PlayerName()
   local lines = {}
+  -- items won in this raid ("+1"), beside the names
+  local won = ns.GameDKP.WonThisRaid()
   if a.mode == "bid" then
     local best, order = {}, {}
     for _, b in ipairs(a.bids or {}) do
@@ -825,15 +835,16 @@ local function ListLines(a)
     for _, key in ipairs(order) do list[#list + 1] = best[key] end
     table.sort(list, function(x, y) return x.amount > y.amount end)
     for i, b in ipairs(list) do
-      lines[i] = { rank = i, name = b.name, value = b.amount .. " DKP", mine = ns.Names.Same(b.name, me) }
+      lines[i] = { rank = i, name = b.name, value = b.amount .. " DKP", mine = ns.Names.Same(b.name, me),
+        won = won[ns.Names.Key(b.name)] }
     end
   else
     local rolls = {}
     for _, roll in pairs(a.rolls) do if roll.value then rolls[#rolls + 1] = roll end end
-    for i, roll in ipairs(ns.DKP.RollOrder({ rolls = rolls })) do
+    for i, roll in ipairs(ns.DKP.RollOrder({ rolls = rolls }, ns.GameDKP.PlusOne())) do
       local kind = roll.kind or "ms"
       lines[i] = { rank = i, name = roll.name, value = (kind == "ms" and "|cffffffff" or "|cffaaaaaa") .. L["DKP_" .. kind:upper()]
-        .. " " .. roll.value .. "|r", mine = ns.Names.Same(roll.name, me) }
+        .. " " .. roll.value .. "|r", mine = ns.Names.Same(roll.name, me), won = won[ns.Names.Key(roll.name)] }
     end
   end
   return lines
@@ -935,7 +946,7 @@ function BID.Refresh()
       row:SetPoint("TOPLEFT", 12, y - (i - 1) * ROW_H)
       row:SetPoint("RIGHT", bid, "RIGHT", -12, 0)
       row.Rank:SetText(line.rank .. ".")
-      row.Name:SetText(Colored(line.name))
+      row.Name:SetText(Colored(line.name) .. ((line.won or 0) > 0 and ("  |cffff9a5a+" .. line.won .. "|r") or ""))
       row.Value:SetText(line.value)
       row.Mark:SetShown(line.mine)
       row:Show()
@@ -1507,4 +1518,100 @@ end
 -- a boss died: the popup; a booked or skipped one: the next, or away
 ns.On("DKP_BOSS", function()
   if #ns.GameDKP.PendingBosses() > 0 then BP.Show() elseif bp then bp:Hide() end
+end)
+
+-- Full wipe popup -----------------------------------------------------------------------------------
+-- Another officer asks to wipe all DKP (Game/DKP.lua GameDKP.RequestWipe): "X wants to start a fullwipe",
+-- what goes, and agree (two clicks) or refuse. The x answers nothing; the request ends by itself.
+-- Several requests come one after the other.
+
+local WP = {}
+UI.DKPWipePopup = WP
+local wp
+
+local function BuildWipePopup()
+  local L = ns.L
+  wp = Window(400, 178, L.WIPE_TITLE, "dkpWipePoint")
+  -- above the other windows: it asks something
+  wp:SetFrameStrata("DIALOG")
+  if not ns.Settings().dkpWipePoint then
+    wp:ClearAllPoints()
+    wp:SetPoint("TOP", UIParent, "TOP", 0, -160)
+  end
+  wp.Who = W.Text(wp, "GameFontNormalLarge")
+  wp.Who:SetPoint("TOPLEFT", 14, -36)
+  wp.Who:SetPoint("RIGHT", -14, 0)
+  wp.Who:SetWordWrap(true)
+  wp.Info = W.Text(wp, "GameFontHighlightSmall", L.WIPE_INFO)
+  wp.Info:SetPoint("TOPLEFT", wp.Who, "BOTTOMLEFT", 0, -8)
+  wp.Info:SetPoint("RIGHT", -14, 0)
+  wp.Info:SetWordWrap(true)
+  wp.Info:SetSpacing(2)
+  wp.More = W.Text(wp, "GameFontDisableSmall")
+  wp.More:SetPoint("BOTTOMLEFT", 16, 44)
+  wp.Yes = W.Button(wp, L.WIPE_YES, function(self)
+    if wp.lockUntil and GetTime() < wp.lockUntil then return end
+    if Armed(self) then
+      Disarm(self)
+      ns.GameDKP.AnswerWipe(wp.id, true)
+    else
+      Arm(self)
+    end
+    WP.Refresh()
+  end, 190)
+  wp.Yes:SetHeight(26)
+  wp.Yes:SetPoint("BOTTOMLEFT", 14, 12)
+  wp.No = W.Button(wp, L.WIPE_NO, function()
+    ns.GameDKP.AnswerWipe(wp.id, false)
+  end, 150)
+  wp.No:SetHeight(26)
+  wp.No:SetPoint("BOTTOMRIGHT", -14, 12)
+  local acc = 0
+  wp:SetScript("OnUpdate", function(_, elapsed)
+    acc = acc + elapsed
+    if acc < 0.25 then return end
+    acc = 0
+    if (wp.lockUntil and GetTime() >= wp.lockUntil) or (wp.Yes.armedUntil and not Armed(wp.Yes)) then
+      wp.lockUntil = nil
+      if not Armed(wp.Yes) then Disarm(wp.Yes) end
+      WP.Refresh()
+    end
+  end)
+end
+
+function WP.Refresh()
+  if not wp or not wp:IsShown() then return end
+  local L = ns.L
+  local asks = ns.GameDKP.wipeAsks
+  local ask = asks[1]
+  if not ask then wp:Hide() return end
+  -- a new request: a moment without clicks
+  if wp.id ~= ask.id then
+    wp.id = ask.id
+    wp.lockUntil = GetTime() + 1.5
+    Disarm(wp.Yes)
+  end
+  wp.Who:SetText(L.WIPE_ASKS:format(Colored(ask.by)))
+  wp.More:SetText(#asks > 1 and L.WIPE_MORE:format(#asks - 1) or "")
+  local locked = wp.lockUntil ~= nil and GetTime() < wp.lockUntil
+  wp.Yes:SetEnabled(not locked)
+  wp.No:SetEnabled(not locked)
+  wp.Yes:SetText(Armed(wp.Yes) and ("|cffff5a4a" .. L.WIPE_YES_SURE .. "|r") or L.WIPE_YES)
+end
+
+function WP.Show()
+  if #ns.GameDKP.wipeAsks == 0 then return end
+  if not wp then BuildWipePopup() end
+  local was = wp:IsShown()
+  wp:Show()
+  WP.Refresh()
+  if not was then
+    local sound = rawget(_G, "SOUNDKIT") and SOUNDKIT.RAID_WARNING or 8959
+    pcall(PlaySound, sound, "Master")
+  end
+end
+
+ns.On("DKP_WIPE_ASK", function() WP.Show() end)
+ns.On("DKP_WIPE", function()
+  if #ns.GameDKP.wipeAsks > 0 then WP.Show() elseif wp then wp:Hide() end
 end)

@@ -922,7 +922,7 @@ local function Build(panel)
     self.FoldCheck:SetPoint("LEFT", self.viewOfficer and self.NoOfficerNoteCheck.Label or self.NoNoteCheck.Label, "RIGHT", 6, 0)
     local members = ns.Roster.Members()
     local guild, db = ns.GuildData(), ns.DB()
-    local mains = ns.Family.Mains(members, guild and guild.families, db and db.ownChars)
+    local mains = ns.Family.Mains(members, guild and guild.families, db and db.ownChars, ns.GameTwinks and ns.GameTwinks.Links())
     local rankNames, noNote, noOfficerNote = {}, 0, 0
     for _, m in ipairs(members) do
       m.guildy = m.online and ns.Sync.UserVersion(m.name) or nil
