@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.6 (2026-12-03)
+
+- DKP tab: "Create raid" (officers) sets up a raid in one small window (name, size, raid, date) and saves it as a raid group for the guild, without opening the raid groups window or starting the raid.
+
 ## 1.1.5 (2026-12-03)
 
 - The "My chars" tab now stands before "DKP".

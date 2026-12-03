@@ -220,6 +220,9 @@ local function Build(panel)
   end, 110, { small = true, maxWidth = 220, fit = { L.DKP_RAID_START, L.DKP_RAID_END } }))
   view.GroupsButton = page:Right(W.Button(page.Bar, L.RG_TITLE, function() UI.RaidGroups.Toggle() end, 90, { small = true }))
   W.Tooltip(view.GroupsButton, L.RG_TITLE, L.RG_TIP)
+  -- a raid set up and saved in one small window, without opening the raid groups or starting it
+  view.CreateRaidButton = page:Right(W.Button(page.Bar, L.RG_CREATE, function() UI.RaidGroups.Create() end, 90, { small = true }))
+  W.Tooltip(view.CreateRaidButton, L.RG_CREATE, L.RG_CREATE_TIP)
   view.LootButton = page:Right(W.Button(page.Bar, L.DKP_LOOTMASTER, function() UI.DKPLootMaster.Toggle() end, 90, { small = true }))
   -- the bonuses only while a raid runs: last in the row, so they leave no gap when hidden
   view.FinishButton = page:Right(W.Button(page.Bar, L.DKP_FINISH, function() GameDKP.Bonus("finish") end, 90, { small = true }))
@@ -626,7 +629,7 @@ local function Build(panel)
     if not (self.RaidButton.armedUntil and GetTime() < self.RaidButton.armedUntil) then
       self.RaidButton:SetText(raid and L.DKP_RAID_END or L.DKP_RAID_START)
     end
-    for _, button in ipairs({ self.SettingsButton, self.DecayButton, self.RaidButton, self.LootButton }) do button:SetShown(can) end
+    for _, button in ipairs({ self.SettingsButton, self.DecayButton, self.RaidButton, self.LootButton, self.CreateRaidButton }) do button:SetShown(can) end
     self.OnTimeButton:SetShown(can and raid ~= nil)
     self.FinishButton:SetShown(can and raid ~= nil)
     self.OnTimeButton:SetText(L.DKP_ONTIME .. " +" .. config.ontime)

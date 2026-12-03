@@ -578,3 +578,116 @@ end
 
 ns.On("DKP", function() RGW.Refresh() end)
 ns.On("ROSTER", function() RGW.Refresh() end)
+
+-- Create a raid ---------------------------------------------------------------------------------------
+-- A raid (raid group) set up and saved in one small window, without opening the raid groups window or
+-- starting it: name, size, raid, date. The players are added later (raid groups window) or come with
+-- the raid start. UI.RaidGroups.Create() (the DKP tab's "Create raid").
+local cw
+
+local function BuildCreate()
+  local L = ns.L
+  local G = ns.GameRaidGroups
+  local RG = ns.RaidGroups
+  cw = W.Box(UIParent, 0.06, 0.9)
+  cw:SetFrameStrata("DIALOG")
+  cw:SetSize(380, 214)
+  cw:SetPoint("CENTER", 0, 80)
+  cw:SetClampedToScreen(true)
+  cw:EnableMouse(true)
+  cw:SetMovable(true)
+  cw:RegisterForDrag("LeftButton")
+  cw:SetScript("OnDragStart", cw.StartMoving)
+  cw:SetScript("OnDragStop", cw.StopMovingOrSizing)
+  local title = W.Text(cw, "GameFontNormal", L.RG_CREATE_TITLE)
+  title:SetPoint("TOPLEFT", 12, -10)
+  local close = ns.CreateFrame("Button", nil, cw, "UIPanelCloseButton")
+  close:SetPoint("TOPRIGHT", 2, 2)
+
+  local function Label(text, x, y)
+    local label = W.Text(cw, "GameFontNormalSmall", text)
+    label:SetPoint("TOPLEFT", x, y)
+    return label
+  end
+  Label(L.RG_NAME, 14, -38)
+  cw.Name = W.EditBox(cw, 200)
+  cw.Name:SetPoint("TOPLEFT", 18, -52)
+  Label(L.RG_SIZE, 232, -38)
+  cw.Size = W.Segmented(cw, { { value = 10, text = "10" }, { value = 20, text = "20" }, { value = 40, text = "40" } }, function(size)
+    cw.size = size
+    -- a raid of the new size
+    local raid = cw.raid and RG.RaidById(G.Raids(), cw.raid)
+    if not raid or raid.size ~= size then
+      local fits = RG.RaidsFor(G.Raids(), size)
+      cw.raid = fits[1] and fits[1].id or nil
+    end
+    RGW.RefreshCreate()
+  end)
+  cw.Size:SetPoint("TOPLEFT", 230, -52)
+  for _, button in ipairs(cw.Size.buttons) do button:SetWidth(40) end
+
+  Label(L.RG_RAID, 14, -82)
+  cw.Raid = W.MenuButton(cw, L.RG_RAID, function()
+    local items = { { text = L.RG_RAID, isTitle = true } }
+    for _, raid in ipairs(RG.RaidsFor(G.Raids(), cw.size)) do
+      items[#items + 1] = { text = raid.name, checked = cw.raid == raid.id,
+        onClick = function() cw.raid = raid.id; RGW.RefreshCreate() end }
+    end
+    if #items == 1 then items[2] = { text = L.RG_NO_RAIDS, disabled = true } end
+    return items
+  end, 170, 200)
+  cw.Raid:SetPoint("TOPLEFT", 16, -96)
+  Label(L.RG_WHEN, 200, -82)
+  cw.When = W.EditBox(cw, 150)
+  cw.When:SetPoint("TOPLEFT", 204, -96)
+
+  local hint = W.Text(cw, "GameFontDisableSmall", L.RG_CREATE_HINT)
+  hint:SetPoint("TOPLEFT", 14, -128)
+  hint:SetPoint("RIGHT", -14, 0)
+  hint:SetJustifyH("LEFT")
+  hint:SetWordWrap(true)
+
+  cw.Save = W.Button(cw, L.DKP_SAVE, function()
+    if not ns.GameDKP.CanEdit() then ns.Print(L.DKP_ERR_RIGHTS) return end
+    local raid = cw.raid and RG.RaidById(G.Raids(), cw.raid)
+    local name = (cw.Name:GetText() or ""):match("^%s*(.-)%s*$")
+    if name == "" then name = raid and raid.name or (cw.size .. "er") end
+    local group = G.New(cw.size, name)
+    if not group then ns.Print(L.DKP_ERR_RIGHTS) return end
+    local when = (cw.When:GetText() or ""):match("^%s*(.-)%s*$")
+    if group.raid ~= cw.raid or when ~= "" then
+      group = G.Change(group.id, function(copy)
+        copy.raid = cw.raid
+        if when ~= "" then copy.when = when end
+      end) or group
+    end
+    ns.Print(L.RG_CREATED:format(group.name))
+    cw:Hide()
+  end, 120)
+  cw.Save:SetPoint("BOTTOMRIGHT", -14, 14)
+  local cancel = W.Button(cw, L.DKP_CANCEL, function() cw:Hide() end, 100, { small = true })
+  cancel:SetPoint("BOTTOMLEFT", 14, 16)
+  cw.Name:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+  cw.When:SetScript("OnEnterPressed", function(self) self:ClearFocus(); cw.Save:Click() end)
+end
+
+function RGW.RefreshCreate()
+  if not cw then return end
+  local raid = cw.raid and ns.RaidGroups.RaidById(ns.GameRaidGroups.Raids(), cw.raid)
+  cw.Raid:SetText(raid and raid.name or ns.L.RG_RAID)
+  cw.Size:SetValue(cw.size)
+  cw.Save:SetEnabled(ns.GameDKP.CanEdit())
+end
+
+function RGW.Create()
+  if not ns.GameDKP.CanEdit() then ns.Print(ns.L.DKP_ERR_RIGHTS) return end
+  if not cw then BuildCreate() end
+  cw.size = cw.size or 40
+  local fits = ns.RaidGroups.RaidsFor(ns.GameRaidGroups.Raids(), cw.size)
+  cw.raid = fits[1] and fits[1].id or nil
+  cw.Name:SetText("")
+  cw.When:SetText("")
+  cw:Show()
+  RGW.RefreshCreate()
+  cw.Name:SetFocus()
+end
