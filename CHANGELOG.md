@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.3 (2026-12-03)
+
+- Member list: columns "Discord" (the player's Discord name) and "Main" (for an alt its main, for a main with alts "Main (n)"; sorting keeps each player's characters together). Shown from the start; drag them where you want them, x hides them.
+- Right click on a member: "Main & alts ..." opens the editor (officers for anyone, everyone else for their own characters).
+
 ## 1.1.2 (2026-12-03)
 
 - The profile tab is now called "My chars".

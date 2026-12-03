@@ -81,10 +81,20 @@ function GameTwinks.MaySet(name, s, main)
   return MaySet(ns.PlayerName(), key, { s = s, m = main }, GameTwinks.Links()[key])
 end
 
--- The main of every member, with the links set by hand: { [key] = mainKey }
+-- The main of every member, with the links set by hand: { [key] = mainKey }. Worked out once until the
+-- members, the families or the links change (the member list asks for every row).
+local mainsCache, mainsLinks
 function GameTwinks.Mains()
+  local links = GameTwinks.Links()
+  -- (demo mode on or off: other links)
+  if mainsCache and mainsLinks == links then return mainsCache end
   local guild, db = ns.GuildData(), ns.DB()
-  return Family.Mains(ns.Roster.Members(), guild and guild.families, db and db.ownChars, GameTwinks.Links())
+  mainsCache = Family.Mains(ns.Roster.Members(), guild and guild.families, db and db.ownChars, links)
+  mainsLinks = links
+  return mainsCache
+end
+for _, event in ipairs({ "ROSTER", "FAMILY", "TWINKS", "GUILD" }) do
+  ns.On(event, function() mainsCache = nil end)
 end
 
 -- A character's family: its main (a member) and the twinks of that main ({ member, ... }, by name)

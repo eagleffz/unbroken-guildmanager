@@ -148,6 +148,10 @@ function UI.MemberMenu(m, anchor)
   items[#items + 1] = { text = L.MEMBER_FORGET_PROFS, onClick = function()
     if ns.TradeSkill.Forget(m) then ns.Print(L.MEMBER_FORGOT_PROFS:format(m.name)) end
   end }
+  -- main & alts (officers: anyone's, everyone else: their own characters)
+  if ns.GameTwinks and ns.GameTwinks.MaySet(m.name, "solo") then
+    items[#items + 1] = { text = L.TWINK_MENU, onClick = function() UI.Twinks.Open(m.name) end }
+  end
   local rights = R.Rights(m)
   -- rank and notes: Blizzard's own member panel beside the character page (UI/Notes.lua)
   if can.editPublic or can.editOfficer then
@@ -178,6 +182,10 @@ function UI.HookMemberMenu()
     root:CreateButton(ns.L.MEMBER_FORGET_PROFS, function()
       if ns.TradeSkill.Forget(m) then ns.Print(ns.L.MEMBER_FORGOT_PROFS:format(m.name)) end
     end)
+    -- main & alts (officers: anyone's, everyone else: their own characters)
+    if ns.GameTwinks and ns.GameTwinks.MaySet(m.name, "solo") then
+      root:CreateButton(ns.L.TWINK_MENU, function() UI.Twinks.Open(m.name) end)
+    end
     -- Blizzard's menu has no removal: the entry opens UnbrokenGM's confirmation, whose button runs
     -- Blizzard's secure /gremove (UI/Commands.lua), so no member page has to be opened for it
     if ns.Roster.Can().remove and ns.Roster.Rights(m).remove then
