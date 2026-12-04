@@ -223,6 +223,20 @@ function GE.CanEdit(item)
   return can ~= nil and can ~= false
 end
 
+-- Whether the player may delete the event. Blizzard's calendar asks this apart from editing
+-- (ContextMenuEventCanRemove): a guild master may delete anyone's guild event without being allowed
+-- to edit it (CurseForge, 2026-12-01: a GM saw no Delete in Guildmanager for spam events Blizzard let them delete)
+function GE.CanRemove(item)
+  local C = Cal()
+  if not (C and item and item.answerable ~= nil) then return false end
+  if not C.ContextMenuEventCanRemove then return GE.CanEdit(item) end
+  if BlizzardShown() then return false end
+  local offset, day, index = Place(item)
+  if not offset then return false end
+  local can = ns.Try(C.ContextMenuEventCanRemove, offset, day, index)
+  return (can ~= nil and can ~= false) or GE.CanEdit(item)
+end
+
 -- The statuses the calendar lets the player set for an invite of the opened event (Enum.CalendarStatus),
 -- with the game's own names: { { status, label } }
 local STATUS_KEYS = { [0] = "EV_ST_INVITED", "EV_ST_AVAILABLE", "EV_ST_NO", "EV_ST_CONFIRMED", "EV_ST_OUT", "EV_ST_STANDBY",

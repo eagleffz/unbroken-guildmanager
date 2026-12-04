@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.2.2 (2026-12-04)
+
+- Raid groups:
+  - Each player shows their spec icon, the main spec they chose on "My chars" first, else the talents'.
+  - Raid-ready players get a small check before their name and are listed first among those online.
+  - Hovering a player shows their spec ("main spec" when they chose it) and whether they are raid ready.
+  - The right-click role menu marks the main spec's role. A left click adds the player in that role.
+- Member list: when the columns are wider than the window, they now give way so none slips past the right edge. Notes and zone give way most, and level and name never. Your stored widths are not changed.
+- Upstream fixes from Guildy 1.23.1 to 1.23.3 by Conoar:
+  - A record counts as sent from its first part, so a member who logged in while it was on its way gets it offered again.
+  - A record whose next part the game held back for nearly a minute starts again, at most twice.
+  - Events tab: "Delete" shows wherever Blizzard's calendar lets you remove the event. For example, a guild master can now delete spam events.
+
 ## 1.2.1 (2026-12-04)
 
 - Enchants: the slots that count now follow WoW Forever's enchants (conquestcapped.com's guide). The neck (Enchanting), the head and legs (arcanums and librams) and off-hand items ("Off-Hand Wisdom") count too, both in the "Enchants" column and in the gear list's "no enchantment" marks. Shoulders (Zandalar signets) are left out until Zul'Gurub is on the server.

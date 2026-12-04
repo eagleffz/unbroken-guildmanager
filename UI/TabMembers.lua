@@ -27,6 +27,8 @@ local COLUMNS = {
   { key = "officerNote", width = 200 }, -- only for those who may read officer notes
 }
 local UNSORTED = { note = true, officerNote = true }
+-- how readily a column gives way when the columns are wider than the list (view:LayoutColumns)
+local FLEX = { note = 3, officerNote = 3, zone = 2, discord = 1.5, main = 1.5, spec = 1.5 }
 local X_FROM = 60 -- a heading at least this wide has room for its x while customizing
 -- The columns the player can hide (settings.memberColumns[key] = false); level and name always stay.
 -- The last column that shows reaches to the right edge, whatever its width.
@@ -415,9 +417,42 @@ local function Build(panel)
     end)
     local at, last, signature = 8, nil, self.editing and "edit," or ""
     self.hidden, self.columns, self.shown = {}, list, {}
+    local visible = {}
     for _, column in ipairs(list) do
       -- the players of an activity bar are listed with their score, whatever the player chose
       if column.key == "score" and self.filter.scoreBucket then column.hidden = false end
+      if not column.hidden then visible[#visible + 1] = column end
+    end
+    -- more columns than the list is wide: they give way (the notes most, level and name never) down to
+    -- the least a column can be, so none slips past the right edge. Only for the layout: what the player
+    -- chose stays stored as it is.
+    local room = (header:GetWidth() or 0) - 8 - 26
+    if room > 100 then
+      local total = 0
+      for _, column in ipairs(visible) do total = total + column.width + 6 end
+      local over = total - 6 - room
+      for _ = 1, 4 do
+        if over <= 0 then break end
+        local give = 0
+        for _, column in ipairs(visible) do
+          if not column.def.fixed and column.width > ns.Columns.MIN_WIDTH then
+            give = give + (column.width - ns.Columns.MIN_WIDTH) * (FLEX[column.key] or 1)
+          end
+        end
+        if give <= 0 then break end
+        local taken = 0
+        for _, column in ipairs(visible) do
+          if not column.def.fixed and column.width > ns.Columns.MIN_WIDTH then
+            local share = (column.width - ns.Columns.MIN_WIDTH) * (FLEX[column.key] or 1) / give
+            local cut = math.min(column.width - ns.Columns.MIN_WIDTH, math.ceil(over * share))
+            column.width = column.width - cut
+            taken = taken + cut
+          end
+        end
+        over = over - taken
+      end
+    end
+    for _, column in ipairs(list) do
       column.last = false
       self.hidden[column.key] = column.hidden
       if not column.hidden then
@@ -462,6 +497,9 @@ local function Build(panel)
       ns.Pad.Row(buttons)
     end
   end
+
+  -- a narrower or wider window: the columns fit it again
+  header:HookScript("OnSizeChanged", function() if view.columns then view:LayoutColumns() end end)
 
   -- The columns that are hidden and could show
   function view:HiddenColumns()

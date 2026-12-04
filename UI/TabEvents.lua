@@ -941,7 +941,7 @@ local function Build(panel)
         last = button
       end
     end
-    d.Delete:SetShown(canEdit)
+    d.Delete:SetShown(GE.CanRemove(item))
     -- the announce button waits after a post: enabled again on its own (one timer for the picked event)
     local wait = d.Announce:IsShown() and GE.AnnounceWait(item.key) or 0
     d.Announce:SetEnabled(wait == 0)

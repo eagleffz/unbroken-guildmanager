@@ -23,6 +23,46 @@ local function NameText(name)
   return m and W.ClassName(m.name, m.classFile) or ("|cff999999" .. name .. "|r")
 end
 
+-- The spec of a member as UnbrokenGM shows it (the main spec the player chose, else the talents'):
+-- { icon, name } or nil
+local function SpecOf(name)
+  local m = ns.Roster.Find(name)
+  if not m or not UI.TalentSpec then return nil end
+  local ok, spec = pcall(UI.TalentSpec, m)
+  return ok and spec or nil
+end
+
+local function SpecIcon(spec)
+  return spec and spec.icon and ("|T" .. spec.icon .. ":14:14:0:0:64:64:5:59:5:59|t ") or ""
+end
+
+-- raid ready (set by the officers, Game/Profile.lua): a small check before the name
+local function ReadyIcon(name)
+  local r = ns.GameProfile and ns.GameProfile.Ready(name)
+  return r == "y" and "|TInterface\\RaidFrame\\ReadyCheck-Ready:12:12|t " or ""
+end
+
+-- The line of a planned or possible member: raid ready, spec icon, class-colored name
+local function MemberLine(name)
+  return ReadyIcon(name) .. SpecIcon(SpecOf(name)) .. NameText(name)
+end
+
+-- Tooltip of a member row: the name, the spec (and whether the player chose it), raid ready
+local function MemberTip(owner, name)
+  local L = ns.L
+  GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+  GameTooltip:SetText(NameText(name))
+  local spec = SpecOf(name)
+  if spec and spec.name then
+    local chosen = ns.GameProfile and ns.GameProfile.Spec(name)
+    GameTooltip:AddLine(SpecIcon(spec) .. spec.name .. (chosen and ("  |cffaaaaaa(" .. L.RG_MAIN_SPEC .. ")|r") or ""), 1, 1, 1)
+  end
+  local r = ns.GameProfile and ns.GameProfile.Ready(name)
+  if r == "y" then GameTooltip:AddLine(L.READY_ICON_YES .. " " .. L.READY_YES, 0.3, 0.9, 0.3)
+  elseif r == "n" then GameTooltip:AddLine(L.READY_ICON_NO .. " " .. L.READY_NO, 1, 0.35, 0.3) end
+  GameTooltip:Show()
+end
+
 -- Everyone who could be planned: the guild's members (and the demo's raiders), online first, then by level
 local function Candidates(group, query)
   local list, seen = {}, {}
@@ -38,9 +78,12 @@ local function Candidates(group, query)
     if (tonumber(m.level) or 0) >= ns.Census.MAX_LEVEL then Add(m) end
   end
   for _, person in pairs(ns.GameDKP.demo and ns.GameDKP.demo.people or {}) do Add(person) end
-  -- online first, each part by name
+  -- online first, then the raid ready, each part by name
+  local function Ready(m) return ns.GameProfile and ns.GameProfile.Ready(m.name) == "y" or false end
   table.sort(list, function(a, b)
     if (a.online and true or false) ~= (b.online and true or false) then return a.online and true or false end
+    local ra, rb = Ready(a), Ready(b)
+    if ra ~= rb then return ra end
     return ns.Names.Lower(a.name) < ns.Names.Lower(b.name)
   end)
   return list
@@ -116,7 +159,7 @@ local function Build()
           UI.Confirm(L.RG_DELETE_CONFIRM:format(group.name), { run = function() G.Delete(group.id); win.pick = nil; RGW.Refresh() end },
             L.RG_DELETE, true)
         end },
-      }, 200)
+      }, 250)
     end)
   end, function(row, group)
     row.group = group
@@ -219,6 +262,8 @@ local function Build()
     row.Name:SetPoint("LEFT", 4, 0)
     row.Name:SetWidth(190)
     row.Name:SetWordWrap(false)
+    row:SetScript("OnEnter", function(self) if self.entry then MemberTip(self, self.entry.n) end end)
+    row:SetScript("OnLeave", function() GameTooltip:Hide() end)
     row.Role = ns.CreateFrame("Button", nil, row)
     row.Role:SetPoint("LEFT", 200, 0)
     row.Role:SetSize(84, 18)
@@ -260,8 +305,10 @@ local function Build()
       end
       local m = ns.GameDKP.Member(entry.n)
       local items = { { text = m and W.ClassName(m.name, m.classFile) or entry.n, isTitle = true } }
+      local mainSpec = m and m.key and G.SpecOf(m) or nil
+      local main = mainSpec and RG.DefaultRole(m.classFile, mainSpec) or nil
       for _, role in ipairs({ "tank", "heal", "dps" }) do
-        items[#items + 1] = { text = RoleText(role), checked = entry.r == role, disabled = not can, onClick = function() SetRole(role) end }
+        items[#items + 1] = { text = RoleText(role) .. (role == main and ("  |cffaaaaaa(" .. L.RG_MAIN_SPEC .. ")|r") or ""), checked = entry.r == role, disabled = not can, onClick = function() SetRole(role) end }
       end
       items[#items + 1] = { text = L.MENU_INVITE, disabled = not (m and m.online) or ns.GameDKP.demo ~= nil, onClick = function()
         local invite = (C_PartyInfo and C_PartyInfo.InviteUnit) or rawget(_G, "InviteUnit")
@@ -285,7 +332,7 @@ local function Build()
   end, function(row, entry)
     row.entry = entry
     local m = ns.GameDKP.Member(entry.n)
-    row.Name:SetText(NameText(entry.n))
+    row.Name:SetText(MemberLine(entry.n))
     row.Role.Text:SetText(RoleText(entry.r))
     row.Online:SetText(m and m.online and ("|cff40e040" .. L.RG_ONLINE .. "|r") or "")
     row.Remove:SetShown(ns.GameDKP.CanEdit())
@@ -350,13 +397,15 @@ local function Build()
     row:EnableMouse(true)
     row.Name = W.Text(row, "GameFontHighlightSmall")
     row.Name:SetPoint("LEFT", 4, 0)
-    row.Name:SetPoint("RIGHT", -60, 0)
+    row.Name:SetPoint("RIGHT", -230, 0)
     row.Name:SetWordWrap(false)
     row.Info = W.Text(row, "GameFontDisableSmall")
     row.Info:SetPoint("RIGHT", -4, 0)
     local highlight = row:CreateTexture(nil, "HIGHLIGHT")
     highlight:SetAllPoints()
     highlight:SetColorTexture(1, 0.82, 0, 0.1)
+    row:SetScript("OnEnter", function(self) if self.member then MemberTip(self, self.member.name) end end)
+    row:SetScript("OnLeave", function() GameTooltip:Hide() end)
     row:SetScript("OnMouseUp", function(self, button)
       local m = self.member
       local group = win.pick and G.Get(win.pick)
@@ -365,24 +414,30 @@ local function Build()
         if not ns.GameDKP.CanEdit() or #group.members >= group.size then return end
         Change(function(copy) copy.members[#copy.members + 1] = { n = m.name, r = role } end)
       end
-      -- the role by the member's talents, where UnbrokenGM knows them
+      -- the role by the main spec the player chose, else by the talents, where UnbrokenGM knows them
       local spec = m.key and ns.Roster.Find(m.name) and G.SpecOf(m) or nil
       if button ~= "RightButton" then return AddAs(RG.DefaultRole(m.classFile, spec)) end
       -- right click: in as a role, whisper
       local can = ns.GameDKP.CanEdit() and #group.members < group.size
+      -- the role of the main spec (or the talents) marked
+      local main = spec and RG.DefaultRole(m.classFile, spec) or nil
+      local function Mark(role) return role == main and ("  |cffaaaaaa(" .. L.RG_MAIN_SPEC .. ")|r") or "" end
       W.OpenMenu(self, {
         { text = W.ClassName(m.name, m.classFile), isTitle = true },
-        { text = RG.RoleIcon("tank") .. " " .. L.MENU_ADD_AS:format(L.RG_ROLE_TANK), disabled = not can, onClick = function() AddAs("tank") end },
-        { text = RG.RoleIcon("heal") .. " " .. L.MENU_ADD_AS:format(L.RG_ROLE_HEAL), disabled = not can, onClick = function() AddAs("heal") end },
-        { text = RG.RoleIcon("dps") .. " " .. L.MENU_ADD_AS:format(L.RG_ROLE_DPS), disabled = not can, onClick = function() AddAs("dps") end },
+        { text = RG.RoleIcon("tank") .. " " .. L.MENU_ADD_AS:format(L.RG_ROLE_TANK) .. Mark("tank"), disabled = not can, onClick = function() AddAs("tank") end },
+        { text = RG.RoleIcon("heal") .. " " .. L.MENU_ADD_AS:format(L.RG_ROLE_HEAL) .. Mark("heal"), disabled = not can, onClick = function() AddAs("heal") end },
+        { text = RG.RoleIcon("dps") .. " " .. L.MENU_ADD_AS:format(L.RG_ROLE_DPS) .. Mark("dps"), disabled = not can, onClick = function() AddAs("dps") end },
         { text = L.MENU_WHISPER, disabled = not ns.Roster.Find(m.name), onClick = function() UI.DKPWhisper(m.name) end },
-      }, 200)
+      }, 250)
     end)
   end, function(row, m)
     row.member = m
-    row.Name:SetText(W.ClassName(m.name, m.classFile))
+    row.Name:SetText(ReadyIcon(m.name) .. W.ClassName(m.name, m.classFile))
     row.Name:SetAlpha(m.online and 1 or 0.55)
-    row.Info:SetText((m.level or "") .. (m.online and ("  |cff40e040" .. L.RG_ONLINE .. "|r") or ""))
+    -- the spec (main spec where the player chose one), the level, online
+    local spec = SpecOf(m.name)
+    row.Info:SetText((spec and (SpecIcon(spec) .. "|cffcccccc" .. (spec.name or "") .. "|r  ") or "") .. (m.level or "")
+      .. (m.online and ("  |cff40e040" .. L.RG_ONLINE .. "|r") or ""))
   end)
   E.Pool:SetPoint("TOPLEFT", 380, -110)
   E.Pool:SetPoint("BOTTOMRIGHT", -26, 160)
@@ -607,6 +662,7 @@ end
 
 ns.On("DKP", function() RGW.Refresh() end)
 ns.On("ROSTER", function() RGW.Refresh() end)
+ns.On("PROFILE", function() RGW.Refresh() end)
 
 -- Create a raid ---------------------------------------------------------------------------------------
 -- A raid (raid group) set up and saved in one small window, without opening the raid groups window or

@@ -73,7 +73,8 @@ function Protocol.NewAssembler()
   return { pending = {} }
 end
 
--- Returns the full payload once all parts of a message arrived, else nil (or nil, "malformed")
+-- Returns the full payload once all parts of a message arrived, else nil (or nil, "malformed"); second, the
+-- `now` its first part came at (who missed that part never got the message)
 function Protocol.AddPart(assembler, sender, message, now)
   local msgId, index, total, piece = message:match("^~([%w]+):(%d+)/(%d+):(.*)$")
   index, total = tonumber(index), tonumber(total)
@@ -83,11 +84,11 @@ function Protocol.AddPart(assembler, sender, message, now)
   for key, entry in pairs(assembler.pending) do
     if now - entry.at > Protocol.EXPIRE then assembler.pending[key] = nil end
   end
-  if total == 1 then return piece end
+  if total == 1 then return piece, now end
   local key = ns.Names.Key(sender) .. "/" .. msgId
   local entry = assembler.pending[key]
   if not entry or entry.total ~= total then
-    entry = { total = total, parts = {}, count = 0, at = now }
+    entry = { total = total, parts = {}, count = 0, at = now, began = now }
     assembler.pending[key] = entry
   end
   if not entry.parts[index] then
@@ -97,7 +98,7 @@ function Protocol.AddPart(assembler, sender, message, now)
   end
   if entry.count < total then return nil end
   assembler.pending[key] = nil
-  return table.concat(entry.parts)
+  return table.concat(entry.parts), entry.began
 end
 
 -- Slices of a summary (SUM r = {i, n}): a big guild's summary does not fit one message, so it goes out in

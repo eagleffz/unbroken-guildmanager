@@ -35,3 +35,10 @@ Unbroken Guildmanager is released under the same license (see [LICENSE](LICENSE)
 
 The professions tab and recipe sharing were reworked in the same period (recipe database view, own
 recipe books only); those changes are part of the files listed above and of the Guildy files they touch.
+
+## 2026-12-04 · version 1.2.2
+
+Upstream fixes of Guildy 1.23.1 to 1.23.3 by Conoar taken over (renamed as above):
+`Core/Protocol.lua`, `Game/Sync.lua`, `Game/Events.lua`, `UI/TabEvents.lua`. In `Game/Sync.lua` the
+time a record's first part went out is also passed to the per-profession bookkeeping (`SawProf`) of
+Unbroken Guildmanager's split profession messages.
