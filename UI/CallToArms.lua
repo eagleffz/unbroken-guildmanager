@@ -1,7 +1,8 @@
--- Call to arms (Game/CallToArms.lua): the window to call the guild to a dungeon group now (dungeon,
--- the character the player comes with, their role, whom they need, a note; then the answers with an
--- invite button each), and the popup the players in the level range get (the character to come with,
--- twinks included, and the role). Opened with the button in the main window's title bar or /cta.
+-- Call to arms (Game/CallToArms.lua): the tab to call the guild to a dungeon group now (dungeon, the
+-- character the player comes with, their role, whom they need, a note; then the answers with an invite
+-- button each, and the calls of others still running), and the popup the players in the level range get
+-- (the character to come with, twinks included, and the role). The tab shows while the guild uses calls
+-- to arms (the officers' switch); the title bar button and /cta open it.
 local _, ns = ...
 local W = ns.Widgets
 local UI = ns.UI
@@ -9,9 +10,9 @@ local UI = ns.UI
 local View = {}
 UI.CallToArms = View
 
-local WIDTH, PAD, ANSWERS = 440, 16, 8
+local PAD, ANSWERS = 16, 8
 local POP_W = 380
-local win, pop
+local pop
 
 local function RoleName(role) return ns.L["CTA_ROLE_" .. (role or "dps"):upper()] end
 
@@ -71,29 +72,46 @@ local function Label(f, text, anchor, y)
   return label
 end
 
--- the window to call ---------------------------------------------------------------------------------
+-- the tab -----------------------------------------------------------------------------------------------
+-- Left: the call (dungeon, character, role, whom the group needs, a note, send / end). Right: the answers
+-- to the player's call with an invite button each, below them the calls of others still running.
 
-local function Build()
+local FORM_W, OTHERS = 470, 5
+local view
+
+local function Build(panel)
   local L = ns.L
   local C = ns.GameCTA
-  win = Window("UnbrokenGMCallToArms", WIDTH, 250 + ANSWERS * 22)
-  local f = win
-  f:SetPoint("CENTER", 0, 60)
-  f.Title = W.Text(f, "GameFontNormalLarge", L.CTA_TITLE)
-  f.Title:SetPoint("TOPLEFT", PAD, -PAD)
+  view = {}
+  local page = W.Page(panel)
+  local body = page.Body
+
+  -- the call
+  local f = W.Box(body)
+  view.form = f
+  f:SetPoint("TOPLEFT", 0, 0)
+  f:SetPoint("BOTTOMLEFT", 0, 0)
+  f:SetWidth(FORM_W)
+  local title = W.Text(f, "GameFontNormal", L.CTA_TITLE)
+  title:SetPoint("TOPLEFT", 12, -10)
+  local intro = W.Text(f, "GameFontHighlightSmall", L.CTA_TIP)
+  intro:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -6)
+  intro:SetPoint("RIGHT", -12, 0)
+  intro:SetJustifyH("LEFT")
+  intro:SetWordWrap(true)
 
   -- dungeon
-  local dungeonLabel = Label(f, L.CTA_DUNGEON, nil, -50)
+  local dungeonLabel = Label(f, L.CTA_DUNGEON, intro, -18)
   f.Dungeon = W.MenuButton(f, L.CTA_PICK, function()
     local items = { { text = L.CTA_DUNGEON, isTitle = true } }
     local level = f.char and f.char.level or 0
     for _, d in ipairs(C.Dungeons()) do
       local fits = level >= d.min and level <= d.max
       items[#items + 1] = { text = ("%s  |cff999999(%d–%d)|r"):format(d.name, d.min, d.max), checked = f.dungeon == d.key,
-        color = not fits and { 0.7, 0.7, 0.7 } or nil, onClick = function() f.dungeon = d.key; View.Refresh() end }
+        color = not fits and { 0.7, 0.7, 0.7 } or nil, onClick = function() f.dungeon = d.key; view:Refresh() end }
     end
     return items
-  end, 260, 300)
+  end, 280, 320)
   f.Dungeon:SetPoint("LEFT", dungeonLabel, "RIGHT", 4, 0)
 
   -- the character the player comes with
@@ -103,13 +121,12 @@ local function Build()
     for _, char in ipairs(C.MyChars()) do
       items[#items + 1] = { text = CharText(char), checked = f.char and f.char.name == char.name, onClick = function()
         f.char = char
-        f.Role:SetValue(RememberedRole(char.name))
         f.role = RememberedRole(char.name)
-        View.Refresh()
+        view:Refresh()
       end }
     end
     return items
-  end, 260, 300)
+  end, 280, 320)
   f.Char:SetPoint("LEFT", charLabel, "RIGHT", 4, 0)
 
   -- the player's role
@@ -126,28 +143,27 @@ local function Build()
   local needLabel = Label(f, L.CTA_NEED, roleLabel, -16)
   f.Need = {}
   local previous = needLabel
-  for i, role in ipairs(ns.GameCTA.ROLES) do
+  for i, role in ipairs(C.ROLES) do
     local box = W.EditBox(f, 28, true)
     box:SetMaxLetters(1)
     box:SetJustifyH("CENTER")
     box:SetPoint("LEFT", previous, "RIGHT", i == 1 and 8 or 10, 0)
     local text = W.Text(f, "GameFontHighlightSmall", RoleName(role))
     text:SetPoint("LEFT", box, "RIGHT", 4, 0)
-    box:SetScript("OnTextChanged", function() View.Refresh() end)
     f.Need[role] = box
     previous = text
   end
+  f.Need.tank:SetText("0")
   f.Need.heal:SetText("1")
   f.Need.dps:SetText("3")
-  f.Need.tank:SetText("0")
 
   f.Reach = W.Text(f, "GameFontDisableSmall")
   f.Reach:SetPoint("TOPLEFT", needLabel, "BOTTOMLEFT", 0, -12)
-  f.Reach:SetPoint("RIGHT", -PAD, 0)
+  f.Reach:SetPoint("RIGHT", -12, 0)
   f.Reach:SetJustifyH("LEFT")
 
-  local noteLabel = Label(f, L.CTA_NOTE, f.Reach, -12)
-  f.Note = W.EditBox(f, WIDTH - PAD * 2 - 120, false)
+  local noteLabel = Label(f, L.CTA_NOTE, f.Reach, -14)
+  f.Note = W.EditBox(f, FORM_W - PAD * 2 - 120, false)
   f.Note:SetMaxLetters(80)
   f.Note:SetPoint("LEFT", noteLabel, "RIGHT", 6, 0)
 
@@ -166,22 +182,27 @@ local function Build()
     else
       Say(why)
     end
-  end, 150, { small = true })
-  f.Send:SetPoint("TOPLEFT", noteLabel, "BOTTOMLEFT", -2, -14)
+  end, 160, { small = true })
+  f.Send:SetPoint("TOPLEFT", noteLabel, "BOTTOMLEFT", -2, -16)
   f.State = W.Text(f, "GameFontHighlightSmall")
   f.State:SetPoint("LEFT", f.Send, "RIGHT", 10, 0)
-  f.State:SetPoint("RIGHT", -PAD, 0)
+  f.State:SetPoint("RIGHT", -12, 0)
   f.State:SetJustifyH("LEFT")
 
-  -- the answers
-  f.AnswersTitle = W.Text(f, "GameFontNormalSmall", L.CTA_ANSWERS)
-  f.AnswersTitle:SetPoint("TOPLEFT", f.Send, "BOTTOMLEFT", 2, -14)
-  f.Rows = {}
+  -- the answers, and the calls of others
+  local right = W.Box(body)
+  right:SetPoint("TOPLEFT", f, "TOPRIGHT", W.GAP, 0)
+  right:SetPoint("BOTTOMRIGHT", 0, 0)
+  view.AnswersTitle = W.Text(right, "GameFontNormal", L.CTA_ANSWERS)
+  view.AnswersTitle:SetPoint("TOPLEFT", 12, -10)
+  view.AnswersHint = W.Text(right, "GameFontDisableSmall")
+  view.AnswersHint:SetPoint("TOPLEFT", view.AnswersTitle, "BOTTOMLEFT", 0, -6)
+  view.Rows = {}
   for i = 1, ANSWERS do
-    local row = ns.CreateFrame("Frame", nil, f)
+    local row = ns.CreateFrame("Frame", nil, right)
     row:SetHeight(20)
-    row:SetPoint("TOPLEFT", f.AnswersTitle, "BOTTOMLEFT", 0, -4 - (i - 1) * 22)
-    row:SetPoint("RIGHT", -PAD, 0)
+    row:SetPoint("TOPLEFT", view.AnswersTitle, "BOTTOMLEFT", 0, -6 - (i - 1) * 22)
+    row:SetPoint("RIGHT", -12, 0)
     row.Text = W.Text(row, "GameFontHighlightSmall")
     row.Text:SetPoint("LEFT", 0, 0)
     row.Text:SetPoint("RIGHT", -90, 0)
@@ -189,99 +210,127 @@ local function Build()
     row.Text:SetWordWrap(false)
     row.Invite = W.Button(row, L.CTA_INVITE, function() if row.name then C.Invite(row.name) end end, 80, { small = true })
     row.Invite:SetPoint("RIGHT", 0, 0)
-    f.Rows[i] = row
+    view.Rows[i] = row
   end
 
-  f:SetScript("OnShow", function() View.Refresh() end)
+  view.OthersTitle = W.Text(right, "GameFontNormal", L.CTA_OTHERS)
+  view.OthersTitle:SetPoint("TOPLEFT", view.AnswersTitle, "BOTTOMLEFT", 0, -6 - ANSWERS * 22 - 16)
+  view.OthersHint = W.Text(right, "GameFontDisableSmall", L.CTA_OTHERS_NONE)
+  view.OthersHint:SetPoint("TOPLEFT", view.OthersTitle, "BOTTOMLEFT", 0, -6)
+  view.Others = {}
+  for i = 1, OTHERS do
+    local row = ns.CreateFrame("Frame", nil, right)
+    row:SetHeight(20)
+    row:SetPoint("TOPLEFT", view.OthersTitle, "BOTTOMLEFT", 0, -6 - (i - 1) * 22)
+    row:SetPoint("RIGHT", -12, 0)
+    row.Text = W.Text(row, "GameFontHighlightSmall")
+    row.Text:SetPoint("LEFT", 0, 0)
+    row.Text:SetPoint("RIGHT", -110, 0)
+    row.Text:SetJustifyH("LEFT")
+    row.Text:SetWordWrap(false)
+    row.Answer = W.Button(row, L.CTA_ANSWER, function() if row.call then View.Popup(row.call, true) end end, 100, { small = true })
+    row.Answer:SetPoint("RIGHT", 0, 0)
+    view.Others[i] = row
+  end
+
   local elapsed = 0
-  f:SetScript("OnUpdate", function(_, dt)
+  panel:HookScript("OnUpdate", function(_, dt)
     elapsed = elapsed + dt
     if elapsed < 1 then return end
     elapsed = 0
-    View.RefreshState()
+    view:RefreshTimes()
   end)
-  ns.On("CTA", function() if f:IsShown() then View.Refresh() end end)
-  ns.On("ROSTER", function() if f:IsShown() then View.Refresh() end end)
-end
+  ns.On("CTA", function() if panel:IsVisible() then view:Refresh() end end)
+  ns.On("ROSTER", function() if panel:IsVisible() then view:Refresh() end end)
 
-function View.RefreshState()
-  if not win then return end
-  local L = ns.L
-  local call = ns.GameCTA.mine
-  if call and not call.over then
-    local left = math.max(0, math.floor(call.ends - GetTime()))
-    win.State:SetText(L.CTA_RUNNING:format(math.floor(left / 60), left % 60))
-  elseif call then
-    win.State:SetText(L.CTA_OVER)
-  else
-    win.State:SetText("")
-  end
-end
-
-function View.Refresh()
-  if not win then return end
-  local L = ns.L
-  local C = ns.GameCTA
-  local f = win
-  if not f.char then
-    f.char = C.MyChars()[1]
-    f.role = RememberedRole(f.char.name)
-  end
-  f.Role:SetValue(f.role or "dps")
-  f.Char:SetText(CharText(f.char))
-  -- a dungeon for the character's level when none is picked yet
-  if not f.dungeon then
-    for _, d in ipairs(C.Dungeons()) do
-      if f.char.level >= d.min and f.char.level <= d.max then f.dungeon = d.key end
+  function view:RefreshTimes()
+    local call = C.mine
+    if call and not call.over then
+      local left = math.max(0, math.floor(call.ends - GetTime()))
+      f.State:SetText(L.CTA_RUNNING:format(math.floor(left / 60), left % 60))
+    elseif call then
+      f.State:SetText(L.CTA_OVER)
+    else
+      f.State:SetText("")
     end
   end
-  local d = f.dungeon and C.Dungeon(f.dungeon)
-  f.Dungeon:SetText(d and ("%s (%d–%d)"):format(d.name, d.min, d.max) or L.CTA_PICK)
-  if d then
-    local now, twink = C.Reach(d.min, d.max)
-    f.Reach:SetText(L.CTA_REACH:format(d.min, d.max, now, twink))
-  else
-    f.Reach:SetText("")
-  end
 
-  local call = C.mine
-  local running = call and not call.over
-  f.Send:SetText(running and L.CTA_STOP or L.CTA_SEND)
-  f.Send:SetEnabled(running or C.MayCall())
-  View.RefreshState()
+  function view:Refresh()
+    if not f.char then
+      f.char = C.MyChars()[1]
+      f.role = RememberedRole(f.char.name)
+    end
+    f.Role:SetValue(f.role or "dps")
+    f.Char:SetText(CharText(f.char))
+    -- a dungeon for the character's level when none is picked yet
+    if not f.dungeon then
+      for _, d in ipairs(C.Dungeons()) do
+        if f.char.level >= d.min and f.char.level <= d.max then f.dungeon = d.key end
+      end
+    end
+    local d = f.dungeon and C.Dungeon(f.dungeon)
+    f.Dungeon:SetText(d and ("%s (%d–%d)"):format(d.name, d.min, d.max) or L.CTA_PICK)
+    if d then
+      local now, twink = C.Reach(d.min, d.max)
+      f.Reach:SetText(L.CTA_REACH:format(d.min, d.max, now, twink))
+    else
+      f.Reach:SetText("")
+    end
+    local call = C.mine
+    local running = call and not call.over
+    f.Send:SetText(running and L.CTA_STOP or L.CTA_SEND)
+    f.Send:SetEnabled(running or C.MayCall())
+    self:RefreshTimes()
 
-  local answers = call and call.answers or {}
-  f.AnswersTitle:SetText(#answers > 0 and L.CTA_ANSWERS or (call and L.CTA_NO_ANSWERS or ""))
-  for i, row in ipairs(f.Rows) do
-    local a = answers[i]
-    row:SetShown(a ~= nil)
-    if a then
-      if a.yes then
-        local text = ("|cff66ff66+|r %s · %s"):format(CharText(a), RoleName(a.role))
-        if a.twink then text = text .. "  |cff999999(" .. L.CTA_RELOG:format(ns.DisplayName(a.from) or a.from) .. ")|r" end
-        row.Text:SetText(text)
-        row.name = a.char
-        row.Invite:Show()
-      else
-        row.Text:SetText("|cff999999– " .. L.CTA_DECLINED:format(ns.DisplayName(a.from) or a.from) .. "|r")
-        row.name = nil
-        row.Invite:Hide()
+    local answers = call and call.answers or {}
+    self.AnswersHint:SetText(#answers > 0 and "" or (call and L.CTA_NO_ANSWERS or L.CTA_ANSWERS_HINT))
+    for i, row in ipairs(self.Rows) do
+      local a = answers[i]
+      row:SetShown(a ~= nil)
+      if a then
+        if a.yes then
+          local text = ("|cff66ff66+|r %s · %s"):format(CharText(a), RoleName(a.role))
+          if a.twink then text = text .. "  |cff999999(" .. L.CTA_RELOG:format(ns.DisplayName(a.from) or a.from) .. ")|r" end
+          row.Text:SetText(text)
+          row.name = a.char
+          row.Invite:Show()
+        else
+          row.Text:SetText("|cff999999– " .. L.CTA_DECLINED:format(ns.DisplayName(a.from) or a.from) .. "|r")
+          row.name = nil
+          row.Invite:Hide()
+        end
+      end
+    end
+
+    -- the calls of others still running, newest first
+    local list = {}
+    for _, other in pairs(C.incoming) do if other.ends > GetTime() then list[#list + 1] = other end end
+    table.sort(list, function(a, b) return a.ends > b.ends end)
+    self.OthersHint:SetShown(#list == 0)
+    for i, row in ipairs(self.Others) do
+      local other = list[i]
+      row:SetShown(other ~= nil)
+      row.call = other
+      if other then
+        row.Text:SetText(("%s: %s (%d–%d) · %s"):format(W.ClassName(other.char, other.classFile), other.name,
+          other.min, other.max, NeedText(other.need)))
       end
     end
   end
+
+  return view
 end
 
+UI.RegisterTab("cta", 3.5, "TAB_CTA", Build, nil, function() return ns.GameCTA and ns.GameCTA.Enabled() end)
+
+-- Opens the tab (the title bar button, /cta)
 function View.Show()
   if not ns.GameCTA.Enabled() then Say("off") return end
-  if not win then Build() end
-  win:Show()
-  win:Raise()
-  View.Refresh()
+  if not UI.IsShown() then ns.Print(ns.L.OPEN_WITH_J) return end
+  UI.SelectTab("cta")
 end
 
-function View.Toggle()
-  if win and win:IsShown() then win:Hide() else View.Show() end
-end
+function View.Toggle() View.Show() end
 
 -- the popup --------------------------------------------------------------------------------------------
 
@@ -420,9 +469,9 @@ local function ShowCall(call)
   if play then pcall(play, SOUNDKIT and SOUNDKIT.RAID_WARNING or 8959, "Master") end
 end
 
--- A call came in: shown now, or after the one on screen
-function View.Popup(call)
-  if pop and pop:IsShown() and pop.call then
+-- A call came in: shown now, or after the one on screen (now: the player asked for it, from the tab)
+function View.Popup(call, now)
+  if not now and pop and pop:IsShown() and pop.call then
     queue[#queue + 1] = call.id
     return
   end

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.9.1 (2026-12-04)
+
+- „Zu den Waffen“ ist jetzt ein eigener Tab statt eines Fensters: links der Aufruf (Instanz, Charakter, Rolle, wen du suchst, Notiz), rechts die Antworten mit „Einladen“ und darunter die laufenden Aufrufe anderer, auf die du über „Antworten“ noch zusagen kannst (etwa nach weggeklicktem Popup). Der Tab erscheint nur, solange die Offiziere die Funktion eingeschaltet haben; /cta öffnet ihn. Der Knopf in der Titelleiste ist dafür weggefallen.
+
 ## 1.9.0 (2026-12-04)
 
 - Neu: Zu den Waffen. Über den Schlachtruf-Knopf in der Titelleiste oder /cta startest du jetzt eine Dungeongruppe: Instanz, den Charakter, mit dem du mitkommst, deine Rolle und wen du suchst. Alle online mit einem Charakter im Levelbereich, Twinks in der Gilde eingeschlossen, bekommen ein Popup, wählen Charakter und Rolle und sagen zu oder ab. Du siehst die Antworten und lädst mit einem Klick ein.
