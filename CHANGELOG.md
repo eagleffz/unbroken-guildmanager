@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.11 (2026-12-04)
+
+- Back button in the title bar (arrow right of the version): back to the tab shown before, several steps back. Greyed out when there is nothing to go back to.
+
 ## 1.4.10 (2026-12-04)
 
 - My chars: the left box is called "My profile" now (it holds Discord, main spec and real name), with "Discord" as its own heading like the others.

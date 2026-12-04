@@ -25,6 +25,7 @@ local tabs = {}      -- {key, label, builder, button, panel, view}
 local byKey = {}
 local frame
 local current
+local history, goingBack = {}, false -- the tabs shown before (UI.Back), newest last
 local blizzardMode -- the player asked for Blizzard's own window (UI.ShowBlizzard) until it closes
 local placingHost  -- UnbrokenGM itself is moving Blizzard's window (its hooks ignore that)
 local hostGeometry -- Blizzard's window's anchors and size before UnbrokenGM moved it
@@ -451,6 +452,14 @@ local function Build()
   frame.Version:SetSize(280, 16)
   frame.Version:SetPoint("TOPLEFT", 66, -3)
   frame.Version:SetFrameLevel(frame.OptionsButton:GetFrameLevel())
+  -- back: the tab shown before (UI.Back), right of the version
+  frame.BackButton = W.IconButton(frame, "Interface\\Buttons\\UI-SpellbookIcon-PrevPage-Up", 22, function() UI.Back() end,
+    ns.L.BACK, ns.L.BACK_TIP)
+  frame.BackButton:SetSize(28, 22)
+  frame.BackButton.Icon:SetSize(20, 20)
+  frame.BackButton:SetPoint("LEFT", frame.Version, "RIGHT", 4, 0)
+  frame.BackButton:SetFrameLevel(frame.OptionsButton:GetFrameLevel())
+  frame.BackButton:SetEnabled(false)
   frame.Version.Text = W.Text(frame.Version, "GameFontDisableSmall")
   frame.Version.Text:SetPoint("LEFT")
   frame.Version:EnableMouse(true)
@@ -578,6 +587,22 @@ local function TabVisible(tab)
   return not tab.visible or tab.visible() == true
 end
 
+-- Back to the tab shown before (one that can still be shown)
+function UI.Back()
+  while #history > 0 do
+    local key = table.remove(history)
+    local tab = byKey[key]
+    if tab and TabVisible(tab) and tab ~= current then
+      goingBack = true
+      local ok, err = pcall(UI.SelectTab, key)
+      goingBack = false
+      if not ok then ns.SafeCall(error, err) end
+      return
+    end
+  end
+  if frame and frame.BackButton then frame.BackButton:SetEnabled(false) end
+end
+
 function UI.SelectTab(key)
   if noGuild and byKey.communities and not (byKey[key] and byKey[key].side) then key = "communities" end
   if byKey[key] and not TabVisible(byKey[key]) then key = "chat" end
@@ -600,7 +625,12 @@ function UI.SelectTab(key)
     end
     tab.view = view or {}
   end
+  if current and current ~= tab and not goingBack then
+    history[#history + 1] = current.key
+    if #history > 20 then table.remove(history, 1) end
+  end
   current = tab
+  if frame.BackButton then frame.BackButton:SetEnabled(#history > 0) end
   if not tab.side then UI.lastGuildTab = key end
   if frame.GuildTab then frame.GuildTab:SetChecked(not tab.side) end
   if frame.CommunitiesTab then frame.CommunitiesTab:SetChecked(key == "communities") end
