@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.4 (2026-12-04)
+
+- DKP auction (the bidding window): new button "Show DKP" at the top, beside the close button. It opens the DKP of the raid group, the same window as the loot master's "DKP" button.
+
 ## 1.3.3 (2026-12-04)
 
 - Loot master: the "Other..." button is gone again. To give an item to someone other than the winner, click them in the list (or right-click, "Give to them instead"), then click the big button twice, as before.

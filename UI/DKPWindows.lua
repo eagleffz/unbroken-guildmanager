@@ -715,6 +715,10 @@ local function BuildBid()
   end
   -- closing only hides it: the item stays up, the raid bar brings the window back
   bid.Close:SetScript("OnClick", function() G.HideActive(true) end)
+  -- the raid group's DKP (the same window as the loot master's "DKP" button), beside the close button
+  bid.Standings = W.Button(bid, L.ST_SHOW_BUTTON, function() UI.DKPStandings.Toggle() end, 70, { small = true, maxWidth = 100 })
+  bid.Standings:SetPoint("TOPRIGHT", -30, -6)
+  W.Tooltip(bid.Standings, L.ST_TITLE, L.ST_TIP)
   bid.Icon = W.Icon(bid, 36)
   bid.Icon.Border:SetPoint("TOPLEFT", 14, -32)
   bid.Item = W.Text(bid, "GameFontHighlight")
