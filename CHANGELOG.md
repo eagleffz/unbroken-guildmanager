@@ -1,7 +1,16 @@
 # Changelog
 
 
-## 1.5.4
+## 1.5.5 (2026-12-04)
+
+- Main & alts as one list: all characters of the player, the main on top marked "Main", every other one its alt.
+  - "Make main" on any alt makes it the main; the old main and all others become its alts in one go.
+  - X takes an alt out; the name box for a new alt sits right below the list (no gap any more).
+  - "Is a main", "Not an alt", "Automatic" and "Make alt of this main" are gone; "Automatic" is in the right-click menu.
+  - The character shown is marked with », the "set by" text is no longer cut off.
+
+## 1.5.4 (2026-12-04)
+
 - Reserves window in a logical order: state, my reserves (only as many slots as allowed, the box right below), hard reserves, all reserves. Without reserves open only the hint shows.
 - Raid lead as steps at the bottom: 1. name the raid and open; 2. hard reserves, lock before the pull, post; end after the raid. Another officer only sees "End".
 - The input box says why it is greyed out (locked, all reserves used).

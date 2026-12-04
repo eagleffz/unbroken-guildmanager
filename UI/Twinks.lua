@@ -29,7 +29,7 @@ end
 local function Window()
   local frame = W.Box(UIParent, 0.06, 0.9)
   frame:SetFrameStrata("HIGH")
-  frame:SetSize(400, 450)
+  frame:SetSize(420, 420)
   frame:SetClampedToScreen(true)
   frame:EnableMouse(true)
   frame:SetMovable(true)
@@ -54,20 +54,17 @@ local function Window()
   return frame
 end
 
-local function Heading(parent, text, anchor, y)
-  local heading = W.Text(parent, "GameFontNormal", text)
-  heading:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, y)
-  return heading
-end
-
 local panels = {}
+local ROW_H = 22
 
 -- The controls, built into win (the window, or a box on the profile tab, UI/TabProfile.lua): the room
--- below 32 px from its top. Returns win with win:Select(name) and win:Refresh().
+-- below 32 px from its top. One list: all characters of the player, the main first ("Main"), every
+-- other one a twink of it; "Make main" picks another main, X takes a twink out, the box below adds one.
+-- Returns win with win:Select(name) and win:Refresh().
 function T.Panel(win)
   local L = ns.L
 
-  -- the character shown
+  -- the character whose player is shown
   local label = W.Text(win, "GameFontHighlightSmall", L.TWINK_CHAR)
   label:SetPoint("TOPLEFT", 14, -40)
   win.Who = W.EditBox(win, 140)
@@ -81,58 +78,45 @@ function T.Panel(win)
   win.Me = W.Button(win, L.TWINK_ME, function() win:Select(ns.PlayerName()) end, 60, { small = true })
   win.Me:SetPoint("LEFT", win.ShowButton, "RIGHT", 4, 0)
 
-  win.State = W.Text(win, "GameFontHighlightSmall")
-  win.State:SetPoint("TOPLEFT", 14, -68)
-  win.State:SetPoint("RIGHT", -14, 0)
-  win.State:SetJustifyH("LEFT")
-  win.State:SetWordWrap(true)
-  win.State:SetSpacing(3)
-
-  -- this character's main
-  local mainHead = W.Text(win, "GameFontNormal", L.TWINK_MAIN_HEAD)
-  mainHead:SetPoint("TOPLEFT", 14, -112)
-  win.MainBox = W.EditBox(win, 140)
-  win.MainBox:SetPoint("TOPLEFT", mainHead, "BOTTOMLEFT", 6, -6)
-  win.SetMain = W.Button(win, L.TWINK_SET_MAIN, function()
-    Say(ns.GameTwinks.Set(win.name, "alt", win.MainBox:GetText()))
-    win.MainBox:ClearFocus()
-  end, 150, { small = true })
-  win.SetMain:SetPoint("LEFT", win.MainBox, "RIGHT", 8, 0)
-  W.Tooltip(win.SetMain, L.TWINK_SET_MAIN, L.TWINK_SET_MAIN_TIP)
-  win.MainBox:SetScript("OnEnterPressed", function() win.SetMain:Click() end)
-  win.IsMain = W.Button(win, L.TWINK_IS_MAIN, function() Say(ns.GameTwinks.Set(win.name, "main")) end, 110, { small = true })
-  win.IsMain:SetPoint("TOPLEFT", win.MainBox, "BOTTOMLEFT", -6, -6)
-  W.Tooltip(win.IsMain, L.TWINK_IS_MAIN, L.TWINK_IS_MAIN_TIP)
-  win.Solo = W.Button(win, L.TWINK_SOLO, function() Say(ns.GameTwinks.Set(win.name, "solo")) end, 110, { small = true })
-  win.Solo:SetPoint("LEFT", win.IsMain, "RIGHT", 6, 0)
-  W.Tooltip(win.Solo, L.TWINK_SOLO, L.TWINK_SOLO_TIP)
-  win.Auto = W.Button(win, L.TWINK_AUTO, function() Say(ns.GameTwinks.Set(win.name, "auto")) end, 110, { small = true })
-  win.Auto:SetPoint("LEFT", win.Solo, "RIGHT", 6, 0)
-  W.Tooltip(win.Auto, L.TWINK_AUTO, L.TWINK_AUTO_TIP)
-
-  -- the main's twinks
-  win.TwinkHead = Heading(win, "", win.IsMain, -16)
-  win.List = W.ScrollList(win, 20, function(row)
+  -- the player's characters
+  win.Head = W.Text(win, "GameFontNormal")
+  win.Head:SetPoint("TOPLEFT", 14, -72)
+  win.Head:SetPoint("RIGHT", -14, 0)
+  win.Head:SetJustifyH("LEFT")
+  win.Head:SetWordWrap(false)
+  win.List = W.ScrollList(win, ROW_H, function(row)
     row.Name = W.Text(row, "GameFontHighlightSmall")
     row.Name:SetPoint("LEFT", 4, 0)
     row.Name:SetWidth(120)
+    row.Name:SetJustifyH("LEFT")
     row.Name:SetWordWrap(false)
     row.Source = W.Text(row, "GameFontDisableSmall")
     row.Source:SetPoint("LEFT", 128, 0)
-    row.Source:SetWidth(140)
+    row.Source:SetPoint("RIGHT", -116, 0)
+    row.Source:SetJustifyH("LEFT")
     row.Source:SetWordWrap(false)
-    -- the row's one action: "Remove" for a twink, "Assign" for a character of this account outside
-    -- the guild that is only shown
-    row.Action = W.Button(row, L.TWINK_REMOVE, function(self)
+    -- X: out of this player's characters (a twink; one outside the guild loses its link)
+    row.Remove = W.Button(row, "|cffff5a4aX|r", function(self)
       local item = self:GetParent().item
       if item then T.Act(win, item) end
-    end, 70, { small = true })
-    row.Action:SetPoint("RIGHT", -2, 0)
-    row.Action:SetHeight(18)
-    W.Tooltip(row.Action, function() return row.item and row.item.assign and L.TWINK_ASSIGN or L.TWINK_REMOVE end,
-      function() return row.item and row.item.assign and L.TWINK_ASSIGN_TIP or L.TWINK_REMOVE_TIP end)
+    end, 24, { small = true, pad = 8 })
+    row.Remove:SetHeight(18)
+    row.Remove:SetPoint("RIGHT", -2, 0)
+    W.Tooltip(row.Remove, L.TWINK_REMOVE, L.TWINK_REMOVE_TIP)
+    -- the main: a gold "Main"; the others: "Make main" (or "Assign" for one of this account outside)
+    row.MainTag = W.Text(row, "GameFontNormalSmall", L.TWINK_MAIN_TAG)
+    row.MainTag:SetPoint("RIGHT", -32, 0)
+    row.MakeMain = W.Button(row, L.TWINK_MAKE_MAIN, function(self)
+      local item = self:GetParent().item
+      if not item then return end
+      if item.assign then T.Act(win, item) else Say(ns.GameTwinks.SwitchMain(item.m.name)) end
+    end, 80, { small = true })
+    row.MakeMain:SetHeight(18)
+    row.MakeMain:SetPoint("RIGHT", -30, 0)
+    W.Tooltip(row.MakeMain, function() return row.item and row.item.assign and L.TWINK_ASSIGN or L.TWINK_MAKE_MAIN end,
+      function() return row.item and row.item.assign and L.TWINK_ASSIGN_TIP or L.TWINK_MAKE_MAIN_TIP end)
     row:EnableMouse(true)
-    -- left: show the twink here; right: its menu
+    -- left: show it here; right: its menu
     row:SetScript("OnMouseUp", function(self, button)
       local item = self.item
       if not item then return end
@@ -140,24 +124,28 @@ function T.Panel(win)
     end)
   end, function(row, item)
     row.item = item
+    local mark = (item.m and item.m.key == win.key) and "|cffffd100» |r" or ""
     if item.m then
-      row.Name:SetText(Colored(item.m) .. (item.m.online and "" or " |cff777777·|r"))
+      row.Name:SetText(mark .. Colored(item.m) .. (item.m.online and "" or " |cff777777·|r"))
     else
       row.Name:SetText("|cff9d9d9d" .. item.name .. "|r")
     end
     row.Source:SetText(item.source)
-    row.Action:SetText(item.assign and L.TWINK_ASSIGN or L.TWINK_REMOVE)
-    row.Action:SetEnabled(item.may)
+    row.MainTag:SetShown(item.isMain == true)
+    row.MakeMain:SetShown(not item.isMain and (item.assign or item.m ~= nil))
+    row.MakeMain:SetText(item.assign and L.TWINK_ASSIGN or L.TWINK_MAKE_MAIN)
+    row.MakeMain:SetEnabled(item.assign and item.may or (not item.assign and item.mayMain))
+    row.Remove:SetShown(not item.isMain and not item.assign)
+    row.Remove:SetEnabled(item.may)
   end)
-  win.List:SetPoint("TOPLEFT", win.TwinkHead, "BOTTOMLEFT", -6, -6)
-  win.List:SetPoint("RIGHT", win, "RIGHT", -30, 0)
-  win.List:SetPoint("BOTTOM", win, "BOTTOM", 0, 74)
-  win.Empty = W.Text(win, "GameFontDisableSmall", L.TWINK_NONE)
-  win.Empty:SetPoint("TOPLEFT", win.TwinkHead, "BOTTOMLEFT", 0, -8)
 
-  -- adding a twink to the main
+  -- adding a twink, right below the list
   win.AddBox = W.EditBox(win, 140)
-  win.AddBox:SetPoint("BOTTOMLEFT", 20, 44)
+  win.AddBox.Hint = W.Text(win.AddBox, "GameFontDisableSmall", L.TWINK_ADD_HINT)
+  win.AddBox.Hint:SetPoint("LEFT", 2, 0)
+  win.AddBox.Hint:SetPoint("RIGHT", -2, 0)
+  win.AddBox.Hint:SetWordWrap(false)
+  win.AddBox:HookScript("OnTextChanged", function(self) self.Hint:SetShown((self:GetText() or "") == "") end)
   win.Add = W.Button(win, L.TWINK_ADD, function()
     local typed = win.AddBox:GetText()
     local ok, why, outside = ns.GameTwinks.Set(typed, "alt", win.mainName)
@@ -167,16 +155,17 @@ function T.Panel(win)
       if outside then ns.Print(L.TWINK_ADDED_OUTSIDE:format(ns.Names.Normalize(typed))) end
     end
     win.AddBox:ClearFocus()
-  end, 150, { small = true })
+  end, 130, { small = true })
   win.Add:SetPoint("LEFT", win.AddBox, "RIGHT", 8, 0)
   W.Tooltip(win.Add, L.TWINK_ADD, L.TWINK_ADD_TIP)
   win.AddBox:SetScript("OnEnterPressed", function() win.Add:Click() end)
 
-  local hint = W.Text(win, "GameFontDisableSmall", L.TWINK_HINT)
-  hint:SetPoint("BOTTOMLEFT", 14, 10)
-  hint:SetPoint("RIGHT", -14, 0)
-  hint:SetJustifyH("LEFT")
-  hint:SetWordWrap(true)
+  win.Hint = W.Text(win, "GameFontDisableSmall", L.TWINK_HINT)
+  win.Hint:SetPoint("TOPLEFT", win.AddBox, "BOTTOMLEFT", -6, -10)
+  win.Hint:SetPoint("RIGHT", -14, 0)
+  win.Hint:SetJustifyH("LEFT")
+  win.Hint:SetWordWrap(true)
+  win.Hint:SetSpacing(2)
 
   win.Select = T.Select
   win.Refresh = T.RefreshPanel
@@ -189,8 +178,8 @@ local function SetBy(link)
   return ns.L.TWINK_SET_BY:format(Colored(link.by), DateText(link.ts))
 end
 
--- A row's action: a twink in the guild stands on its own ("solo"), one outside loses its link ("auto"),
--- a character of this account outside the guild becomes a twink of the main
+-- A row's X: a twink in the guild stands on its own ("solo"), one outside loses its link ("auto");
+-- "Assign": a character of this account outside the guild becomes a twink of the main
 function T.Act(win, item)
   if item.assign then
     Say(ns.GameTwinks.Set(item.name, "alt", win.mainName))
@@ -210,13 +199,25 @@ function T.RowMenu(win, item, anchor)
     local m = item.m
     items[#items + 1] = { text = L.TWINK_MENU_SHOW, onClick = function() win:Select(m.name) end }
     items[#items + 1] = { text = L.MEMBER_OPEN_PAGE, onClick = function() UI.ShowMember(m) end }
-    items[#items + 1] = { text = L.TWINK_MENU_MAKE_MAIN, disabled = not GT.MaySet(m.name, "main"),
-      onClick = function() Say(GT.Set(m.name, "main")) end }
+    if not item.isMain then
+      items[#items + 1] = { text = L.TWINK_MAKE_MAIN, disabled = not item.mayMain,
+        onClick = function() Say(GT.SwitchMain(m.name)) end }
+    end
     items[#items + 1] = { text = L.WHISPER, disabled = not m.online, onClick = function() UI.Whisper(m.fullName) end }
   end
-  items[#items + 1] = { text = item.assign and L.TWINK_ASSIGN or L.TWINK_REMOVE, disabled = not item.may,
-    onClick = function() T.Act(win, item) end }
-  items[#items + 1] = { text = L.COPY_NAME, onClick = function() UI.CopyText(item.m and item.m.name or item.name) end }
+  if item.assign then
+    items[#items + 1] = { text = L.TWINK_ASSIGN, disabled = not item.may, onClick = function() T.Act(win, item) end }
+  elseif not item.isMain then
+    items[#items + 1] = { text = L.TWINK_REMOVE, disabled = not item.may, onClick = function() T.Act(win, item) end }
+  end
+  -- set by hand: back to what notes and character lists say
+  local name = item.m and item.m.name or item.name
+  local link = GT.Links()[item.m and item.m.key or item.key]
+  if link and link.s ~= "auto" then
+    items[#items + 1] = { text = L.TWINK_AUTO, disabled = not GT.MaySet(name, "auto"),
+      onClick = function() Say(GT.Set(name, "auto")) end }
+  end
+  items[#items + 1] = { text = L.COPY_NAME, onClick = function() UI.CopyText(name) end }
   W.OpenMenu(anchor or UI.CursorAnchor(), items, 200)
 end
 
@@ -231,56 +232,46 @@ function T.Select(win, name)
   win:Refresh()
 end
 
+-- The list as high as its rows (as far as the room goes), the box right below it
+local function PlaceList(win, rows)
+  local room = math.floor(((win:GetHeight() or 400) - 92 - 96) / ROW_H)
+  local shown = math.max(1, math.min(rows, math.max(room, 3)))
+  win.List:ClearAllPoints()
+  win.List:SetPoint("TOPLEFT", win.Head, "BOTTOMLEFT", -4, -6)
+  win.List:SetPoint("RIGHT", win, "RIGHT", rows > shown and -30 or -10, 0)
+  win.List:SetHeight(shown * ROW_H)
+  win.AddBox:ClearAllPoints()
+  win.AddBox:SetPoint("TOPLEFT", win.List, "BOTTOMLEFT", 10, -10)
+end
+
 function T.RefreshPanel(win)
   if not win:IsVisible() then return end
   local L = ns.L
   local GT = ns.GameTwinks
   local m = ns.Roster.Find(win.name or "")
   if not m then
-    win.State:SetText("|cffff5a4a" .. L.TWINK_ERR_MEMBER .. "|r")
+    win.Head:SetText("|cffff5a4a" .. L.TWINK_ERR_MEMBER .. "|r")
     win.List:SetItems({})
-    win.TwinkHead:SetText("")
-    win.Empty:Hide()
-    for _, b in ipairs({ win.SetMain, win.IsMain, win.Solo, win.Auto, win.Add }) do b:SetEnabled(false) end
+    PlaceList(win, 1)
+    win.Add:SetEnabled(false)
     return
   end
-  win.name = m.name
+  win.name, win.key = m.name, m.key
   local links = GT.Links()
-  local link = links[m.key]
   local main, twinks, outside = GT.FamilyOf(m.name)
   win.mainName = main.name
 
-  -- the state of this character
-  local lines = {}
-  if main.key ~= m.key then
-    lines[1] = L.TWINK_STATE_ALT:format(Colored(m), Colored(main))
-  elseif #twinks > 0 then
-    lines[1] = L.TWINK_STATE_MAIN:format(Colored(m), #twinks)
-  else
-    lines[1] = L.TWINK_STATE_ALONE:format(Colored(m))
+  local function Source(key)
+    local link = links[key]
+    if link and (link.s == "alt" or link.s == "main") then return SetBy(link) end
+    return L.TWINK_FOUND
   end
-  if link and link.s ~= "auto" then
-    lines[2] = "|cffaaaaaa" .. L["TWINK_KIND_" .. link.s:upper()] .. " · " .. SetBy(link) .. "|r"
-  else
-    lines[2] = "|cffaaaaaa" .. L.TWINK_KIND_AUTO .. "|r"
-  end
-  win.State:SetText(table.concat(lines, "\n"))
-  if not win.MainBox:HasFocus() then win.MainBox:SetText(main.key ~= m.key and main.name or "") end
-
-  win.SetMain:SetEnabled(true) -- the rights depend on the main typed; Set says why not
-  win.IsMain:SetEnabled(GT.MaySet(m.name, "main"))
-  win.Solo:SetEnabled(GT.MaySet(m.name, "solo"))
-  win.Auto:SetEnabled(link ~= nil and link.s ~= "auto" and GT.MaySet(m.name, "auto"))
-
-  -- the twinks of the main
-  win.TwinkHead:SetText(L.TWINK_LIST:format(Colored(main)))
-  local items = {}
+  -- the main first, then its twinks, then those outside the guild
+  local items = { { m = main, isMain = true, source = (#twinks > 0 or links[main.key]) and Source(main.key) or "" } }
   for _, t in ipairs(twinks) do
-    local own = links[t.key]
-    local source = (own and own.s == "alt") and SetBy(own) or L.TWINK_FOUND
-    items[#items + 1] = { m = t, source = source, may = GT.MaySet(t.name, "solo") }
+    items[#items + 1] = { m = t, source = Source(t.key), may = GT.MaySet(t.name, "solo"),
+      mayMain = GT.MaySet(t.name, "main") }
   end
-  -- outside the guild: only shown; set by hand, or (this account's) ready to be assigned
   for _, o in ipairs(outside) do
     if o.link then
       items[#items + 1] = { name = o.name, key = o.key, source = L.TWINK_OUTSIDE_SET:format(Colored(o.link.by)),
@@ -290,8 +281,9 @@ function T.RefreshPanel(win)
         may = GT.MaySet(o.name, "alt", main.name) }
     end
   end
+  win.Head:SetText(L.TWINK_FAMILY:format(#items))
+  PlaceList(win, #items)
   win.List:SetItems(items)
-  win.Empty:SetShown(#items == 0)
   win.Add:SetEnabled(true) -- the rights depend on the name typed; Set says why not
 end
 
