@@ -25,6 +25,8 @@ local ITEMS = {
   { 18205, "Eskhandar's Collar" }, { 17063, "Band of Accuria" },
 }
 
+Demo.PEOPLE, Demo.ITEMS = PEOPLE, ITEMS -- (the soft reserve demo, Game/SoftRes.lua)
+
 local function Link(id, name)
   local link = select(2, ns.Try(rawget(_G, "GetItemInfo"), id))
   if type(link) == "string" then return link end
@@ -90,6 +92,7 @@ function Demo.Toggle()
   if GameDKP.demo then
     GameDKP.demo = nil
     GameDKP.Changed()
+    if ns.GameSR then ns.GameSR.DemoOff() end
     ns.Print(ns.L.DKP_DEMO_OFF)
     return
   end

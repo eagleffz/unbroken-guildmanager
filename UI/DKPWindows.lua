@@ -177,6 +177,17 @@ local function BuildLootMaster()
   local function Start(row, mode)
     local s = G.session
     if ns.GameSR.Enabled() then
+      -- a hard reserve of someone here: theirs, without a roll (counted as their roll, closed at once)
+      local hard = ns.GameSR.Hard(row.item.link)
+      if hard and InGroup(hard) then
+        local ok, why = G.StartSession(row.item.link, "roll", row.item.slot, { hard }, row.item.key, "hr")
+        if ok then
+          G.CountRoll(hard, "ms", 100)
+          G.CloseNow()
+        end
+        Say(ok, why)
+        return
+      end
       local only = Reservers(row.item.link)
       Say(G.StartSession(row.item.link, "roll", row.item.slot, #only > 0 and only or nil, row.item.key, "sr"))
     elseif s and not s.done and s.openKey == row.item.key and s.mode ~= mode then
@@ -546,7 +557,10 @@ function LM.Refresh()
       local sr = ns.GameSR.Enabled()
       row.Bid:SetShown(not done and not sr)
       row.Roll:SetShown(not done)
-      if sr and not done then
+      local hard = sr and not done and ns.GameSR.Hard(item.link)
+      if hard then
+        row.Link:SetText(item.link .. "  |cffff9933" .. L.RES_HARD_FOR:format(Colored(hard)) .. "|r")
+      elseif sr and not done then
         local names = lm.ReserversOf(item.link)
         for i, name in ipairs(names) do names[i] = Colored(name) end
         row.Link:SetText(item.link .. "  |cff4ce64c" .. (#names > 0 and L.RES_RESERVED_BY:format(table.concat(names, ", ")) or "|cff888888" .. L.RES_FREE) .. "|r")
@@ -565,7 +579,7 @@ function LM.Refresh()
         row.Drop:SetText(Armed(row.Drop) and "|cffff5a4a?|r" or "x")
         if sr then
           row.Roll:SetEnabled(not busy)
-          row.Roll:SetText(L.DKP_ROLL)
+          row.Roll:SetText(hard and L.RES_GIVE or L.DKP_ROLL)
         end
       end
     end

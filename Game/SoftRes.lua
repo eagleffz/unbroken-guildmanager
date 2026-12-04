@@ -5,13 +5,17 @@
 --   config.srMax items: in the reserve window (UI/SoftResWindow.lua) by item link, or without UnbrokenGM
 --   by whispering the host "!sr <item link>" ("!sr" alone lists them, "!sr cancel" takes them back).
 --   The host locks the reserves before the pull and ends them after the raid.
+--   Hard reserves: the host gives an item to someone beforehand (often the raid lead's choice); nobody
+--   can soft reserve it, and when it drops it goes to them without a roll (when they are in the group).
+--   Demo (/ugm sr demo): the DKP demo's invented raiders reserve the demo loot (/dkp demo loot).
 --   When a reserved item drops, the loot master window (UI/DKPWindows.lua) puts it up for a roll among
 --   those of the group who reserved it; an item nobody reserved: a free roll. Rolled items cost no DKP.
 -- The host's state is the truth; everyone in the group gets a copy:
---   GameSR.state = { id, host, label, max, open, ts, res = { [charKey] = { name, items = { itemID, ... } } } }
+--   GameSR.state = { id, host, label, max, open, ts, demo, res = { [charKey] = { name, items = { itemID, ... } } },
+--     hard = { [itemID] = "Name" } }
 --   kept in ns.Settings().srState (a reload keeps it)
 -- On the group channel of the DKP messages (Game/DKP.lua Send / GROUP):
---   SRS { i, h, l, m, o, ts, r = { { n, { ids } }, ... } }  the host's state (on every change, on asking)
+--   SRS { i, h, l, m, o, ts, r = { { n, { ids } }, ... }, hd = { { id, n }, ... } }  the host's state
 --   SRQ {}                                                    "are reserves open?" (after a reload, joining)
 --   SRR { i, it = { ids } }  (whisper to the host)            a player's reserves, all of them
 --   SRE { i }                                                 the reserves are over
@@ -28,6 +32,8 @@ local function L() return ns.L end
 
 -- whether the guild uses soft reserves (the officers' switch, Management tab)
 function GameSR.Enabled()
+  local s = ns.Settings().srState
+  if type(s) == "table" and s.demo then return true end
   return ns.GameDKP.Config().system == "sr"
 end
 
@@ -39,6 +45,7 @@ local function Store()
   local settings = ns.Settings()
   local s = settings.srState
   if type(s) ~= "table" or type(s.res) ~= "table" then return nil end
+  if type(s.hard) ~= "table" then s.hard = {} end
   return s
 end
 
@@ -92,6 +99,25 @@ function GameSR.Reservers(link)
   return out
 end
 
+-- Who an item is hard reserved for, or nil
+function GameSR.Hard(link)
+  local s, id = Store(), GameSR.ItemID(link)
+  return s and id and s.hard[id] or nil
+end
+
+-- Every hard reserve: { { id, link, name }, ... } by name of the item
+function GameSR.HardList()
+  local s = Store()
+  local list = {}
+  if not s then return list end
+  for id, name in pairs(s.hard) do
+    local link = GameSR.Link(id)
+    list[#list + 1] = { id = id, link = link, name = name, sort = (link:match("%[(.-)%]") or ""):lower() }
+  end
+  table.sort(list, function(a, b) return a.sort < b.sort end)
+  return list
+end
+
 -- Every reserved item: { { id, names = { ... } }, ... } by name of the item
 function GameSR.ByItem()
   local s = Store()
@@ -128,7 +154,9 @@ local function Packed(s)
   for _, rec in pairs(s.res) do
     if #rec.items > 0 then r[#r + 1] = { rec.name, rec.items } end
   end
-  return { i = s.id, h = s.host, l = s.label, m = s.max, o = s.open, ts = s.ts, r = r }
+  local hd = {}
+  for id, name in pairs(s.hard) do hd[#hd + 1] = { id, name } end
+  return { i = s.id, h = s.host, l = s.label, m = s.max, o = s.open, ts = s.ts, r = r, hd = hd }
 end
 
 local sendPending = false
@@ -157,7 +185,7 @@ function GameSR.Start(label)
   if not ns.GameDKP.CanEdit() then return false, "rights" end
   label = type(label) == "string" and label:gsub("[|%c]", ""):sub(1, LABEL_MAX) or ""
   local s = { id = ("%x%x"):format(math.random(0, 65535), ns.Now() % 65536), host = ns.PlayerName(), label = label,
-    max = GameSR.Max(), open = true, ts = ns.Now(), res = {} }
+    max = GameSR.Max(), open = true, ts = ns.Now(), res = {}, hard = {} }
   SetState(s)
   Send("SRS", Packed(s), "GROUP")
   Announce(L().RES_SAY_OPEN:format(label ~= "" and (label .. ": ") or "", s.max, (s.host:match("^[^-]+"))))
@@ -183,6 +211,33 @@ function GameSR.SetMax(max)
   return true
 end
 
+-- A hard reserve (the host): the item goes to name; its soft reserves are taken back. name nil: removed
+function GameSR.SetHard(link, name)
+  local s = Store()
+  if not s or not GameSR.IsHost() then return false, "rights" end
+  local id = GameSR.ItemID(link)
+  if not id then return false, "item" end
+  if name then
+    name = ns.Names.Normalize((tostring(name):gsub("[|%c]", "")))
+    if name == "" then return false, "name" end
+    local m = ns.Roster.Find(name)
+    if m then name = m.name end
+    s.hard[id] = name
+    for key, rec in pairs(s.res) do
+      local kept = {}
+      for _, item in ipairs(rec.items) do if item ~= id then kept[#kept + 1] = item end end
+      if #kept == 0 then s.res[key] = nil else rec.items = kept end
+    end
+    Announce(L().RES_SAY_HARD_SET:format(GameSR.Link(id), (name:match("^[^-]+"))))
+  else
+    s.hard[id] = nil
+  end
+  s.ts = ns.Now()
+  SetState(s)
+  Broadcast()
+  return true
+end
+
 function GameSR.End()
   local s = Store()
   if not s then return false end
@@ -202,7 +257,7 @@ local function Put(name, items, quiet)
   local clean = {}
   for _, id in ipairs(type(items) == "table" and items or {}) do
     id = tonumber(id)
-    if id and id > 0 and id == math.floor(id) and #clean < s.max then
+    if id and id > 0 and id == math.floor(id) and #clean < s.max and not s.hard[id] then
       clean[#clean + 1] = id
     end
   end
@@ -245,6 +300,10 @@ local function OnWhisper(text, sender)
   for _, id in ipairs(GameSR.Mine(name)) do items[#items + 1] = id end
   local added = 0
   for id in rest:gmatch("item:(%d+)") do
+    if s.hard[tonumber(id)] then
+      Whisper(name, L().RES_WHISPER_HARD:format(GameSR.Link(tonumber(id)), (s.hard[tonumber(id)]:match("^[^-]+"))))
+      return
+    end
     if #items < s.max then
       items[#items + 1] = tonumber(id)
       added = added + 1
@@ -281,6 +340,7 @@ function GameSR.Add(link)
   local items = {}
   for _, have in ipairs(GameSR.Mine()) do items[#items + 1] = have end
   local s = Store()
+  if s and s.hard[id] then return false, "hard" end
   if s and #items >= s.max then return false, "full" end
   items[#items + 1] = id
   return GameSR.SetMine(items)
@@ -313,9 +373,14 @@ function GROUP.SRS(d, sender)
       res[ns.Names.Key(name)] = { name = name, items = clean }
     end
   end
+  local hard = {}
+  for _, pair in ipairs(type(d.hd) == "table" and d.hd or {}) do
+    if type(pair[1]) == "number" and type(pair[2]) == "string" then hard[pair[1]] = pair[2] end
+  end
   local was = Store()
   SetState({ id = d.i, host = sender, label = type(d.l) == "string" and d.l:sub(1, LABEL_MAX) or "",
-    max = math.max(1, math.min(MAX_RES, tonumber(d.m) or 1)), open = d.o == true, ts = tonumber(d.ts) or ns.Now(), res = res })
+    max = math.max(1, math.min(MAX_RES, tonumber(d.m) or 1)), open = d.o == true, ts = tonumber(d.ts) or ns.Now(),
+    res = res, hard = hard })
   -- newly opened: the window comes up (unless switched off)
   if (not was or was.id ~= d.i) and d.o == true and ns.Settings().srAutoOpen ~= false and ns.UI.SoftRes then
     ns.UI.SoftRes.Show()
@@ -342,6 +407,49 @@ function GROUP.SRR(d, sender)
   Put(sender, d.it)
 end
 
+-- demo ------------------------------------------------------------------------------------------------
+-- The DKP demo's invented raiders (Game/DKPDemo.lua) reserve its loot: each one or two of the items,
+-- one item hard reserved; the player is the host and reserves by hand. Nothing leaves this client.
+-- Off with the DKP demo, or /ugm sr demo again.
+
+function GameSR.Demo()
+  local Demo = ns.GameDKPDemo
+  local s = Store()
+  if s and s.demo then
+    GameSR.DemoOff()
+    if Demo.On() then Demo.Toggle() end
+    return
+  end
+  if not Demo.On() then Demo.Toggle() end
+  if not Demo.On() then return end -- (officers only)
+  local items, people = Demo.ITEMS, Demo.PEOPLE
+  s = { id = "demo", host = ns.PlayerName(), label = "Demo", max = 2, open = true, ts = ns.Now(), demo = true,
+    res = {}, hard = {} }
+  local hardItem = items[math.random(#items)][1]
+  s.hard[hardItem] = people[math.random(#people)][1]
+  for _, person in ipairs(people) do
+    if math.random() < 0.8 then
+      local picks = {}
+      for _ = 1, math.random(1, 2) do
+        local id = items[math.random(#items)][1]
+        if id ~= hardItem and id ~= picks[1] then picks[#picks + 1] = id end
+      end
+      if #picks > 0 then s.res[ns.Names.Key(person[1])] = { name = person[1], items = picks } end
+    end
+  end
+  SetState(s)
+  ns.Print(L().RES_DEMO_ON)
+  if ns.UI.SoftRes then ns.UI.SoftRes.Show() end
+end
+
+function GameSR.DemoOff()
+  local s = Store()
+  if s and s.demo then
+    SetState(nil)
+    ns.Print(L().RES_DEMO_OFF)
+  end
+end
+
 -- events ----------------------------------------------------------------------------------------------
 
 local frame = ns.CreateFrame("Frame")
@@ -353,6 +461,8 @@ frame:SetScript("OnEvent", function(_, event, text, sender)
   if event == "CHAT_MSG_WHISPER" then
     ns.SafeCall(OnWhisper, text, sender)
   elseif event == "PLAYER_LOGIN" then
+    local s = Store()
+    if s and s.demo then SetState(nil) end -- (the demo ends with the session)
     C_Timer.After(8, function()
       if IsInGroup and IsInGroup() and not GameSR.IsHost() then Send("SRQ", {}, "GROUP") end
       if GameSR.IsHost() then Broadcast() end

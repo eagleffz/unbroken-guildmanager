@@ -9,7 +9,7 @@ local W = ns.Widgets
 local SR = {}
 UI.SoftRes = SR
 
-local WIDTH, HEIGHT = 460, 520
+local WIDTH, HEIGHT = 460, 660
 local PAD = 12
 
 local frame
@@ -121,15 +121,16 @@ local function Build()
   -- a shift-click on an item puts its link into the box while the box has the focus
   if rawget(_G, "ChatEdit_InsertLink") then
     hooksecurefunc("ChatEdit_InsertLink", function(link)
-      if frame:IsShown() and frame.Input:HasFocus() and type(link) == "string" and link:find("item:", 1, true) then
-        frame.Input:SetText(link)
+      if frame:IsShown() and type(link) == "string" and link:find("item:", 1, true) then
+        if frame.Input:HasFocus() then frame.Input:SetText(link) end
+        if frame.HardItem and frame.HardItem:HasFocus() then frame.HardItem:SetText(link) end
       end
     end)
   end
 
   -- all reserves of the raid ---------------------------------------------------------------------------
   local allTitle = W.Text(frame, "GameFontNormal", L.RES_ALL)
-  allTitle:SetPoint("TOPLEFT", PAD, -236)
+  allTitle:SetPoint("TOPLEFT", PAD, -350)
   frame.AllCount = W.Text(frame, "GameFontDisableSmall")
   frame.AllCount:SetPoint("LEFT", allTitle, "RIGHT", 8, 0)
   frame.All = W.ScrollList(frame, 20, function(row)
@@ -162,16 +163,75 @@ local function Build()
     row.Link:SetText(entry.link)
     row.Names:SetText(#names .. "x  " .. table.concat(names, ", "))
   end)
-  frame.All:Place(PAD - 4, -256, -PAD, 84)
+  frame.All:Place(PAD - 4, -370, -PAD, 112)
   frame.Empty = W.Text(frame, "GameFontDisableSmall", L.RES_NONE_YET)
-  frame.Empty:SetPoint("TOPLEFT", PAD, -262)
+  frame.Empty:SetPoint("TOPLEFT", PAD, -376)
+
+  -- the hard reserves: the item, who it goes to (the host: X takes it away)
+  local hardTitle = W.Text(frame, "GameFontNormal", L.RES_HARD)
+  hardTitle:SetPoint("TOPLEFT", PAD, -236)
+  frame.Hard = {}
+  for i = 1, 4 do
+    local row = ns.CreateFrame("Frame", nil, frame)
+    row:SetHeight(20)
+    row:SetPoint("TOPLEFT", PAD, -256 - (i - 1) * 22)
+    row:SetPoint("RIGHT", -PAD, 0)
+    row:EnableMouse(true)
+    row.Link = W.Text(row, "GameFontHighlightSmall")
+    row.Link:SetPoint("LEFT", 4, 0)
+    row.Link:SetWidth(240)
+    row.Link:SetJustifyH("LEFT")
+    row.Link:SetWordWrap(false)
+    row.Name = W.Text(row, "GameFontHighlightSmall")
+    row.Name:SetPoint("LEFT", 250, 0)
+    row.Name:SetPoint("RIGHT", -30, 0)
+    row.Name:SetJustifyH("LEFT")
+    row.Remove = W.Button(row, "|cffff5a4aX|r", function(self)
+      Say(ns.GameSR.SetHard(self:GetParent().id, nil))
+    end, 24, { small = true, pad = 8 })
+    row.Remove:SetHeight(18)
+    row.Remove:SetPoint("RIGHT", 0, 0)
+    row:SetScript("OnEnter", function(self) ItemTooltip(self, self.link) end)
+    row:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    frame.Hard[i] = row
+  end
+  frame.HardNone = W.Text(frame, "GameFontDisableSmall", L.RES_HARD_NONE)
+  frame.HardNone:SetPoint("TOPLEFT", PAD + 4, -260)
+
+  -- the host adds one: an item (shift-click) and a name (or the target)
+  frame.HardItem = W.EditBox(frame, 190)
+  frame.HardItem:SetPoint("BOTTOMLEFT", PAD + 6, 82)
+  frame.HardItem.Hint = W.Text(frame.HardItem, "GameFontDisableSmall", L.RES_INPUT_HINT)
+  frame.HardItem.Hint:SetPoint("LEFT", 2, 0)
+  frame.HardItem.Hint:SetPoint("RIGHT", -2, 0)
+  frame.HardItem.Hint:SetWordWrap(false)
+  frame.HardItem:HookScript("OnTextChanged", function(self) self.Hint:SetShown((self:GetText() or "") == "") end)
+  frame.HardName = W.EditBox(frame, 110)
+  frame.HardName:SetPoint("LEFT", frame.HardItem, "RIGHT", 8, 0)
+  frame.HardName.Hint = W.Text(frame.HardName, "GameFontDisableSmall", L.RES_HARD_NAME)
+  frame.HardName.Hint:SetPoint("LEFT", 2, 0)
+  frame.HardName:HookScript("OnTextChanged", function(self) self.Hint:SetShown((self:GetText() or "") == "") end)
+  frame.HardAdd = W.Button(frame, L.RES_HARD_ADD, function()
+    local name = frame.HardName:GetText() or ""
+    if name == "" and UnitExists("target") and UnitIsPlayer("target") then name = UnitName("target") end
+    local ok, why = ns.GameSR.SetHard(frame.HardItem:GetText() or "", name ~= "" and name or "")
+    if ok then
+      frame.HardItem:SetText("")
+      frame.HardName:SetText("")
+      frame.HardItem:ClearFocus()
+      frame.HardName:ClearFocus()
+    end
+    Say(ok, why)
+  end, 60, { small = true })
+  frame.HardAdd:SetPoint("LEFT", frame.HardName, "RIGHT", 6, 0)
+  W.Tooltip(frame.HardAdd, L.RES_HARD_ADD, L.RES_HARD_TIP)
 
   -- the host (officers) --------------------------------------------------------------------------------
   frame.HostLine = frame:CreateTexture(nil, "ARTWORK")
   frame.HostLine:SetColorTexture(W.GOLD[1], W.GOLD[2], W.GOLD[3], 0.3)
   frame.HostLine:SetHeight(1)
-  frame.HostLine:SetPoint("BOTTOMLEFT", PAD, 76)
-  frame.HostLine:SetPoint("BOTTOMRIGHT", -PAD, 76)
+  frame.HostLine:SetPoint("BOTTOMLEFT", PAD, 108)
+  frame.HostLine:SetPoint("BOTTOMRIGHT", -PAD, 108)
   frame.Label = W.EditBox(frame, 190)
   frame.Label:SetPoint("BOTTOMLEFT", PAD + 6, 46)
   frame.Label:SetMaxLetters(60)
@@ -282,6 +342,21 @@ function SR.Refresh()
 
   -- the host's controls: officers, with the guild on soft reserves
   local host = officer and enabled
+  -- hard reserves
+  local hardList = GS.HardList()
+  for i, row in ipairs(frame.Hard) do
+    local entry = hardList[i]
+    row:SetShown(entry ~= nil)
+    if entry then
+      row.id, row.link = entry.id, entry.link
+      row.Link:SetText(entry.link)
+      row.Name:SetText("|cffff9933" .. L.RES_HARD_FOR:format(Colored(entry.name)) .. "|r")
+      row.Remove:SetShown(GS.IsHost())
+    end
+  end
+  frame.HardNone:SetShown(#hardList == 0)
+  for _, control in ipairs({ frame.HardItem, frame.HardName, frame.HardAdd }) do control:SetShown(officer and enabled and s ~= nil) end
+  frame.HardAdd:SetEnabled(GS.IsHost())
   for _, control in ipairs({ frame.HostLine, frame.Label, frame.Start, frame.Lock, frame.Post, frame.End }) do
     control:SetShown(host)
   end

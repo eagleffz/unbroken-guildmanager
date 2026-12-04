@@ -263,6 +263,8 @@ SlashCmdList.UNBROKENGM = function(msg)
     ns.TradeSkill.Probe(raw:sub(6))
   elseif msg == "sr" or msg == "softres" or msg == "reserve" then
     ns.UI.SoftRes.Toggle()
+  elseif msg == "sr demo" or msg == "softres demo" then
+    ns.GameSR.Demo()
   elseif msg == "dash" or msg == "dashboard" then
     ns.UI.Dashboard.Toggle()
   elseif msg == "twinks" or msg:match("^twinks ") then

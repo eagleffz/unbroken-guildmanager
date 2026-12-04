@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.1 (2026-12-04)
+
+- Hard reserves: the host gives an item to a player beforehand (item by shift-click, name typed or the target, "HR"). Nobody can soft reserve it (existing soft reserves of it are taken back), the window lists all hard reserves, the host takes one away with X. In the loot master window the item shows "HR: name" and "Give" hands it to them without a roll (when they are in the group).
+- Soft reserve demo: /ugm sr demo. The DKP demo's invented raiders reserve its loot, one item is hard reserved, you are the host; /dkp demo loot opens a corpse. /ugm sr demo again (or the DKP demo off) ends it.
+
 ## 1.5.0 (2026-12-04)
 
 - New loot system **Soft reserve** (idea after the addon LootReserve), switched on in the Management tab ("Loot system": DKP or Soft reserve, and how many reserves each player gets, 1 to 5). The switch counts for the whole guild and asks first.

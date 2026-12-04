@@ -1349,7 +1349,7 @@ local function CloseSession()
           if GameDKP.session == s and not s.done then GameDKP.Reroll() end
         end)
       end
-    elseif s.result.winner then
+    elseif s.result.winner and s.sr ~= "hr" then -- (a hard reserve was said already)
       Announce(ns.L.DKP_SAY_ROLLED:format(s.result.winner, s.result.value, ns.L["DKP_" .. s.result.kind:upper()], s.link))
     end
   end
@@ -1391,12 +1391,14 @@ function GameDKP.StartSession(link, mode, slot, only, openKey, reason)
   end
   GameDKP.session = { sid = sid, mode = mode, link = link, slot = slot, ends = GetTime() + seconds, note = note,
     minBid = config.minBid, step = config.step, bids = {}, rolls = {}, passed = {}, invalid = {}, only = onlyKeys,
-    openKey = openKey, startedAt = GetTime(), pool = GameDKP.Pool(), sr = reason == "sr" or nil }
+    openKey = openKey, startedAt = GetTime(), pool = GameDKP.Pool(), sr = (reason == "sr" or reason == "hr") and reason or nil }
   Watch()
   SessionChanged()
   Send("AUC", { s = sid, m = mode, i = link, e = seconds, mb = config.minBid, st = config.step, p = GameDKP.session.pool,
     n = type(note) == "string" and note:sub(1, 60) or nil, o = only }, "GROUP", nil, true)
-  if reason == "sr" and only then
+  if reason == "hr" and only then
+    Announce(ns.L.RES_SAY_HARD:format(link, Names(only)))
+  elseif reason == "sr" and only then
     Announce(ns.L.RES_SAY_ROLL:format(link, Names(only), seconds))
   elseif reason == "sr" then
     Announce(ns.L.RES_SAY_FREE:format(link, NoteText(note), seconds))
