@@ -110,7 +110,7 @@ end
 local function BuildLootMaster()
   local L = ns.L
   local G = ns.GameDKP
-  lm = Window(570, 510, L.DKP_LOOTMASTER, "dkpLootPoint")
+  lm = Window(600, 540, L.DKP_LOOTMASTER, "dkpLootPoint")
 
   -- chat: the channel (click: the next one) and the countdown, the player's own choice
   lm.Countdown = W.Button(lm, "", function()
@@ -278,14 +278,15 @@ local function BuildLootMaster()
     row.Pick:SetShown((isWinner and not lm.override) or isOverride or false)
   end)
   lm.List:SetPoint("TOPLEFT", 8, -220)
-  lm.List:SetPoint("BOTTOMRIGHT", -28, 86)
+  lm.List:SetPoint("BOTTOMRIGHT", -28, 118)
 
-  -- row 1: the time, and the rarer ways in a menu
-  lm.Longer = W.Button(lm, L.DKP_LONGER, function() G.Extend(10) end, 70, { small = true })
-  lm.Longer:SetPoint("BOTTOMLEFT", 10, 52)
-  lm.Stop = W.Button(lm, L.DKP_STOP, function() G.CloseNow() end, 80, { small = true })
+  -- row 1: the bidding (more time, stop), and the rarer ways in a menu on the right
+  lm.Longer = W.Button(lm, L.DKP_LONGER, function() G.Extend(10) end, 60, { small = true, maxWidth = 80 })
+  lm.Longer:SetPoint("BOTTOMLEFT", 10, 84)
+  lm.Stop = W.Button(lm, L.DKP_STOP, function() G.CloseNow() end, 70, { small = true, maxWidth = 90 })
   lm.Stop:SetPoint("LEFT", lm.Longer, "RIGHT", 4, 0)
   W.Tooltip(lm.Stop, L.DKP_STOP, L.DKP_STOP_TIP)
+  -- row 2: to someone other than the winner: the disenchanter, the loot master, a random raider, anyone picked
   -- straight to the disenchanter (for 0 DKP, can be undone like any handing out); without one set, the
   -- click makes the target the disenchanter. Right click: everyone in the group (else the guild online),
   -- class-colored, the one picked becomes the disenchanter.
@@ -325,15 +326,15 @@ local function BuildLootMaster()
     local s = G.session
     if not s or s.done then return end
     LM.AskDE()
-  end, 130, { small = true, maxWidth = 150 })
-  lm.ToDE:SetPoint("LEFT", lm.Stop, "RIGHT", 6, 0)
+  end, 130, { small = true, maxWidth = 190 })
+  lm.ToDE:SetPoint("BOTTOMLEFT", 10, 52)
   lm.ToDE:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   -- the two quick ways of handing out (for 0 DKP, can be undone like any): the loot master keeps it, or a
   -- random raider gets what nobody wanted
-  lm.ToMe = W.Button(lm, L.DKP_TO_ME, function() Say(G.AssignSelf()) end, 56, { small = true, maxWidth = 80 })
+  lm.ToMe = W.Button(lm, L.DKP_TO_ME, function() Say(G.AssignSelf()) end, 70, { small = true, maxWidth = 90 })
   lm.ToMe:SetPoint("LEFT", lm.ToDE, "RIGHT", 4, 0)
   W.Tooltip(lm.ToMe, L.DKP_TO_ME, L.DKP_TO_ME_TIP)
-  lm.ToRandom = W.Button(lm, L.DKP_TO_RANDOM_SHORT, function() Say(G.AssignRandom()) end, 60, { small = true, maxWidth = 80 })
+  lm.ToRandom = W.Button(lm, L.DKP_TO_RANDOM_SHORT, function() Say(G.AssignRandom()) end, 70, { small = true, maxWidth = 90 })
   lm.ToRandom:SetPoint("LEFT", lm.ToMe, "RIGHT", 4, 0)
   W.Tooltip(lm.ToRandom, L.DKP_TO_RANDOM, L.DKP_TO_RANDOM_TIP)
   -- manual override: anyone in the group, bidder or not, instead of the winner (then the big button, twice)
@@ -343,7 +344,7 @@ local function BuildLootMaster()
       Disarm(lm.Assign)
       LM.Refresh()
     end)
-  end, 70, { small = true, maxWidth = 90 })
+  end, 80, { small = true, maxWidth = 100 })
   lm.ToOther:SetPoint("LEFT", lm.ToRandom, "RIGHT", 4, 0)
   W.Tooltip(lm.ToOther, L.DKP_TO_OTHER, L.DKP_TO_OTHER_TIP)
   -- the comment of a disenchant (optional, into the ledger and the announcement): a small box above the
@@ -401,11 +402,11 @@ local function BuildLootMaster()
     items[#items + 1] = { text = L.DKP_NOBODY, disabled = not running, onClick = function() G.NoWinner() end }
     items[#items + 1] = { text = "|cffff5a4a" .. L.DKP_CALL_OFF .. "|r", disabled = not running, onClick = function() G.Cancel() end }
     return items
-  end, 110, 220)
-  lm.More:SetPoint("BOTTOMRIGHT", -12, 52)
+  end, 90, 120)
+  lm.More:SetPoint("BOTTOMRIGHT", -12, 84)
   W.Tooltip(lm.More, L.DKP_MORE, L.DKP_MORE_TIP)
 
-  -- row 2: the price and the one obvious button: to the winner. Someone else: on purpose, twice.
+  -- row 3: the price and the one obvious button: to the winner. Someone else: on purpose, twice.
   local priceLabel = W.Text(lm, "GameFontNormalSmall", L.DKP_PRICE)
   priceLabel:SetPoint("BOTTOMLEFT", 12, 20)
   lm.Price = W.EditBox(lm, 44, true)

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.2 (2026-12-04)
+
+- Loot master: the buttons are now in logical rows and no longer overlap.
+  - Row 1: the bidding ("+10 s", "Stop"), with "More" on the right.
+  - Row 2: to someone other than the winner ("Disenchanter", "To me", "Random", "Other...").
+  - Row 3: the price and the big button.
+  - The window is a little larger to make room.
+
 ## 1.3.1 (2026-12-04)
 
 - DKP of the raid group: a new column "Items" shows how many items each player got in this raid. Hover a row to see the items with their price, and whether they went by disenchant, to the loot master or at random.
