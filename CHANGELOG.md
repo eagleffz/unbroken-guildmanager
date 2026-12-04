@@ -2,6 +2,9 @@
 
 ## 1.9.0 (2026-12-04)
 
+- Neu: Zu den Waffen. Über den Schlachtruf-Knopf in der Titelleiste oder /cta startest du jetzt eine Dungeongruppe: Instanz, den Charakter, mit dem du mitkommst, deine Rolle und wen du suchst. Alle online mit einem Charakter im Levelbereich, Twinks in der Gilde eingeschlossen, bekommen ein Popup, wählen Charakter und Rolle und sagen zu oder ab. Du siehst die Antworten und lädst mit einem Klick ein.
+- Im Popup sind Twinks mit „umloggen“ markiert, Charaktere außerhalb des Bereichs ausgegraut; „Heute keine Aufrufe mehr“ stellt es bis morgen stumm.
+- Offiziere schalten es im Tab Verwaltung für die Gilde an oder aus und legen fest, wer rufen darf (alle oder nur Offiziere) und welche Pause zwischen zwei Aufrufen eines Spielers liegt. Die Einstellungen reisen mit den DKP-Regeln mit.
 
 ## 1.8.3 (2026-12-04)
 
