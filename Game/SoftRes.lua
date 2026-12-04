@@ -251,6 +251,50 @@ function GameSR.SetHard(link, name)
   return true
 end
 
+-- An item handed out (the loot master, Game/DKP.lua Assign): a hard reserve of it is fulfilled, else the
+-- winner's reserve of it is used up. Returns what was taken (for an undo), nil when nothing.
+function GameSR.UseUp(link, name)
+  local s, id = Store(), GameSR.ItemID(link)
+  if not s or not id or not GameSR.IsHost() then return nil end
+  if s.hard[id] and ns.Names.Same(s.hard[id], name) then
+    s.hard[id] = nil
+    s.ts = ns.Now()
+    SetState(s)
+    Broadcast()
+    return { hard = true, id = id, name = name }
+  end
+  local rec = s.res[ns.Names.Key(name)]
+  if not rec then return nil end
+  for i, item in ipairs(rec.items) do
+    if item == id then
+      table.remove(rec.items, i)
+      if #rec.items == 0 then s.res[ns.Names.Key(name)] = nil end
+      s.ts = ns.Now()
+      SetState(s)
+      Broadcast()
+      return { id = id, name = rec.name }
+    end
+  end
+  return nil
+end
+
+-- The handing out was taken back: the reserve counts again
+function GameSR.Restore(used)
+  local s = Store()
+  if not s or type(used) ~= "table" or not GameSR.IsHost() then return end
+  if used.hard then
+    s.hard[used.id] = used.name
+  else
+    local key = ns.Names.Key(used.name)
+    local rec = s.res[key] or { name = used.name, items = {} }
+    rec.items[#rec.items + 1] = used.id
+    s.res[key] = rec
+  end
+  s.ts = ns.Now()
+  SetState(s)
+  Broadcast()
+end
+
 function GameSR.End()
   local s = Store()
   if not s then return false end
@@ -270,7 +314,9 @@ local function Put(name, items, quiet)
   local clean = {}
   for _, id in ipairs(type(items) == "table" and items or {}) do
     id = tonumber(id)
-    if id and id > 0 and id == math.floor(id) and #clean < s.max and not s.hard[id] then
+    local twice = false
+    for _, have in ipairs(clean) do twice = twice or have == id end
+    if id and id > 0 and id == math.floor(id) and #clean < s.max and not s.hard[id] and not twice then
       clean[#clean + 1] = id
     end
   end
@@ -354,6 +400,9 @@ function GameSR.Add(link)
   for _, have in ipairs(GameSR.Mine()) do items[#items + 1] = have end
   local s = Store()
   if s and s.hard[id] then return false, "hard" end
+  for _, have in ipairs(items) do
+    if have == id then return false, "twice" end
+  end
   if s and #items >= s.max then return false, "full" end
   items[#items + 1] = id
   return GameSR.SetMine(items)

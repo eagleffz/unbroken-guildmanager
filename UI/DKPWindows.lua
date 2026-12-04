@@ -573,7 +573,7 @@ function LM.Refresh()
       end
       row.Drop:SetShown(not done and item.key ~= nil)
       if done then
-        row.Done:SetText((done.name and L.DKP_GIVEN_TO:format(Colored(done.name), done.price or 0))
+        row.Done:SetText((done.name and (sr and L.RES_GIVEN_TO:format(Colored(done.name)) or L.DKP_GIVEN_TO:format(Colored(done.name), done.price or 0)))
           or (done.none and ("|cff888888" .. L.DKP_NOBODY .. "|r")) or ("|cff888888" .. L.DKP_DROPPED .. "|r"))
       else
         local mine = busy and s.openKey ~= nil and s.openKey == item.key
@@ -986,6 +986,15 @@ function BID.Refresh()
     if bid then bid:Hide() end
     return
   end
+  -- soft reserves: a roll among the reservers or a hard reserve comes up only for those it is about
+  if a.sr and a.only and not a.result then
+    local mine = false
+    for _, name in ipairs(a.only) do mine = mine or ns.Names.Same(name, ns.PlayerName()) end
+    if not mine then
+      if bid then bid:Hide() end
+      return
+    end
+  end
   if not bid then BuildBid() end
   if hideTimer then hideTimer:Cancel(); hideTimer = nil end
   if not bid:IsShown() or bid.shownFor ~= a.sid then
@@ -997,7 +1006,9 @@ function BID.Refresh()
   bid.Icon:SetTexture(ItemIcon(a.link))
   bid.Item:SetText(a.link)
   local isBid = a.mode == "bid"
-  bid.Title:SetText(isBid and L.DKP_AUCTION_TITLE or L.DKP_ROLL_TITLE)
+  bid.Title:SetText(isBid and L.DKP_AUCTION_TITLE or (a.sr == "hr" and L.RES_HARD_TITLE)
+    or (a.sr and a.only and L.RES_ROLL_TITLE) or L.DKP_ROLL_TITLE)
+  bid.Standings:SetShown(not a.sr) -- (soft reserves: no DKP)
 
   -- who may take part (a reroll: only the tied), and whether the buttons take clicks now
   local allowed = true
@@ -1088,7 +1099,11 @@ function BID.Refresh()
   -- the loot master's note, who may roll on a reroll
   local extra = {}
   if a.note then extra[#extra + 1] = "|cffffd100" .. a.note .. "|r" end
-  if a.only then extra[#extra + 1] = "|cffaaaaaa" .. L.DKP_ONLY:format(table.concat(a.only, ", ")) .. "|r" end
+  if a.only and a.sr == "sr" then
+    extra[#extra + 1] = "|cffaaaaaa" .. L.RES_ONLY:format(table.concat(a.only, ", ")) .. "|r"
+  elseif a.only and not a.sr then
+    extra[#extra + 1] = "|cffaaaaaa" .. L.DKP_ONLY:format(table.concat(a.only, ", ")) .. "|r"
+  end
   bid.Info:ClearAllPoints()
   bid.Info:SetPoint("TOPLEFT", 16, y)
   bid.Info:SetPoint("RIGHT", -14, 0)
@@ -1102,7 +1117,8 @@ function BID.Refresh()
       note = L.DKP_RESULT_CANCELLED
     elseif a.result.winner then
       local me = ns.Names.Same(a.result.winner, ns.PlayerName())
-      note = (me and "|cff40e040" or "") .. L.DKP_RESULT_WON:format(a.result.winner, a.result.amount) .. (me and "|r" or "")
+      local text = a.sr and L.RES_RESULT_WON:format(a.result.winner) or L.DKP_RESULT_WON:format(a.result.winner, a.result.amount)
+      note = (me and "|cff40e040" or "") .. text .. (me and "|r" or "")
     else
       note = L.DKP_RESULT_NONE
     end
@@ -1113,8 +1129,10 @@ function BID.Refresh()
     end)
   elseif a.reopened and TimeLeft(a.ends) == 0 then
     note = "|cffaaaaaa" .. L.DKP_REOPENED .. "|r"
+  elseif a.sr == "hr" then
+    note = "|cffff9933" .. L.RES_HARD_YOURS .. "|r"
   elseif not allowed then
-    note = "|cffaaaaaa" .. L.DKP_NOT_IN_REROLL .. "|r"
+    note = "|cffaaaaaa" .. (a.sr and L.RES_NOT_RESERVED or L.DKP_NOT_IN_REROLL) .. "|r"
   elseif a.refused then
     note = "|cffff5a4a" .. L[REFUSED[a.refused] or "DKP_REFUSED_LOW"] .. "|r"
   elseif a.mine == "pass" then
@@ -1132,8 +1150,11 @@ function BID.Refresh()
 
   -- the buttons
   for _, control in ipairs({ bid.Amount, bid.Plus, bid.Send }) do control:SetShown(isBid and not a.result) end
-  for _, control in ipairs({ bid.MS, bid.OS }) do control:SetShown(not isBid and not a.result) end
-  bid.Pass:SetShown(not a.result)
+  -- a hard reserve: nothing to roll; a roll among the reservers: main spec only
+  local hard = a.sr == "hr"
+  bid.MS:SetShown(not isBid and not a.result and not hard)
+  bid.OS:SetShown(not isBid and not a.result and not hard and not (a.sr and a.only))
+  bid.Pass:SetShown(not a.result and not hard)
   bid.Pass:SetEnabled(open)
   bid.Pass:SetText(a.mine == "pass" and L.DKP_UNPASS or L.DKP_PASS)
   bid.MS:SetEnabled(open and a.mine == nil)

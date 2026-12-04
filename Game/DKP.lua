@@ -1395,7 +1395,7 @@ function GameDKP.StartSession(link, mode, slot, only, openKey, reason)
   Watch()
   SessionChanged()
   Send("AUC", { s = sid, m = mode, i = link, e = seconds, mb = config.minBid, st = config.step, p = GameDKP.session.pool,
-    n = type(note) == "string" and note:sub(1, 60) or nil, o = only }, "GROUP", nil, true)
+    n = type(note) == "string" and note:sub(1, 60) or nil, o = only, sr = GameDKP.session.sr }, "GROUP", nil, true)
   if reason == "hr" and only then
     Announce(ns.L.RES_SAY_HARD:format(link, Names(only)))
   elseif reason == "sr" and only then
@@ -1418,7 +1418,8 @@ function GameDKP.Reroll()
   if not s or s.mode ~= "roll" or not (s.result and s.result.tie) then return false end
   local tie, link, slot = s.result.tie, s.link, s.slot
   s.done = true
-  return GameDKP.StartSession(link, "roll", slot, tie, s.openKey)
+  -- (a soft reserve roll stays one: the tied are reservers)
+  return GameDKP.StartSession(link, "roll", slot, tie, s.openKey, s.sr == "sr" and "sr" or nil)
 end
 
 -- The wrong button (auction instead of roll): in the first seconds, before anyone took part, the item
@@ -1520,9 +1521,13 @@ function GameDKP.Assign(name, amount, how, comment)
     Announce(ns.L.DKP_ANNOUNCE_SELF:format(s.link, name))
   elseif how == "rnd" then
     Announce(ns.L.DKP_ANNOUNCE_RANDOM:format(s.link, name))
+  elseif s.sr then
+    Announce(ns.L.RES_ANNOUNCE:format(s.link, name))
   else
     Announce(ns.L.DKP_ANNOUNCE:format(s.link, name, amount))
   end
+  -- soft reserves: the winner's reserve of the item (a hard reserve: the item's) is used up
+  if s.sr and ns.GameSR then s.srUsed = ns.GameSR.UseUp(s.link, name) end
   C_Timer.After(GameDKP.GIVE_DELAY, function() HandOut(s) end)
   SessionChanged()
   RaidChanged()
@@ -1554,6 +1559,8 @@ function GameDKP.UndoAssign()
   if s.given then ns.Print(ns.L.DKP_UNDO_GIVEN:format(s.winner)) end
   RemoveTradeOf(s.link, s.winner)
   Announce(ns.L.DKP_SAY_UNDO:format(s.link, s.winner))
+  if s.srUsed and ns.GameSR then ns.GameSR.Restore(s.srUsed) end
+  s.srUsed = nil
   MarkOpen(s.openKey, nil)
   s.done, s.closed, s.closedAt = false, true, GetTime()
   s.winner, s.price, s.how, s.entryId, s.given = nil, nil, nil, nil, nil
@@ -1789,7 +1796,8 @@ function GROUP.AUC(d, sender)
   end
   GameDKP.active = { sid = d.s, mode = d.m, link = d.i:sub(1, 300), ends = GetTime() + math.min(300, tonumber(d.e) or 30),
     lm = sender, minBid = tonumber(d.mb) or 0, step = tonumber(d.st) or 1, rolls = {},
-    note = type(d.n) == "string" and d.n:sub(1, 60) or nil, only = only, pool = type(d.p) == "string" and d.p or "" }
+    note = type(d.n) == "string" and d.n:sub(1, 60) or nil, only = only, pool = type(d.p) == "string" and d.p or "",
+    sr = (d.sr == "sr" or d.sr == "hr") and d.sr or nil } -- (soft reserves: a roll among the reservers / a hard reserve)
   ActiveChanged()
 end
 
@@ -1829,7 +1837,9 @@ function GROUP.END(d, sender)
   -- the raid bar's "last": who got what
   local info = GameDKP.raidInfo
   if info and ns.Names.Same(info.lm, sender) and type(d.i) == "string" then
-    info.last = { link = d.i:sub(1, 300), name = type(d.w) == "string" and d.w or nil, amount = tonumber(d.a) or 0 }
+    local a = GameDKP.active
+    info.last = { link = d.i:sub(1, 300), name = type(d.w) == "string" and d.w or nil, amount = tonumber(d.a) or 0,
+      sr = a and a.sid == d.s and a.sr or nil }
     RaidChanged()
   end
   local a = Mine(d, sender)

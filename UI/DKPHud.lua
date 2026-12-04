@@ -296,7 +296,11 @@ function HUD.Refresh()
     -- the last item handed out
     local last = info and info.last
     if last and last.link then
-      Add(L.HUD_LAST:format(last.link, last.name and Colored(last.name) or L.HUD_NOBODY, last.amount or 0), { item = last.link })
+      if last.sr or ns.GameSR.Enabled() then
+        Add(L.RES_HUD_LAST:format(last.link, last.name and Colored(last.name) or L.HUD_NOBODY), { item = last.link })
+      else
+        Add(L.HUD_LAST:format(last.link, last.name and Colored(last.name) or L.HUD_NOBODY, last.amount or 0), { item = last.link })
+      end
     end
 
     -- officers: boss kills, presence, reminders

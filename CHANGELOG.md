@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.5.3 (2026-12-04)
+
+- Soft and hard reserves gone over:
+  - A reserve is used up when its item is handed out: the winner's soft reserve of it, or the hard reserve (a second copy of the item then goes to the reservers or a free roll). Taking the handing out back gives the reserve back.
+  - The roll window comes up only for those a reserve roll or a hard reserve is about. It says "Soft reserve roll" / "Hard reserve", names the reservers, has no "Show DKP" and no off spec button (reservers roll main spec), a hard reserve has no roll buttons. "X gets it." instead of "won for 0 DKP".
+  - A tie among reservers is rolled again as a soft reserve roll.
+  - The same item cannot be reserved twice by one player.
+  - Loot master list and raid bar: "» name" and "Last: item » name" without DKP; the announcement "item goes to name."
+
 ## 1.5.2 (2026-12-04)
 
 - New tab "Reserves" in the main window: with the guild on soft reserves it takes the DKP tab's place (and the other way round); the same as the reserves window. The tab row closes up when a tab comes or goes.
