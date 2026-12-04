@@ -286,7 +286,7 @@ local function BuildLootMaster()
   lm.Stop = W.Button(lm, L.DKP_STOP, function() G.CloseNow() end, 70, { small = true, maxWidth = 90 })
   lm.Stop:SetPoint("LEFT", lm.Longer, "RIGHT", 4, 0)
   W.Tooltip(lm.Stop, L.DKP_STOP, L.DKP_STOP_TIP)
-  -- row 2: to someone other than the winner: the disenchanter, the loot master, a random raider, anyone picked
+  -- row 2: to someone other than the winner: the disenchanter, the loot master, a random raider
   -- straight to the disenchanter (for 0 DKP, can be undone like any handing out); without one set, the
   -- click makes the target the disenchanter. Right click: everyone in the group (else the guild online),
   -- class-colored, the one picked becomes the disenchanter.
@@ -337,16 +337,6 @@ local function BuildLootMaster()
   lm.ToRandom = W.Button(lm, L.DKP_TO_RANDOM_SHORT, function() Say(G.AssignRandom()) end, 70, { small = true, maxWidth = 90 })
   lm.ToRandom:SetPoint("LEFT", lm.ToMe, "RIGHT", 4, 0)
   W.Tooltip(lm.ToRandom, L.DKP_TO_RANDOM, L.DKP_TO_RANDOM_TIP)
-  -- manual override: anyone in the group, bidder or not, instead of the winner (then the big button, twice)
-  lm.ToOther = W.Button(lm, L.DKP_TO_OTHER, function(self)
-    PickFromGroup(self, L.DKP_TO_OTHER_TITLE, lm.override, function(name)
-      lm.override = (not lm.winner or not ns.Names.Same(name, lm.winner.name)) and name or nil
-      Disarm(lm.Assign)
-      LM.Refresh()
-    end)
-  end, 80, { small = true, maxWidth = 100 })
-  lm.ToOther:SetPoint("LEFT", lm.ToRandom, "RIGHT", 4, 0)
-  W.Tooltip(lm.ToOther, L.DKP_TO_OTHER, L.DKP_TO_OTHER_TIP)
   -- the comment of a disenchant (optional, into the ledger and the announcement): a small box above the
   -- button, Enter gives it
   local box = W.Box(lm, 0.05, 1)
@@ -552,7 +542,7 @@ function LM.Refresh()
   local has = s ~= nil
   lm.ItemIcon:SetShown(has)
   lm.ItemIcon.Border:SetShown(has)
-  for _, control in ipairs({ lm.Longer, lm.Stop, lm.ToDE, lm.ToMe, lm.ToRandom, lm.ToOther, lm.More, lm.Price, lm.Assign }) do control:SetShown(has) end
+  for _, control in ipairs({ lm.Longer, lm.Stop, lm.ToDE, lm.ToMe, lm.ToRandom, lm.More, lm.Price, lm.Assign }) do control:SetShown(has) end
   if not has then
     lm.DEBox:Hide()
     lm.Item:SetText(L.DKP_NO_SESSION)
@@ -583,12 +573,6 @@ function LM.Refresh()
   local override
   for _, item in ipairs(list) do
     if lm.override and item.name == lm.override and not item.passed and not item.invalid then override = item end
-  end
-  -- (picked by name without bidding: still theirs; a listed one who passed or may not have it is not)
-  if lm.override and not override then
-    local listed = false
-    for _, item in ipairs(list) do if ns.Names.Same(item.name, lm.override) then listed = true end end
-    if not listed then override = { name = lm.override } end
   end
   if not override then lm.override = nil end
 
@@ -628,7 +612,6 @@ function LM.Refresh()
   lm.ToDE:SetEnabled(true) -- (right click picks the disenchanter at any time)
   lm.ToMe:SetEnabled(running)
   lm.ToRandom:SetEnabled(running)
-  lm.ToOther:SetEnabled(running)
   if not running then lm.DEBox:Hide() end
   lm.ToDE:SetText(#des > 0 and L.DKP_TO_DE_NAME:format(des[1]) or L.DKP_DE_PICK)
   local target = override or winner
@@ -645,7 +628,7 @@ function LM.Refresh()
   local price = tonumber(lm.Price:GetText()) or 0
   lm.Assign:SetShown(running)
   if running then
-    if not s.closed and not override then
+    if not s.closed then
       lm.Assign:SetEnabled(false)
       lm.Assign:SetText(L.DKP_ASSIGN_RUNNING)
     elseif not target then

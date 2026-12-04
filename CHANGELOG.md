@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.3 (2026-12-04)
+
+- Loot master: the "Other..." button is gone again. To give an item to someone other than the winner, click them in the list (or right-click, "Give to them instead"), then click the big button twice, as before.
+
 ## 1.3.2 (2026-12-04)
 
 - Loot master: the buttons are now in logical rows and no longer overlap.
