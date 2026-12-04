@@ -71,7 +71,7 @@ API.RegisterMemberColumn("ProfileColumns", {
       return main and ns.Widgets.ClassName(main.name, main.classFile) or ""
     end
     local alts = AltCount(mains, m.key)
-    return alts > 0 and ("|cffffd100" .. L.COL_MAIN_SELF:format(alts) .. "|r") or ""
+    return alts > 0 and ("|cffffd100" .. L.COL_MAIN_SELF .. "|r") or ""
   end,
   -- by the family (its main's name), the main first; members without family at the end
   sort = function(m)

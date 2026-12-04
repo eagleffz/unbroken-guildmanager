@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.8.2 (2026-12-04)
+
+- Mitgliederliste, Spalte Main: bei einem Main mit Twinks steht nur noch „Main“, ohne die Anzahl dahinter.
+
 ## 1.8.1 (2026-12-04)
 
 - Tabs unten (ohne Skin, mit Blizzard-Optik): überlappen nur noch leicht statt 14 Pixel, und jeder Tab hat etwas Luft um seinen Namen – „Ruhmeshalle“ und „Info & Log“ liegen nicht mehr aufeinander.
