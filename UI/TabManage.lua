@@ -162,9 +162,39 @@ local function Build(panel)
   view.LootInfo:SetJustifyH("LEFT")
   view.LootInfo:SetWordWrap(true)
 
+  -- call to arms (Game/CallToArms.lua): on or off for the guild, who may call, the pause between calls
+  local ctaTitle = W.Text(data, "GameFontNormal", L.CTA_MANAGE_TITLE)
+  ctaTitle:SetPoint("TOPLEFT", view.LootInfo, "BOTTOMLEFT", 0, -16)
+  view.Cta = ns.Skin.Apply("Checkbox", ns.CreateFrame("CheckButton", nil, data, "UICheckButtonTemplate"))
+  view.Cta:SetSize(22, 22)
+  view.Cta:SetPoint("TOPLEFT", ctaTitle, "BOTTOMLEFT", -4, -4)
+  view.Cta.Label = W.Text(data, "GameFontHighlightSmall", L.CTA_MANAGE_ON)
+  view.Cta.Label:SetPoint("LEFT", view.Cta, "RIGHT", 2, 0)
+  view.Cta:SetScript("OnClick", function(self) SaveSetting("cta", self:GetChecked() and true or false) end)
+  W.Tooltip(view.Cta, L.CTA_MANAGE_TITLE, L.CTA_MANAGE_ON_TIP)
+  view.CtaWho = W.MenuButton(data, "", function()
+    local items = { { text = L.CTA_MANAGE_TITLE, isTitle = true } }
+    for _, who in ipairs({ "all", "officers" }) do
+      items[#items + 1] = { text = L["CTA_WHO_" .. who:upper()], checked = G.Config().ctaWho == who,
+        onClick = function() SaveSetting("ctaWho", who) end }
+    end
+    return items
+  end, 170, 240)
+  view.CtaWho:SetPoint("LEFT", view.Cta.Label, "RIGHT", 10, 0)
+  view.CtaPause = W.MenuButton(data, "", function()
+    local items = { { text = L.CTA_PAUSE_TIP, isTitle = true } }
+    for _, n in ipairs({ 0, 2, 5, 10, 15, 30 }) do
+      items[#items + 1] = { text = n == 0 and L.CTA_PAUSE_NONE or L.CTA_PAUSE:format(n), checked = G.Config().ctaPause == n,
+        onClick = function() SaveSetting("ctaPause", n) end }
+    end
+    return items
+  end, 110, 200)
+  view.CtaPause:SetPoint("LEFT", view.CtaWho, "RIGHT", 6, 0)
+  W.Tooltip(view.CtaPause, L.CTA_MANAGE_TITLE, L.CTA_PAUSE_TIP)
+
   -- the full wipe
   local wipeTitle = W.Text(data, "GameFontNormal", L.WIPE_TITLE)
-  wipeTitle:SetPoint("TOPLEFT", view.LootInfo, "BOTTOMLEFT", 0, -16)
+  wipeTitle:SetPoint("TOPLEFT", view.Cta, "BOTTOMLEFT", 4, -14)
   wipeTitle:SetTextColor(1, 0.35, 0.29)
   view.WipeInfo = W.Text(data, "GameFontHighlightSmall", L.WIPE_INFO)
   view.WipeInfo:SetPoint("TOPLEFT", wipeTitle, "BOTTOMLEFT", 0, -6)
@@ -398,6 +428,12 @@ local function Build(panel)
     self.SrMax:SetText(L.RES_MAX:format(config.srMax))
     self.SrMax:SetShown(config.system == "sr")
     self.LootInfo:SetText(config.system == "sr" and L.LOOT_SYSTEM_SR_INFO or L.LOOT_SYSTEM_DKP_INFO)
+    self.Cta:SetChecked(config.cta)
+    self.Cta:SetEnabled(can)
+    self.CtaWho:SetText(L["CTA_WHO_" .. config.ctaWho:upper()])
+    self.CtaWho:SetEnabled(can and config.cta)
+    self.CtaPause:SetText(config.ctaPause == 0 and L.CTA_PAUSE_NONE or L.CTA_PAUSE:format(config.ctaPause))
+    self.CtaPause:SetEnabled(can and config.cta)
 
     local ask = G.wipeAsk
     if ask then

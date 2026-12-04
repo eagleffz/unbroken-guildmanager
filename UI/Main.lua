@@ -400,6 +400,23 @@ local function Build()
   frame.DashButton:SetPoint("RIGHT", frame.SyncButton, "LEFT", -2, 0)
   frame.DashButton:SetFrameLevel(frame.OptionsButton:GetFrameLevel())
 
+  -- call to arms (UI/CallToArms.lua), between the sync and the dashboard button; shown while the guild
+  -- uses it (the officers' switch), the dashboard button moves up to the sync button when it is not
+  frame.CtaButton = W.IconButton(frame, "Interface\\Icons\\Ability_Warrior_BattleShout", 22,
+    function() UI.CallToArms.Toggle() end, ns.L.CTA_TITLE, ns.L.CTA_TIP)
+  frame.CtaButton:SetSize(28, 22)
+  frame.CtaButton.Icon:SetSize(15, 15)
+  frame.CtaButton:SetPoint("RIGHT", frame.SyncButton, "LEFT", -2, 0)
+  frame.CtaButton:SetFrameLevel(frame.OptionsButton:GetFrameLevel())
+  local function PlaceCta()
+    local on = ns.GameCTA and ns.GameCTA.Enabled()
+    frame.CtaButton:SetShown(on)
+    frame.DashButton:ClearAllPoints()
+    frame.DashButton:SetPoint("RIGHT", on and frame.CtaButton or frame.SyncButton, "LEFT", -2, 0)
+  end
+  PlaceCta()
+  ns.On("DKP", PlaceCta)
+
   -- guild emblem in the portrait (Blizzard's own drawing; the grey helmet when the guild has none)
   frame.Emblem = UI.GuildEmblem(frame, 60)
   frame.Emblem:SetPoint("TOPLEFT", -5, 8)

@@ -42,14 +42,17 @@ DKP.DEFAULTS = {
   plusOne = true,   -- main spec rolls: who got no item in this raid yet comes first (the "+1" rule)
   system = "dkp",   -- the loot system: "dkp" (auctions and rolls) or "sr" (soft reserves, Game/SoftRes.lua)
   srMax = 1,        -- soft reserves per player
+  cta = true,       -- call to arms (Game/CallToArms.lua): members call the guild to a dungeon group now
+  ctaWho = "all",   -- who may call: "all" members or "officers" only
+  ctaPause = 5,     -- minutes between two calls of one player (0: no pause)
 }
 -- the choices of the text settings
-local CHOICES = { system = { dkp = true, sr = true } }
+local CHOICES = { system = { dkp = true, sr = true }, ctaWho = { all = true, officers = true } }
 -- the bounds of each number in the settings (DKP.LIMITS: the rules window shows them)
 local LIMITS = {
   boss = { 0, 1000 }, ontime = { 0, 1000 }, finish = { 0, 1000 }, decay = { 0, 100 }, minBid = { 0, 10000 },
   step = { 1, 1000 }, bidTime = { 5, 300 }, rollTime = { 5, 300 }, rollPrice = { 0, 10000 }, quality = { 0, 5 },
-  srMax = { 1, 10 },
+  srMax = { 1, 10 }, ctaPause = { 0, 60 },
 }
 DKP.LIMITS = LIMITS
 
