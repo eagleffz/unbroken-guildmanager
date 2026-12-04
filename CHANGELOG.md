@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.4 (2026-12-04)
+
+- Member list: the activity column ("Act.") is hidden from the start. Customize, "+" brings it back. The overview keeps the activity score.
+
 ## 1.2.3 (2026-12-04)
 
 - Member list: the "Enchants" column now sits beside "iLvl" by default. Before, it came last and slipped past the right edge with many columns. If you dragged columns into your own order, it stays at the end; drag it where you want it.

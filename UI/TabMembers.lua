@@ -35,7 +35,8 @@ local X_FROM = 60 -- a heading at least this wide has room for its x while custo
 UI.MEMBER_COLUMNS = { "rank", "ilvl", "score", "zone", "lastOnline", "joined", "guildy", "note", "officerNote" }
 -- The columns that only show once the player adds them (settings.memberColumns[key] = true). None since
 -- 1.1.8: every column shows from the start (also those of plugins), the player hides what they do not want.
-local OPTIONAL = {}
+-- The activity score is hidden from the start since 1.2.4 (the overview keeps it); "+" brings it back.
+local OPTIONAL = { score = true }
 local function ColumnOff(key)
   local chosen = ns.Settings().memberColumns
   if OPTIONAL[key] then return not (type(chosen) == "table" and chosen[key] == true) end
