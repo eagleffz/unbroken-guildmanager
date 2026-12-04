@@ -2,9 +2,6 @@
 
 ## 1.9.0 (2026-12-04)
 
-- New: call to arms. Start a dungeon group now from the swords button in the title bar or with /cta: pick the dungeon, the character you come with, your role and whom you need. Everyone online with a character in the level range, twinks in the guild included, gets a popup, picks the character and role and answers yes or no. You see the answers and invite with one click.
-- The popup marks twinks ("relog") and greys out characters outside the range; "No more calls today" mutes it until tomorrow.
-- Officers switch it on or off for the guild in the Manage tab and choose who may call (all members or officers only) and the pause between two calls of one player. The settings travel with the DKP rules.
 
 ## 1.8.3 (2026-12-04)
 
