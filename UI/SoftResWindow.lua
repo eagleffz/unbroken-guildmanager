@@ -48,10 +48,10 @@ local function BuildContent(f)
   f.State:SetWordWrap(true)
 
   -- the own reserves ----------------------------------------------------------------------------------
-  local mineTitle = W.Text(f, "GameFontNormal", L.RES_MINE)
-  mineTitle:SetPoint("TOPLEFT", PAD, -84)
+  f.MineTitle = W.Text(f, "GameFontNormal", L.RES_MINE)
+  f.MineTitle:SetPoint("TOPLEFT", PAD, -84)
   f.MineCount = W.Text(f, "GameFontDisableSmall")
-  f.MineCount:SetPoint("LEFT", mineTitle, "RIGHT", 8, 0)
+  f.MineCount:SetPoint("LEFT", f.MineTitle, "RIGHT", 8, 0)
   f.Mine = {}
   for i = 1, 5 do
     local row = ns.CreateFrame("Frame", nil, f)
@@ -107,10 +107,10 @@ local function BuildContent(f)
   end
 
   -- all reserves of the raid ---------------------------------------------------------------------------
-  local allTitle = W.Text(f, "GameFontNormal", L.RES_ALL)
-  allTitle:SetPoint("TOPLEFT", PAD, -376)
+  f.AllTitle = W.Text(f, "GameFontNormal", L.RES_ALL)
+  f.AllTitle:SetPoint("TOPLEFT", PAD, -376)
   f.AllCount = W.Text(f, "GameFontDisableSmall")
-  f.AllCount:SetPoint("LEFT", allTitle, "RIGHT", 8, 0)
+  f.AllCount:SetPoint("LEFT", f.AllTitle, "RIGHT", 8, 0)
   f.All = W.ScrollList(f, 20, function(row)
     row:EnableMouse(true)
     row.Link = W.Text(row, "GameFontHighlightSmall")
@@ -146,8 +146,8 @@ local function BuildContent(f)
   f.Empty:SetPoint("TOPLEFT", PAD, -402)
 
   -- the hard reserves: the item, who it goes to (the host: X takes it away)
-  local hardTitle = W.Text(f, "GameFontNormal", L.RES_HARD)
-  hardTitle:SetPoint("TOPLEFT", PAD, -256)
+  f.HardTitle = W.Text(f, "GameFontNormal", L.RES_HARD)
+  f.HardTitle:SetPoint("TOPLEFT", PAD, -256)
   f.Hard = {}
   for i = 1, 4 do
     local row = ns.CreateFrame("Frame", nil, f)
@@ -210,6 +210,9 @@ local function BuildContent(f)
   f.HostLine:SetHeight(1)
   f.HostLine:SetPoint("BOTTOMLEFT", PAD, 108)
   f.HostLine:SetPoint("BOTTOMRIGHT", -PAD, 108)
+  f.HostTitle = W.Text(f, "GameFontNormalSmall")
+  f.HostTitle:SetJustifyH("LEFT")
+  f.HostTitle:SetWordWrap(false)
   f.Label = W.EditBox(f, 190)
   f.Label:SetPoint("BOTTOMLEFT", PAD + 6, 46)
   f.Label:SetMaxLetters(60)
@@ -314,78 +317,159 @@ local function Fill()
   local s = GS.State()
   local officer = ns.GameDKP.CanEdit()
   local enabled = GS.Enabled()
+  local isHost = GS.IsHost()
+  local function Top(widget, x, y)
+    widget:ClearAllPoints()
+    widget:SetPoint("TOPLEFT", x, y)
+  end
+  local function Bottom(widget, x, y)
+    widget:ClearAllPoints()
+    widget:SetPoint("BOTTOMLEFT", x, y)
+  end
 
+  -- 1. the state: which raid, open or locked, who leads
   if s then
     local host = Colored(s.host)
     local label = s.label ~= "" and ("|cffffd100" .. s.label .. "|r  ·  ") or ""
     frame.State:SetText(label .. (s.open and ("|cff4ce64c" .. L.RES_OPEN .. "|r") or ("|cffff9933" .. L.RES_LOCKED .. "|r"))
-      .. "  ·  " .. L.RES_HOST:format(host) .. "\n" .. Gray(L.RES_HOW:format(s.max)))
+      .. "  ·  " .. L.RES_HOST:format(host) .. "\n" .. Gray(s.open and L.RES_HOW:format(s.max) or L.RES_HOW_LOCKED))
   else
     frame.State:SetText(Gray(enabled and L.RES_NO_SESSION or L.RES_DISABLED))
   end
+  local y = -84
 
-  -- mine
+  -- 2. my reserves: only while reserves are up; as many slots as allowed, the box right below
   local mine = GS.Mine()
   local max = s and s.max or GS.Max()
-  frame.MineCount:SetText(Gray(#mine .. " / " .. max))
+  local showMine = s ~= nil
+  frame.MineTitle:SetShown(showMine)
+  frame.MineCount:SetShown(showMine)
+  frame.Input:SetShown(showMine)
+  frame.Add:SetShown(showMine)
+  local slots = 0
+  if showMine then
+    Top(frame.MineTitle, PAD, y)
+    frame.MineCount:SetText(Gray(#mine .. " / " .. max))
+    y = y - 20
+  end
   for i, row in ipairs(frame.Mine) do
     local id = mine[i]
     row.index = i
-    if id then
-      row.link = GS.Link(id)
-      row.Link:SetText(row.link)
-      row.Remove:Show()
-      row.Remove:SetEnabled(s ~= nil and s.open)
-      row:Show()
-    elseif i <= max then
-      row.link = nil
-      row.Link:SetText(Gray(L.RES_EMPTY_SLOT))
-      row.Remove:Hide()
+    if showMine and (id or i <= max) then
+      slots = slots + 1
+      row:ClearAllPoints()
+      row:SetPoint("TOPLEFT", PAD, y - (i - 1) * 22)
+      row:SetPoint("RIGHT", -PAD, 0)
+      row.link = id and GS.Link(id) or nil
+      row.Link:SetText(id and row.link or Gray(L.RES_EMPTY_SLOT))
+      row.Remove:SetShown(id ~= nil)
+      row.Remove:SetEnabled(s.open)
       row:Show()
     else
       row:Hide()
     end
   end
-  local canAdd = s ~= nil and s.open and #mine < max
-  frame.Input:SetEnabled(canAdd)
-  frame.Add:SetEnabled(canAdd)
+  if showMine then
+    y = y - slots * 22 - 4
+    Top(frame.Input, PAD + 6, y)
+    local canAdd = s.open and #mine < max
+    frame.Input:SetEnabled(canAdd)
+    frame.Add:SetEnabled(canAdd)
+    frame.Input.Hint:SetText(not s.open and L.RES_LOCKED_HINT or (#mine >= max and L.RES_FULL_HINT) or L.RES_INPUT_HINT)
+    y = y - 36
+  end
 
-  -- all
-  local all = GS.ByItem()
-  local count = 0
-  for _, entry in ipairs(all) do count = count + #entry.names end
-  frame.AllCount:SetText(Gray(L.RES_ALL_COUNT:format(count, #all)))
-  frame.All:SetItems(all)
-  frame.Empty:SetShown(#all == 0)
-
-  -- the host's controls: officers, with the guild on soft reserves
-  local host = officer and enabled
-  -- hard reserves
+  -- 3. the hard reserves: shown when there are any (or for the host, who sets them below)
   local hardList = GS.HardList()
+  local showHard = s ~= nil and (#hardList > 0 or isHost)
+  frame.HardTitle:SetShown(showHard)
+  frame.HardNone:SetShown(showHard and #hardList == 0)
+  if showHard then
+    Top(frame.HardTitle, PAD, y)
+    y = y - 20
+    if #hardList == 0 then Top(frame.HardNone, PAD + 4, y - 2) end
+  end
+  local hardRows = 0
   for i, row in ipairs(frame.Hard) do
-    local entry = hardList[i]
+    local entry = showHard and hardList[i] or nil
     row:SetShown(entry ~= nil)
     if entry then
+      hardRows = hardRows + 1
+      row:ClearAllPoints()
+      row:SetPoint("TOPLEFT", PAD, y - (i - 1) * 22)
+      row:SetPoint("RIGHT", -PAD, 0)
       row.id, row.link = entry.id, entry.link
       row.Link:SetText(entry.link)
       row.Name:SetText("|cffff9933" .. L.RES_HARD_FOR:format(Colored(entry.name)) .. "|r")
-      row.Remove:SetShown(GS.IsHost())
+      row.Remove:SetShown(isHost)
     end
   end
-  frame.HardNone:SetShown(#hardList == 0)
-  for _, control in ipairs({ frame.HardItem, frame.HardName, frame.HardAdd }) do control:SetShown(officer and enabled and s ~= nil) end
-  frame.HardAdd:SetEnabled(GS.IsHost())
-  for _, control in ipairs({ frame.HostLine, frame.Label, frame.Start, frame.Lock, frame.Post, frame.End }) do
-    control:SetShown(host)
+  if showHard then y = y - math.max(hardRows, 1) * 22 - 10 end
+
+  -- 5. the bottom: the host's next step (officers), else how it works without the addon
+  local footer
+  local hostSteps = officer and enabled
+  for _, control in ipairs({ frame.HostLine, frame.HostTitle, frame.Label, frame.Start, frame.HardItem, frame.HardName,
+    frame.HardAdd, frame.Lock, frame.Post, frame.End, frame.Off }) do control:Hide() end
+  local function Step(at, title)
+    frame.HostLine:ClearAllPoints()
+    frame.HostLine:SetPoint("BOTTOMLEFT", PAD, at)
+    frame.HostLine:SetPoint("BOTTOMRIGHT", -PAD, at)
+    frame.HostLine:Show()
+    frame.HostTitle:ClearAllPoints()
+    frame.HostTitle:SetPoint("BOTTOMLEFT", PAD, at - 16)
+    frame.HostTitle:SetPoint("RIGHT", -PAD, 0)
+    frame.HostTitle:SetText(title)
+    frame.HostTitle:Show()
   end
-  local isHost = GS.IsHost()
-  frame.Lock:SetEnabled(isHost)
-  frame.Post:SetEnabled(isHost and #all > 0)
-  frame.End:SetEnabled(s ~= nil)
-  frame.Lock:SetText(s and not s.open and L.RES_UNLOCK or L.RES_LOCK)
-  frame.Start:SetText(s and L.RES_RESTART or L.RES_START)
-  frame.Off:SetShown(not host)
-  frame.Off:SetText(enabled and L.RES_WHISPER_INFO or L.RES_DISABLED)
+  if hostSteps and not s then
+    -- step 1: name the raid, open
+    Step(58, L.RES_STEP_OPEN)
+    Bottom(frame.Label, PAD + 6, 14)
+    frame.Label:Show()
+    frame.Start:Show()
+    footer = 64
+  elseif hostSteps and isHost then
+    -- step 2: hard reserves while it is open; step 3: lock before the pull, post; end after the raid
+    Step(104, s.open and L.RES_STEP_RUN or L.RES_STEP_LOCKED)
+    Bottom(frame.HardItem, PAD + 6, 50)
+    Bottom(frame.Lock, PAD, 14)
+    frame.End:ClearAllPoints()
+    frame.End:SetPoint("LEFT", frame.Post, "RIGHT", 6, 0)
+    for _, control in ipairs({ frame.HardItem, frame.HardName, frame.HardAdd, frame.Lock, frame.Post, frame.End }) do
+      control:Show()
+    end
+    frame.Lock:SetText(s.open and L.RES_LOCK or L.RES_UNLOCK)
+    frame.Post:SetEnabled(#GS.ByItem() > 0)
+    footer = 110
+  elseif hostSteps then
+    -- another officer leads: only ending it (say the host went offline)
+    Step(58, L.RES_STEP_OTHER:format(Colored(s.host)))
+    frame.End:ClearAllPoints()
+    frame.End:SetPoint("BOTTOMLEFT", PAD, 14)
+    frame.End:Show()
+    footer = 64
+  else
+    frame.Off:SetText(enabled and L.RES_WHISPER_INFO or L.RES_DISABLED)
+    frame.Off:Show()
+    footer = 52
+  end
+
+  -- 4. all reserves: the room left between
+  local all = GS.ByItem()
+  local count = 0
+  for _, entry in ipairs(all) do count = count + #entry.names end
+  frame.AllTitle:SetShown(s ~= nil)
+  frame.AllCount:SetShown(s ~= nil)
+  frame.All:SetShown(s ~= nil)
+  frame.Empty:SetShown(s ~= nil and #all == 0)
+  if s then
+    Top(frame.AllTitle, PAD, y)
+    frame.AllCount:SetText(Gray(L.RES_ALL_COUNT:format(count, #all)))
+    frame.All:Place(PAD - 4, y - 20, -PAD, footer)
+    frame.All:SetItems(all)
+    Top(frame.Empty, PAD, y - 26)
+  end
 end
 
 function SR.Refresh()

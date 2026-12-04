@@ -197,6 +197,7 @@ local function BuildLootMaster()
     end
   end
   lm.ReserversOf = Reservers
+  lm.InGroup = InGroup
   lm.Loot = W.ScrollList(lm, 26, function(row)
     row.Icon = W.Icon(row, 20)
     row.Icon.Border:SetPoint("LEFT", 2, 0)
@@ -563,13 +564,34 @@ function LM.Refresh()
       local sr = ns.GameSR.Enabled()
       row.Bid:SetShown(not done and not sr)
       row.Roll:SetShown(not done)
-      local hard = sr and not done and ns.GameSR.Hard(item.link)
-      if hard then
-        row.Link:SetText(item.link .. "  |cffff9933" .. L.RES_HARD_FOR:format(Colored(hard)) .. "|r")
-      elseif sr and not done then
+      row.Roll:SetWidth(sr and 146 or 70)
+      -- soft reserves: one tag what happens (HR / SR among n / free), who reserved but is not here
+      local hard, kind
+      if sr and not done then
+        hard = ns.GameSR.Hard(item.link)
+        local away = {}
+        if hard and not lm.InGroup(hard) then
+          away[1] = Colored(hard)
+          hard = nil
+        end
         local names = lm.ReserversOf(item.link)
+        for _, name in ipairs(ns.GameSR.Reservers(item.link)) do
+          if not lm.InGroup(name) then away[#away + 1] = Colored(name) end
+        end
         for i, name in ipairs(names) do names[i] = Colored(name) end
-        row.Link:SetText(item.link .. "  |cff4ce64c" .. (#names > 0 and L.RES_RESERVED_BY:format(table.concat(names, ", ")) or "|cff888888" .. L.RES_FREE) .. "|r")
+        local tag
+        if hard then
+          kind = "hard"
+          tag = "|cffff9933" .. L.RES_TAG_HARD:format(Colored(hard)) .. "|r"
+        elseif #names > 0 then
+          kind = "sr"
+          tag = "|cff4ce64c" .. L.RES_TAG_SR:format(#names, table.concat(names, ", ")) .. "|r"
+        else
+          kind = "free"
+          tag = "|cff888888" .. L.RES_TAG_FREE .. "|r"
+        end
+        if #away > 0 then tag = tag .. "  |cff888888" .. L.RES_TAG_AWAY:format(table.concat(away, ", ")) .. "|r" end
+        row.Link:SetText(item.link .. "  " .. tag)
       end
       row.Drop:SetShown(not done and item.key ~= nil)
       if done then
@@ -585,7 +607,7 @@ function LM.Refresh()
         row.Drop:SetText(Armed(row.Drop) and "|cffff5a4a?|r" or "x")
         if sr then
           row.Roll:SetEnabled(not busy)
-          row.Roll:SetText(hard and L.RES_GIVE or L.DKP_ROLL)
+          row.Roll:SetText((kind == "hard" and L.RES_GIVE) or (kind == "sr" and L.RES_ROLL_SR) or L.RES_ROLL_FREE)
         end
       end
     end
@@ -1007,7 +1029,7 @@ function BID.Refresh()
   bid.Item:SetText(a.link)
   local isBid = a.mode == "bid"
   bid.Title:SetText(isBid and L.DKP_AUCTION_TITLE or (a.sr == "hr" and L.RES_HARD_TITLE)
-    or (a.sr and a.only and L.RES_ROLL_TITLE) or L.DKP_ROLL_TITLE)
+    or (a.sr and a.only and L.RES_ROLL_TITLE) or (a.sr and L.RES_FREE_TITLE) or L.DKP_ROLL_TITLE)
   bid.Standings:SetShown(not a.sr) -- (soft reserves: no DKP)
 
   -- who may take part (a reroll: only the tied), and whether the buttons take clicks now
@@ -1139,6 +1161,8 @@ function BID.Refresh()
     note = L.DKP_YOU_PASSED
   elseif a.mine == "ms" or a.mine == "os" then
     note = L.DKP_YOU_ROLLED:format(L["DKP_" .. a.mine:upper()])
+  elseif a.sr == "sr" and a.only then
+    note = "|cff4ce64c" .. L.RES_YOU_RESERVED .. "|r"
   elseif Armed(bid.Send) then
     note = "|cffff9a5a" .. (bid.armReason == "leading" and L.DKP_BID_LEADING or L.DKP_BID_WILD) .. "|r"
   end
@@ -1153,6 +1177,7 @@ function BID.Refresh()
   -- a hard reserve: nothing to roll; a roll among the reservers: main spec only
   local hard = a.sr == "hr"
   bid.MS:SetShown(not isBid and not a.result and not hard)
+  bid.MS:SetText((a.sr and a.only) and L.RES_ROLL_BUTTON or L.DKP_MS_BUTTON)
   bid.OS:SetShown(not isBid and not a.result and not hard and not (a.sr and a.only))
   bid.Pass:SetShown(not a.result and not hard)
   bid.Pass:SetEnabled(open)

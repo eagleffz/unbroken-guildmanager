@@ -1,5 +1,12 @@
 # Changelog
 
+
+## 1.5.4
+- Reserves window in a logical order: state, my reserves (only as many slots as allowed, the box right below), hard reserves, all reserves. Without reserves open only the hint shows.
+- Raid lead as steps at the bottom: 1. name the raid and open; 2. hard reserves, lock before the pull, post; end after the raid. Another officer only sees "End".
+- The input box says why it is greyed out (locked, all reserves used).
+- Loot master: one tag per item – "HR » name", "SR (n): names" or "not reserved" – plus who reserved but is not here. The button says what happens: "Give", "Roll among SR" or "Free roll".
+- Roll window: a reserver roll has one "Roll" button and "You reserved it: roll!"; a free roll in soft reserve mode is titled as such.
 ## 1.5.3 (2026-12-04)
 
 - Soft and hard reserves gone over:
