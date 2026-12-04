@@ -95,6 +95,10 @@ local lm
 
 local CHANNEL_LABELS = { auto = "DKP_CHANNEL_AUTO", RAID_WARNING = "DKP_CHANNEL_WARNING", RAID = "DKP_CHANNEL_RAID", PARTY = "DKP_CHANNEL_PARTY" }
 
+-- small icons in button texts: enchanting (the disenchanter), the dice (random)
+local ICON_DE = "|TInterface\\Icons\\Trade_Engraving:14:14:0:0:64:64:5:59:5:59|t "
+local ICON_DICE = "|TInterface\\Buttons\\UI-GroupLoot-Dice-Up:16:16|t "
+
 local function Colored(name)
   local m = ns.GameDKP.Member(name)
   return m and W.ClassName(m.name, m.classFile) or (name or "?")
@@ -315,7 +319,7 @@ local function BuildLootMaster()
       LM.Refresh()
     end)
   end
-  lm.ToDE = W.Button(lm, L.DKP_TO_DE, function(self, mouse)
+  lm.ToDE = W.Button(lm, ICON_DE .. L.DKP_TO_DE, function(self, mouse)
     if mouse == "RightButton" then return PickDisenchanter(self) end
     if #G.Disenchanters() == 0 then
       local name, why = G.SetDisenchanterFromTarget(false)
@@ -326,7 +330,7 @@ local function BuildLootMaster()
     local s = G.session
     if not s or s.done then return end
     LM.AskDE()
-  end, 130, { small = true, maxWidth = 190 })
+  end, 140, { small = true, maxWidth = 210 })
   lm.ToDE:SetPoint("BOTTOMLEFT", 10, 52)
   lm.ToDE:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   -- the two quick ways of handing out (for 0 DKP, can be undone like any): the loot master keeps it, or a
@@ -334,7 +338,7 @@ local function BuildLootMaster()
   lm.ToMe = W.Button(lm, L.DKP_TO_ME, function() Say(G.AssignSelf()) end, 70, { small = true, maxWidth = 90 })
   lm.ToMe:SetPoint("LEFT", lm.ToDE, "RIGHT", 4, 0)
   W.Tooltip(lm.ToMe, L.DKP_TO_ME, L.DKP_TO_ME_TIP)
-  lm.ToRandom = W.Button(lm, L.DKP_TO_RANDOM_SHORT, function() Say(G.AssignRandom()) end, 70, { small = true, maxWidth = 90 })
+  lm.ToRandom = W.Button(lm, ICON_DICE .. L.DKP_TO_RANDOM_SHORT, function() Say(G.AssignRandom()) end, 80, { small = true, maxWidth = 100 })
   lm.ToRandom:SetPoint("LEFT", lm.ToMe, "RIGHT", 4, 0)
   W.Tooltip(lm.ToRandom, L.DKP_TO_RANDOM, L.DKP_TO_RANDOM_TIP)
   -- the comment of a disenchant (optional, into the ledger and the announcement): a small box above the
@@ -613,7 +617,7 @@ function LM.Refresh()
   lm.ToMe:SetEnabled(running)
   lm.ToRandom:SetEnabled(running)
   if not running then lm.DEBox:Hide() end
-  lm.ToDE:SetText(#des > 0 and L.DKP_TO_DE_NAME:format(des[1]) or L.DKP_DE_PICK)
+  lm.ToDE:SetText(ICON_DE .. (#des > 0 and L.DKP_TO_DE_NAME:format(des[1]) or L.DKP_DE_PICK))
   local target = override or winner
   -- the price: the target's bid, or a roll's price; it follows the target until the loot master types one
   if running and not lm.Price:HasFocus() then

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.5 (2026-12-04)
+
+- Loot master: the disenchanter button now shows the enchanting icon, and "Random" shows the dice. Both buttons are a little wider for their icons.
+
 ## 1.3.4 (2026-12-04)
 
 - DKP auction (the bidding window): new button "Show DKP" at the top, beside the close button. It opens the DKP of the raid group, the same window as the loot master's "DKP" button.
