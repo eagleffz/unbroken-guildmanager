@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.0 (2026-12-04)
+
+- DKP-Regeln wieder einstellbar: neues Fenster „DKP-Regeln“ (DKP-Tab → „Einstellungen“ oder Verwaltung → „DKP-Regeln …“) mit DKP pro Boss, Bonus pünktlich / Raidende, Decay in Prozent, Mindestgebot, Gebotsschritt, Sekunden pro Auktion / Würfelrunde, DKP für erwürfelte Items, Loot-Qualität, Gebote über den Stand und der +1-Regel. Offiziere speichern für die ganze Gilde, alle anderen sehen die Werte; „Standardwerte“ füllt die Felder mit den Vorgaben.
+- Tabs unten: liegen mit dem EllesmereUI-Skin nicht mehr übereinander, auch wenn das Skin erst nach dem Fenster kommt.
+- Zurück-Button oben: nur noch ein Pfeil statt eines Buttons im Button.
+
 ## 1.7.4 (2026-12-04)
 
 - Rezepte nach Stat (Essen, Tränke, Elixiere): neue Spalte „Wert“ mit dem Bonus aus der Beschreibung („+20 Stärke“, bei mehreren Stats gekürzt „+20 Stä +20 Wil“); per Klick auf die Überschrift nach Wert sortierbar (höchster zuerst).

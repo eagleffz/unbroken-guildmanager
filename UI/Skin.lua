@@ -70,6 +70,8 @@ function Skin.Receive(s)
   local list = waiting
   waiting = nil
   for _, entry in ipairs(list or {}) do Paint(entry[1], entry[2], entry[3]) end
+  -- what was laid out for Blizzard's art (the overlapping bottom tabs) is laid out again
+  if ns.Fire then ns.Fire("SKIN") end
 end
 
 local eui = rawget(_G, "EllesmereUI")

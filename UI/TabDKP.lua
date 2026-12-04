@@ -26,8 +26,8 @@ local function Signed(n)
   return "0"
 end
 
--- The DKP settings, reset and full wipe are on the management tab (UI/TabManage.lua, officers only)
-local function OpenSettings() UI.SelectTab("manage") end
+-- The DKP rules in their own window (UI/DKPRules.lua); reset and full wipe on the management tab (UI/TabManage.lua, officers only)
+local function OpenSettings() UI.DKPRules.Show() end -- (UI/DKPRules.lua)
 
 -- Whispering someone from a right click menu (the chat's own way)
 function UI.DKPWhisper(name)

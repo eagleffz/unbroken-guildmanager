@@ -3,8 +3,7 @@
 --   DKP data: the ledger in numbers, sync now, decay, reset of a pool, the full wipe (two more officers
 --   (also the custom columns, the raids of the event planner and the officers' message board)
 --             agree, Game/DKP.lua) and the last full wipe
--- (The DKP rules and the raid & loot box were here at first; taken out for now. The rules keep what
--- the guild has stored, else Core/DKP.lua DEFAULTS.)
+-- (The DKP rules are in their own window, UI/DKPRules.lua, opened from here and from the DKP tab.)
 local _, ns = ...
 local W = ns.Widgets
 local UI = ns.UI
@@ -86,6 +85,10 @@ local function Build(panel)
   end, 150, { small = true })
   view.Sync:SetPoint("TOPLEFT", 12, -100)
   W.Tooltip(view.Sync, L.MANAGE_SYNC, L.MANAGE_SYNC_TIP)
+  -- the DKP rules (lowest bid, decay, DKP per boss, ...) in their own window (UI/DKPRules.lua)
+  view.Rules = W.Button(data, L.DKP_RULES_BUTTON, function() UI.DKPRules.Show() end, 150, { small = true })
+  view.Rules:SetPoint("LEFT", view.Sync, "RIGHT", 8, 0)
+  W.Tooltip(view.Rules, L.DKP_RULES_TITLE, L.DKP_RULES_TIP)
 
   -- decay: a pool, then the question
   view.Decay = W.Button(data, L.DKP_DECAY, function(self)

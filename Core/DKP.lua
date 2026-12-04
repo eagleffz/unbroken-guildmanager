@@ -45,12 +45,13 @@ DKP.DEFAULTS = {
 }
 -- the choices of the text settings
 local CHOICES = { system = { dkp = true, sr = true } }
--- the bounds of each number in the settings
+-- the bounds of each number in the settings (DKP.LIMITS: the rules window shows them)
 local LIMITS = {
   boss = { 0, 1000 }, ontime = { 0, 1000 }, finish = { 0, 1000 }, decay = { 0, 100 }, minBid = { 0, 10000 },
   step = { 1, 1000 }, bidTime = { 5, 300 }, rollTime = { 5, 300 }, rollPrice = { 0, 10000 }, quality = { 0, 5 },
   srMax = { 1, 10 },
 }
+DKP.LIMITS = LIMITS
 
 local function IsInt(n) return type(n) == "number" and n == n and n == math.floor(n) end
 local function Text(s) return type(s) == "string" and s:sub(1, DKP.MAX_TEXT) or nil end

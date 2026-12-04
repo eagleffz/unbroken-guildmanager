@@ -457,6 +457,23 @@ local function Build()
     ns.L.BACK, ns.L.BACK_TIP)
   frame.BackButton:SetSize(28, 22)
   frame.BackButton.Icon:SetSize(20, 20)
+  -- the page icon is a button of its own (a frame around an arrow): inside the panel button it looked like
+  -- two buttons (seen in game 2026-12-04). Only the arrow of Blizzard's square buttons, where there is one.
+  local arrows = "Interface\\Buttons\\SquareButtonTextures"
+  if W.TextureExists(arrows) then
+    local known = rawget(_G, "SQUARE_BUTTON_TEXCOORDS")
+    local c = (known and known.LEFT) or { 0.234375, 0.421875, 0.015625, 0.203125 }
+    frame.BackButton.Icon:SetTexture(arrows)
+    frame.BackButton.Icon:SetTexCoord(c[1], c[2], c[3], c[4])
+    frame.BackButton.Icon:SetSize(12, 12)
+    frame.BackButton.Icon:SetVertexColor(1, 0.82, 0)
+    -- grey while there is nothing to go back to
+    hooksecurefunc(frame.BackButton, "SetEnabled", function(self, on)
+      if on then self.Icon:SetVertexColor(1, 0.82, 0) else self.Icon:SetVertexColor(0.5, 0.5, 0.5) end
+    end)
+  else
+    frame.BackButton.Icon:SetTexCoord(0.25, 0.75, 0.25, 0.75)
+  end
   frame.BackButton:SetPoint("LEFT", frame.Version, "RIGHT", 4, 0)
   frame.BackButton:SetFrameLevel(frame.OptionsButton:GetFrameLevel())
   frame.BackButton:SetEnabled(false)
@@ -1140,6 +1157,11 @@ ns.On("DKP", function()
   end
 end)
 ns.On("SOFTRES", function()
+  if frame then LayoutTabs() end
+end)
+-- EllesmereUI's skin came after the tabs were laid out for Blizzard's overlapping art (UI/Skin.lua):
+-- they covered each other (seen in game 2026-12-04)
+ns.On("SKIN", function()
   if frame then LayoutTabs() end
 end)
 ns.On("VERSION", function() UI.UpdateVersion() end)
