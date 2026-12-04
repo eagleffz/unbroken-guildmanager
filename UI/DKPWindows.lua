@@ -382,18 +382,7 @@ local function BuildLootMaster()
     items[#items + 1] = { text = L.DKP_REROLL, disabled = not (running and tie), onClick = function() G.Reroll() end }
     items[#items + 1] = { text = L.DKP_RESTART_BID, disabled = not running, onClick = function() G.Restart("bid") end }
     items[#items + 1] = { text = L.DKP_RESTART_ROLL, disabled = not running, onClick = function() G.Restart("roll") end }
-    local des = G.Disenchanters()
-    items[#items + 1] = { text = L.DKP_TO_DE .. (#des > 0 and (" (" .. des[1] .. ")") or ""), disabled = not running or #des == 0,
-      onClick = function() LM.AskDE() end }
-    items[#items + 1] = { text = L.DKP_DE_FROM_TARGET, onClick = function()
-      local name, why = G.SetDisenchanterFromTarget(false)
-      ns.Print(name and L.DKP_DE_SET:format(table.concat(G.Disenchanters(), ", ")) or why)
-    end }
-    items[#items + 1] = { text = L.DKP_DE_ADD_TARGET, onClick = function()
-      local name, why = G.SetDisenchanterFromTarget(true)
-      ns.Print(name and L.DKP_DE_SET:format(table.concat(G.Disenchanters(), ", ")) or why)
-    end }
-    items[#items + 1] = { text = L.DKP_NOBODY, disabled = not running, onClick = function() G.NoWinner() end }
+    -- (the disenchanter: its button, right click picks; nobody: the big button closes the item once time is up)
     items[#items + 1] = { text = "|cffff5a4a" .. L.DKP_CALL_OFF .. "|r", disabled = not running, onClick = function() G.Cancel() end }
     return items
   end, 90, 120)

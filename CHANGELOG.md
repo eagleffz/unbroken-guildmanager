@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.6 (2026-12-04)
+
+- Loot master: the "More" menu has no disenchanter entries and no "Nobody" anymore. It keeps reroll, restart as bidding or rolling, and "Call off".
+  - The disenchanter button does those jobs: a left click hands the item out, a right click picks the disenchanter.
+  - Once time is up with no winner, the big button closes the item.
+
 ## 1.3.5 (2026-12-04)
 
 - Loot master: the disenchanter button now shows the enchanting icon, and "Random" shows the dice. Both buttons are a little wider for their icons.
