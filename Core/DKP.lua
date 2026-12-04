@@ -39,12 +39,17 @@ DKP.DEFAULTS = {
   rollPrice = 0,   -- DKP a rolled item costs
   quality = 4,     -- items from this quality on go to the loot master window (4 = epic)
   negative = false, -- bids beyond the bidder's balance
-  plusOne = true    -- main spec rolls: who got no item in this raid yet comes first (the "+1" rule)
+  plusOne = true,   -- main spec rolls: who got no item in this raid yet comes first (the "+1" rule)
+  system = "dkp",   -- the loot system: "dkp" (auctions and rolls) or "sr" (soft reserves, Game/SoftRes.lua)
+  srMax = 1,        -- soft reserves per player
 }
+-- the choices of the text settings
+local CHOICES = { system = { dkp = true, sr = true } }
 -- the bounds of each number in the settings
 local LIMITS = {
   boss = { 0, 1000 }, ontime = { 0, 1000 }, finish = { 0, 1000 }, decay = { 0, 100 }, minBid = { 0, 10000 },
   step = { 1, 1000 }, bidTime = { 5, 300 }, rollTime = { 5, 300 }, rollPrice = { 0, 10000 }, quality = { 0, 5 },
+  srMax = { 1, 10 },
 }
 
 local function IsInt(n) return type(n) == "number" and n == n and n == math.floor(n) end
@@ -59,6 +64,8 @@ function DKP.Config(stored)
     if type(default) == "boolean" then
       -- (not stored: the default, so a switch that starts on stays on for settings saved before it)
       if value == nil then config[key] = default else config[key] = value == true end
+    elseif type(default) == "string" then
+      config[key] = (CHOICES[key] and CHOICES[key][value]) and value or default
     elseif IsInt(value) and value >= LIMITS[key][1] and value <= LIMITS[key][2] then
       config[key] = value
     else

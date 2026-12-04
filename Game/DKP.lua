@@ -1375,7 +1375,8 @@ end
 -- Starts an auction ("bid") or a roll ("roll") of an item. slot: its loot slot, or nil. only: names
 -- (a reroll among them). openKey: the raid's open item it is (marked handed out with it). The note
 -- (settings.dkpNote, "tank prio") goes into the announcement.
-function GameDKP.StartSession(link, mode, slot, only, openKey)
+-- reason "sr": a roll among those who reserved the item (Game/SoftRes.lua), free of DKP
+function GameDKP.StartSession(link, mode, slot, only, openKey, reason)
   if not GameDKP.CanEdit() then return false, "rights" end
   local s = GameDKP.session
   if s and not s.done then return false, "busy" end
@@ -1390,12 +1391,16 @@ function GameDKP.StartSession(link, mode, slot, only, openKey)
   end
   GameDKP.session = { sid = sid, mode = mode, link = link, slot = slot, ends = GetTime() + seconds, note = note,
     minBid = config.minBid, step = config.step, bids = {}, rolls = {}, passed = {}, invalid = {}, only = onlyKeys,
-    openKey = openKey, startedAt = GetTime(), pool = GameDKP.Pool() }
+    openKey = openKey, startedAt = GetTime(), pool = GameDKP.Pool(), sr = reason == "sr" or nil }
   Watch()
   SessionChanged()
   Send("AUC", { s = sid, m = mode, i = link, e = seconds, mb = config.minBid, st = config.step, p = GameDKP.session.pool,
     n = type(note) == "string" and note:sub(1, 60) or nil, o = only }, "GROUP", nil, true)
-  if only then
+  if reason == "sr" and only then
+    Announce(ns.L.RES_SAY_ROLL:format(link, Names(only), seconds))
+  elseif reason == "sr" then
+    Announce(ns.L.RES_SAY_FREE:format(link, NoteText(note), seconds))
+  elseif only then
     Announce(ns.L.DKP_SAY_REROLL:format(Names(only), link, seconds))
   elseif mode == "bid" then
     Announce(ns.L.DKP_SAY_AUCTION:format(link, NoteText(note), config.minBid, seconds))
@@ -1769,6 +1774,7 @@ function GameDKP.HideActive(hidden)
 end
 
 local GROUP = {}
+GameDKP.GROUP = GROUP -- (Game/SoftRes.lua adds its messages)
 
 function GROUP.AUC(d, sender)
   if type(d.s) ~= "string" or (d.m ~= "bid" and d.m ~= "roll") or type(d.i) ~= "string" then return end

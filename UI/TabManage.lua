@@ -124,9 +124,44 @@ local function Build(panel)
   view.Reset:SetPoint("LEFT", view.Decay, "RIGHT", 8, 0)
   W.Tooltip(view.Reset, L.RESET_BUTTON, L.RESET_TIP)
 
+  -- the loot system: DKP auctions and rolls, or soft reserves (Game/SoftRes.lua), for the whole guild
+  local function SaveSetting(key, value)
+    if not G.CanEdit() then Say("rights") return end
+    local values = {}
+    for k, v in pairs(G.Config()) do values[k] = v end
+    values[key] = value
+    if not G.SaveConfig(values) then Say("rights") end
+    view:Refresh()
+  end
+  local lootTitle = W.Text(data, "GameFontNormal", L.LOOT_SYSTEM)
+  lootTitle:SetPoint("TOPLEFT", view.Decay, "BOTTOMLEFT", 2, -18)
+  view.LootSystem = W.Segmented(data, {
+    { value = "dkp", text = L.LOOT_SYSTEM_DKP }, { value = "sr", text = L.LOOT_SYSTEM_SR },
+  }, function(value)
+    if value == G.Config().system then return end
+    UI.Confirm(L.LOOT_SYSTEM_CONFIRM:format(value == "sr" and L.LOOT_SYSTEM_SR or L.LOOT_SYSTEM_DKP),
+      { run = function() SaveSetting("system", value) end }, L.LOOT_SYSTEM, false)
+    view:Refresh()
+  end)
+  view.LootSystem:SetPoint("TOPLEFT", lootTitle, "BOTTOMLEFT", -2, -6)
+  view.SrMax = W.MenuButton(data, "", function()
+    local items = { { text = L.RES_MAX_TITLE, isTitle = true } }
+    for n = 1, 5 do
+      items[#items + 1] = { text = tostring(n), checked = G.Config().srMax == n, onClick = function() SaveSetting("srMax", n) end }
+    end
+    return items
+  end, 150, 220)
+  view.SrMax:SetPoint("LEFT", view.LootSystem, "RIGHT", 8, 0)
+  W.Tooltip(view.SrMax, L.RES_MAX_TITLE, L.RES_MAX_TIP)
+  view.LootInfo = W.Text(data, "GameFontHighlightSmall")
+  view.LootInfo:SetPoint("TOPLEFT", view.LootSystem, "BOTTOMLEFT", 2, -6)
+  view.LootInfo:SetPoint("RIGHT", -12, 0)
+  view.LootInfo:SetJustifyH("LEFT")
+  view.LootInfo:SetWordWrap(true)
+
   -- the full wipe
   local wipeTitle = W.Text(data, "GameFontNormal", L.WIPE_TITLE)
-  wipeTitle:SetPoint("TOPLEFT", view.Decay, "BOTTOMLEFT", 2, -18)
+  wipeTitle:SetPoint("TOPLEFT", view.LootInfo, "BOTTOMLEFT", 0, -16)
   wipeTitle:SetTextColor(1, 0.35, 0.29)
   view.WipeInfo = W.Text(data, "GameFontHighlightSmall", L.WIPE_INFO)
   view.WipeInfo:SetPoint("TOPLEFT", wipeTitle, "BOTTOMLEFT", 0, -6)
@@ -355,6 +390,11 @@ local function Build(panel)
     self.Sync:SetEnabled(not G.demo)
     self.Decay:SetEnabled(can and G.Config().decay > 0)
     self.Reset:SetEnabled(can)
+    local config = G.Config()
+    self.LootSystem:SetValue(config.system)
+    self.SrMax:SetText(L.RES_MAX:format(config.srMax))
+    self.SrMax:SetShown(config.system == "sr")
+    self.LootInfo:SetText(config.system == "sr" and L.LOOT_SYSTEM_SR_INFO or L.LOOT_SYSTEM_DKP_INFO)
 
     local ask = G.wipeAsk
     if ask then

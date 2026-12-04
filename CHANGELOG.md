@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.5.0 (2026-12-04)
+
+- New loot system **Soft reserve** (idea after the addon LootReserve), switched on in the Management tab ("Loot system": DKP or Soft reserve, and how many reserves each player gets, 1 to 5). The switch counts for the whole guild and asks first.
+- Reserves window (/ugm sr, /softres, "Reserves" in the loot master window and on the dashboard):
+  - an officer opens the reserves for the group (with the raid's name), locks them before the pull, posts them into the raid chat, ends them;
+  - everyone reserves items by shift-clicking them into the box (from the bags, the chat or a loot addon) and sees all reserves of the raid by item;
+  - without Guildmanager: whisper the host "!sr [item]", "!sr" lists, "!sr cancel" takes back;
+  - opens by itself for everyone with Guildmanager when the reserves open.
+- Loot master window with soft reserves: each item shows who reserved it. "Roll" rolls it out among those of the group who reserved it (the announcement names them), an item nobody reserved goes to a free roll. No auction button, rolled items cost no DKP. Boss DKP keep counting.
+
 ## 1.4.11 (2026-12-04)
 
 - Back button in the title bar (arrow right of the version): back to the tab shown before, several steps back. Greyed out when there is nothing to go back to.

@@ -42,3 +42,10 @@ Upstream fixes of Guildy 1.23.1 to 1.23.3 by Conoar taken over (renamed as above
 `Core/Protocol.lua`, `Game/Sync.lua`, `Game/Events.lua`, `UI/TabEvents.lua`. In `Game/Sync.lua` the
 time a record's first part went out is also passed to the per-profession bookkeeping (`SawProf`) of
 Unbroken Guildmanager's split profession messages.
+
+## 2026-12-04 · version 1.5.0
+
+New files `Game/SoftRes.lua` and `UI/SoftResWindow.lua`: soft reserves as a second loot system. The
+idea and the chat commands ("!sr") follow the addon **LootReserve** by **Anonomit**
+(https://github.com/Anonomit/LootReserve, MIT License); no code of it is used, the implementation is
+Unbroken Guildmanager's own.

@@ -1,0 +1,311 @@
+-- The soft reserve window (Game/SoftRes.lua): the reserves of the raid, the player's own (an item link
+-- shift-clicked into the box, from the bags, the chat or a loot addon) and for officers the host's
+-- buttons: open, lock / unlock, end. /ugm sr and /softres; it opens by itself when reserves start.
+local _, ns = ...
+
+local UI = ns.UI
+local W = ns.Widgets
+
+local SR = {}
+UI.SoftRes = SR
+
+local WIDTH, HEIGHT = 460, 520
+local PAD = 12
+
+local frame
+
+local function Gray(text) return "|cff9a917f" .. text .. "|r" end
+local function Colored(name)
+  local m = ns.GameDKP.Member(name)
+  return m and W.ClassName(m.name, m.classFile) or (tostring(name):match("^[^-]+"))
+end
+
+local function Say(ok, why)
+  if ok or not why then return end
+  local text = ns.L["RES_ERR_" .. tostring(why):upper()]
+  ns.Print(text or tostring(why))
+end
+
+local function ItemTooltip(owner, link)
+  if not link or not link:find("|H") then return end
+  GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+  GameTooltip:SetHyperlink(link)
+  GameTooltip:Show()
+end
+
+local function Build()
+  local L = ns.L
+  local GS = ns.GameSR
+  frame = W.Box(UIParent, 0.06, 0.92)
+  frame:SetFrameStrata("HIGH")
+  frame:SetToplevel(true)
+  frame:SetSize(WIDTH, HEIGHT)
+  frame:SetClampedToScreen(true)
+  frame:EnableMouse(true)
+  frame:SetMovable(true)
+  frame:RegisterForDrag("LeftButton")
+  frame:SetScript("OnDragStart", frame.StartMoving)
+  frame:SetScript("OnDragStop", function(self)
+    self:StopMovingOrSizing()
+    local point, _, relPoint, x, y = self:GetPoint(1)
+    ns.Settings().srPoint = { point, relPoint, x, y }
+  end)
+  local saved = ns.Settings().srPoint
+  if type(saved) == "table" and saved[1] then
+    frame:SetPoint(saved[1], UIParent, saved[2], saved[3], saved[4])
+  else
+    frame:SetPoint("CENTER", 220, 40)
+  end
+  local close = ns.CreateFrame("Button", nil, frame, "UIPanelCloseButton")
+  close:SetPoint("TOPRIGHT", 2, 2)
+  _G.UnbrokenGMSoftRes = frame
+  tinsert(UISpecialFrames, "UnbrokenGMSoftRes")
+
+  frame.Title = W.Text(frame, "GameFontNormalLarge", L.RES_TITLE)
+  frame.Title:SetPoint("TOPLEFT", PAD, -PAD)
+  frame.State = W.Text(frame, "GameFontHighlightSmall")
+  frame.State:SetPoint("TOPLEFT", frame.Title, "BOTTOMLEFT", 0, -6)
+  frame.State:SetPoint("RIGHT", -PAD, 0)
+  frame.State:SetJustifyH("LEFT")
+  frame.State:SetWordWrap(true)
+
+  -- the own reserves ----------------------------------------------------------------------------------
+  local mineTitle = W.Text(frame, "GameFontNormal", L.RES_MINE)
+  mineTitle:SetPoint("TOPLEFT", PAD, -64)
+  frame.MineCount = W.Text(frame, "GameFontDisableSmall")
+  frame.MineCount:SetPoint("LEFT", mineTitle, "RIGHT", 8, 0)
+  frame.Mine = {}
+  for i = 1, 5 do
+    local row = ns.CreateFrame("Frame", nil, frame)
+    row:SetHeight(20)
+    row:SetPoint("TOPLEFT", PAD, -84 - (i - 1) * 22)
+    row:SetPoint("RIGHT", -PAD, 0)
+    row:EnableMouse(true)
+    row.Link = W.Text(row, "GameFontHighlightSmall")
+    row.Link:SetPoint("LEFT", 4, 0)
+    row.Link:SetPoint("RIGHT", -30, 0)
+    row.Link:SetJustifyH("LEFT")
+    row.Link:SetWordWrap(false)
+    row.Remove = W.Button(row, "|cffff5a4aX|r", function(self)
+      Say(GS.Remove(self:GetParent().index))
+    end, 24, { small = true, pad = 8 })
+    row.Remove:SetHeight(18)
+    row.Remove:SetPoint("RIGHT", 0, 0)
+    W.Tooltip(row.Remove, L.RES_REMOVE)
+    row:SetScript("OnEnter", function(self) ItemTooltip(self, self.link) end)
+    row:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    frame.Mine[i] = row
+  end
+
+  -- adding: an item link into the box (shift-click), then Enter or the button
+  frame.Input = W.EditBox(frame, 300)
+  frame.Input:SetPoint("TOPLEFT", PAD + 6, -200)
+  frame.Input.Hint = W.Text(frame.Input, "GameFontDisableSmall", L.RES_INPUT_HINT)
+  frame.Input.Hint:SetPoint("LEFT", 2, 0)
+  frame.Input.Hint:SetPoint("RIGHT", -2, 0)
+  frame.Input.Hint:SetWordWrap(false)
+  frame.Input:HookScript("OnTextChanged", function(self) self.Hint:SetShown((self:GetText() or "") == "") end)
+  local function Add()
+    local text = frame.Input:GetText() or ""
+    local link = text:match("|H(item:[%d:%-]+)|h") or text
+    local ok, why = GS.Add(link)
+    if ok then
+      frame.Input:SetText("")
+      frame.Input:ClearFocus()
+    end
+    Say(ok, why)
+  end
+  frame.Input:SetScript("OnEnterPressed", Add)
+  frame.Add = W.Button(frame, L.RES_ADD, Add, 100, { small = true })
+  frame.Add:SetPoint("LEFT", frame.Input, "RIGHT", 8, 0)
+  -- a shift-click on an item puts its link into the box while the box has the focus
+  if rawget(_G, "ChatEdit_InsertLink") then
+    hooksecurefunc("ChatEdit_InsertLink", function(link)
+      if frame:IsShown() and frame.Input:HasFocus() and type(link) == "string" and link:find("item:", 1, true) then
+        frame.Input:SetText(link)
+      end
+    end)
+  end
+
+  -- all reserves of the raid ---------------------------------------------------------------------------
+  local allTitle = W.Text(frame, "GameFontNormal", L.RES_ALL)
+  allTitle:SetPoint("TOPLEFT", PAD, -236)
+  frame.AllCount = W.Text(frame, "GameFontDisableSmall")
+  frame.AllCount:SetPoint("LEFT", allTitle, "RIGHT", 8, 0)
+  frame.All = W.ScrollList(frame, 20, function(row)
+    row:EnableMouse(true)
+    row.Link = W.Text(row, "GameFontHighlightSmall")
+    row.Link:SetPoint("LEFT", 4, 0)
+    row.Link:SetWidth(190)
+    row.Link:SetJustifyH("LEFT")
+    row.Link:SetWordWrap(false)
+    row.Names = W.Text(row, "GameFontHighlightSmall")
+    row.Names:SetPoint("LEFT", 200, 0)
+    row.Names:SetPoint("RIGHT", -4, 0)
+    row.Names:SetJustifyH("LEFT")
+    row.Names:SetWordWrap(false)
+    row:SetScript("OnEnter", function(self)
+      if not self.entry then return end
+      ItemTooltip(self, self.entry.link)
+      if GameTooltip:IsShown() then
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddLine(L.RES_RESERVED_BY:format(table.concat(self.names, ", ")), 0.3, 0.9, 0.3, true)
+        GameTooltip:Show()
+      end
+    end)
+    row:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  end, function(row, entry)
+    row.entry = entry
+    local names = {}
+    for i, name in ipairs(entry.names) do names[i] = Colored(name) end
+    row.names = names
+    row.Link:SetText(entry.link)
+    row.Names:SetText(#names .. "x  " .. table.concat(names, ", "))
+  end)
+  frame.All:Place(PAD - 4, -256, -PAD, 84)
+  frame.Empty = W.Text(frame, "GameFontDisableSmall", L.RES_NONE_YET)
+  frame.Empty:SetPoint("TOPLEFT", PAD, -262)
+
+  -- the host (officers) --------------------------------------------------------------------------------
+  frame.HostLine = frame:CreateTexture(nil, "ARTWORK")
+  frame.HostLine:SetColorTexture(W.GOLD[1], W.GOLD[2], W.GOLD[3], 0.3)
+  frame.HostLine:SetHeight(1)
+  frame.HostLine:SetPoint("BOTTOMLEFT", PAD, 76)
+  frame.HostLine:SetPoint("BOTTOMRIGHT", -PAD, 76)
+  frame.Label = W.EditBox(frame, 190)
+  frame.Label:SetPoint("BOTTOMLEFT", PAD + 6, 46)
+  frame.Label:SetMaxLetters(60)
+  frame.Label.Hint = W.Text(frame.Label, "GameFontDisableSmall", L.RES_LABEL_HINT)
+  frame.Label.Hint:SetPoint("LEFT", 2, 0)
+  frame.Label:HookScript("OnTextChanged", function(self) self.Hint:SetShown((self:GetText() or "") == "") end)
+  frame.Start = W.Button(frame, L.RES_START, function()
+    local function Go()
+      Say(GS.Start(frame.Label:GetText() or ""))
+      frame.Label:ClearFocus()
+    end
+    if GS.State() then
+      UI.Confirm(L.RES_RESTART_CONFIRM, { run = Go }, L.RES_START, true)
+    else
+      Go()
+    end
+  end, 120, { small = true })
+  frame.Start:SetPoint("LEFT", frame.Label, "RIGHT", 8, 0)
+  W.Tooltip(frame.Start, L.RES_START, L.RES_START_TIP)
+  frame.Lock = W.Button(frame, L.RES_LOCK, function()
+    local s = GS.State()
+    if s then Say(GS.SetOpen(not s.open)) end
+  end, 120, { small = true })
+  frame.Lock:SetPoint("BOTTOMLEFT", PAD, 14)
+  W.Tooltip(frame.Lock, L.RES_LOCK, L.RES_LOCK_TIP)
+  frame.Post = W.Button(frame, L.RES_POST, function() SR.Post() end, 120, { small = true })
+  frame.Post:SetPoint("LEFT", frame.Lock, "RIGHT", 6, 0)
+  W.Tooltip(frame.Post, L.RES_POST, L.RES_POST_TIP)
+  frame.End = W.Button(frame, "|cffff5a4a" .. L.RES_END .. "|r", function()
+    UI.Confirm(L.RES_END_CONFIRM, { run = function() GS.End() end }, L.RES_END, true)
+  end, 120, { small = true })
+  frame.End:SetPoint("LEFT", frame.Post, "RIGHT", 6, 0)
+  frame.Off = W.Text(frame, "GameFontDisableSmall")
+  frame.Off:SetPoint("BOTTOMLEFT", PAD, 20)
+  frame.Off:SetPoint("RIGHT", -PAD, 0)
+  frame.Off:SetJustifyH("LEFT")
+  frame.Off:SetWordWrap(true)
+
+  frame:SetScript("OnShow", function(self)
+    self:Raise()
+    SR.Refresh()
+  end)
+  frame:Hide()
+end
+
+-- The reserves into the raid chat, one line per item (the host)
+function SR.Post()
+  local GS = ns.GameSR
+  local list = GS.ByItem()
+  if #list == 0 then return end
+  for _, entry in ipairs(list) do
+    local names = {}
+    for i, name in ipairs(entry.names) do names[i] = name:match("^[^-]+") end
+    ns.GameDKP.Announce(entry.link .. ": " .. table.concat(names, ", "))
+  end
+end
+
+function SR.Refresh()
+  if not frame or not frame:IsShown() then return end
+  local L = ns.L
+  local GS = ns.GameSR
+  local s = GS.State()
+  local officer = ns.GameDKP.CanEdit()
+  local enabled = GS.Enabled()
+
+  if s then
+    local host = Colored(s.host)
+    local label = s.label ~= "" and ("|cffffd100" .. s.label .. "|r  ·  ") or ""
+    frame.State:SetText(label .. (s.open and ("|cff4ce64c" .. L.RES_OPEN .. "|r") or ("|cffff9933" .. L.RES_LOCKED .. "|r"))
+      .. "  ·  " .. L.RES_HOST:format(host) .. "\n" .. Gray(L.RES_HOW:format(s.max)))
+  else
+    frame.State:SetText(Gray(enabled and L.RES_NO_SESSION or L.RES_DISABLED))
+  end
+
+  -- mine
+  local mine = GS.Mine()
+  local max = s and s.max or GS.Max()
+  frame.MineCount:SetText(Gray(#mine .. " / " .. max))
+  for i, row in ipairs(frame.Mine) do
+    local id = mine[i]
+    row.index = i
+    if id then
+      row.link = GS.Link(id)
+      row.Link:SetText(row.link)
+      row.Remove:Show()
+      row.Remove:SetEnabled(s ~= nil and s.open)
+      row:Show()
+    elseif i <= max then
+      row.link = nil
+      row.Link:SetText(Gray(L.RES_EMPTY_SLOT))
+      row.Remove:Hide()
+      row:Show()
+    else
+      row:Hide()
+    end
+  end
+  local canAdd = s ~= nil and s.open and #mine < max
+  frame.Input:SetEnabled(canAdd)
+  frame.Add:SetEnabled(canAdd)
+
+  -- all
+  local all = GS.ByItem()
+  local count = 0
+  for _, entry in ipairs(all) do count = count + #entry.names end
+  frame.AllCount:SetText(Gray(L.RES_ALL_COUNT:format(count, #all)))
+  frame.All:SetItems(all)
+  frame.Empty:SetShown(#all == 0)
+
+  -- the host's controls: officers, with the guild on soft reserves
+  local host = officer and enabled
+  for _, control in ipairs({ frame.HostLine, frame.Label, frame.Start, frame.Lock, frame.Post, frame.End }) do
+    control:SetShown(host)
+  end
+  local isHost = GS.IsHost()
+  frame.Lock:SetEnabled(isHost)
+  frame.Post:SetEnabled(isHost and #all > 0)
+  frame.End:SetEnabled(s ~= nil)
+  frame.Lock:SetText(s and not s.open and L.RES_UNLOCK or L.RES_LOCK)
+  frame.Start:SetText(s and L.RES_RESTART or L.RES_START)
+  frame.Off:SetShown(not host)
+  frame.Off:SetText(enabled and L.RES_WHISPER_INFO or L.RES_DISABLED)
+end
+
+function SR.Show()
+  if not frame then Build() end
+  frame:Show()
+end
+
+function SR.Toggle()
+  if frame and frame:IsShown() then frame:Hide() else SR.Show() end
+end
+
+ns.On("SOFTRES", function() SR.Refresh() end)
+ns.On("DKP", function() SR.Refresh() end)
+
+SLASH_UNBROKENGMSOFTRES1 = "/softres"
+SlashCmdList.UNBROKENGMSOFTRES = function() SR.Toggle() end

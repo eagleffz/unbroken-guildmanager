@@ -132,6 +132,9 @@ local function BuildLootMaster()
   lm.Standings = W.Button(lm, L.ST_BUTTON, function() UI.DKPStandings.Toggle() end, 56, { small = true })
   lm.Standings:SetPoint("RIGHT", lm.Channel, "LEFT", -4, 0)
   W.Tooltip(lm.Standings, L.ST_TITLE, L.ST_TIP)
+  lm.Reserves = W.Button(lm, L.RES_BUTTON, function() UI.SoftRes.Toggle() end, 70, { small = true })
+  lm.Reserves:SetPoint("RIGHT", lm.Standings, "LEFT", -4, 0)
+  W.Tooltip(lm.Reserves, L.RES_TITLE, L.RES_BUTTON_TIP)
 
   -- the items: the open corpse's, then the open ones of earlier corpses; and the announcement's note
   local lootTitle = W.Text(lm, "GameFontNormalSmall", L.DKP_LOOT_ITEMS)
@@ -152,14 +155,37 @@ local function BuildLootMaster()
   W.Tooltip(lm.Note, L.DKP_NOTE, L.DKP_NOTE_TIP)
 
   -- one row per item: the item, then either who got it, or the two ways to put it up
+  -- soft reserves (Game/SoftRes.lua): a roll among those of the group who reserved it, else a free roll
+  local function InGroup(name)
+    for _, member in ipairs(G.GroupMembers()) do
+      if ns.Names.Same(member, name) then return true end
+    end
+    local short = name:match("^[^-]+")
+    return (UnitInRaid and UnitInRaid(short) ~= nil) or (UnitInParty and UnitInParty(short)) or false
+  end
+  local function Reservers(link)
+    local present, seen = {}, {}
+    for _, name in ipairs(ns.GameSR.Reservers(link)) do
+      local key = ns.Names.Key(name)
+      if not seen[key] and InGroup(name) then
+        seen[key] = true
+        present[#present + 1] = name
+      end
+    end
+    return present
+  end
   local function Start(row, mode)
     local s = G.session
-    if s and not s.done and s.openKey == row.item.key and s.mode ~= mode then
+    if ns.GameSR.Enabled() then
+      local only = Reservers(row.item.link)
+      Say(G.StartSession(row.item.link, "roll", row.item.slot, #only > 0 and only or nil, row.item.key, "sr"))
+    elseif s and not s.done and s.openKey == row.item.key and s.mode ~= mode then
       G.SwitchMode()
     else
       Say(G.StartSession(row.item.link, mode, row.item.slot, nil, row.item.key))
     end
   end
+  lm.ReserversOf = Reservers
   lm.Loot = W.ScrollList(lm, 26, function(row)
     row.Icon = W.Icon(row, 20)
     row.Icon.Border:SetPoint("LEFT", 2, 0)
@@ -504,6 +530,7 @@ function LM.Refresh()
   local s = G.session
   lm.Channel:SetText(L.DKP_CHANNEL_SHORT:format(L[CHANNEL_LABELS[ns.Settings().dkpChannel or "auto"] or "DKP_CHANNEL_AUTO"]))
   lm.Countdown:SetText(ns.Settings().dkpTicks == false and L.DKP_COUNTDOWN_OFF or L.DKP_COUNTDOWN_ON)
+  lm.Reserves:SetShown(ns.GameSR.Enabled())
 
   -- the items
   local items = G.LootList()
@@ -516,8 +543,14 @@ function LM.Refresh()
     if item and row:IsShown() then
       local done = item.done
       row.Done:SetShown(done ~= nil)
-      row.Bid:SetShown(not done)
+      local sr = ns.GameSR.Enabled()
+      row.Bid:SetShown(not done and not sr)
       row.Roll:SetShown(not done)
+      if sr and not done then
+        local names = lm.ReserversOf(item.link)
+        for i, name in ipairs(names) do names[i] = Colored(name) end
+        row.Link:SetText(item.link .. "  |cff4ce64c" .. (#names > 0 and L.RES_RESERVED_BY:format(table.concat(names, ", ")) or "|cff888888" .. L.RES_FREE) .. "|r")
+      end
       row.Drop:SetShown(not done and item.key ~= nil)
       if done then
         row.Done:SetText((done.name and L.DKP_GIVEN_TO:format(Colored(done.name), done.price or 0))
@@ -530,6 +563,10 @@ function LM.Refresh()
         row.Bid:SetText((mine and switch and s.mode ~= "bid") and ("» " .. L.DKP_AUCTION) or L.DKP_AUCTION)
         row.Roll:SetText((mine and switch and s.mode ~= "roll") and ("» " .. L.DKP_ROLL) or L.DKP_ROLL)
         row.Drop:SetText(Armed(row.Drop) and "|cffff5a4a?|r" or "x")
+        if sr then
+          row.Roll:SetEnabled(not busy)
+          row.Roll:SetText(L.DKP_ROLL)
+        end
       end
     end
   end
@@ -612,7 +649,7 @@ function LM.Refresh()
   local target = override or winner
   -- the price: the target's bid, or a roll's price; it follows the target until the loot master types one
   if running and not lm.Price:HasFocus() then
-    local price = s.mode == "bid" and (target and target.amount or 0) or G.Config().rollPrice
+    local price = s.mode == "bid" and (target and target.amount or 0) or (s.sr and 0) or G.Config().rollPrice
     local key = (target and target.name or "") .. "|" .. tostring(price) .. "|" .. s.sid
     if lm.priceFor ~= key then
       lm.priceFor = key

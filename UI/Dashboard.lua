@@ -226,6 +226,9 @@ local function Foot(host, right)
   end
   host.Standings = W.Button(host, L.ST_SHOW_BUTTON, function() UI.DKPStandings.Toggle() end, 90, { small = true, maxWidth = 130 })
   host.Standings:SetPoint("RIGHT", host.Groups, "LEFT", -6, 0)
+  host.Reserves = W.Button(host, L.RES_BUTTON, function() UI.SoftRes.Toggle() end, 90, { small = true, maxWidth = 130 })
+  host.Reserves:SetPoint("RIGHT", host.Standings, "LEFT", -6, 0)
+  W.Tooltip(host.Reserves, L.RES_TITLE, L.RES_BUTTON_TIP)
 end
 
 -- the window of its own (after the login, /ugm dash): four tiles, four sections
@@ -670,6 +673,7 @@ function D.Refresh()
         if not ok and ns.Debug then ns.Debug("dashboard: " .. tostring(err)) end
       end
       v.OnStart:SetChecked(ns.Settings().dashOnStart ~= false)
+      v.Reserves:SetShown(ns.GameSR.Enabled())
     end
   end
 end

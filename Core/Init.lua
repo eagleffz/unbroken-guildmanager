@@ -261,6 +261,8 @@ SlashCmdList.UNBROKENGM = function(msg)
     C_Timer.After(2, function() ns.TradeSkill.Probe(args) end)
   elseif msg:match("^probe") then
     ns.TradeSkill.Probe(raw:sub(6))
+  elseif msg == "sr" or msg == "softres" or msg == "reserve" then
+    ns.UI.SoftRes.Toggle()
   elseif msg == "dash" or msg == "dashboard" then
     ns.UI.Dashboard.Toggle()
   elseif msg == "twinks" or msg:match("^twinks ") then
