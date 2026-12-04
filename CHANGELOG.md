@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.4 (2026-12-04)
+
+- Dashboard: character names in class colors show correctly again. Two letters of the color code ("ee...") came before the name, for example for enchanters online and in the officers' messages.
+
 ## 1.4.3 (2026-12-04)
 
 - Professions: the recipes of a profession are grouped by slot, in the order of the character window (head, neck, shoulders, back, chest, wrists, hands, waist, legs, feet, rings, trinkets, weapons, off hand, ranged, bags). After the slots come the other item types, then recipes without an item. Each group has a heading with its count, and the chosen sort applies within each group. The search over all professions stays one list.

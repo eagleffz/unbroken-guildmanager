@@ -23,10 +23,10 @@ local SECTION_LINES = 4
 local frame
 
 local function Short(name) return (tostring(name):match("^[^-]+")) end
-local function Hex(classFile) return W.ClassHex and W.ClassHex(classFile) or "ffffff" end
+local function Hex(classFile) return W.ClassHex and W.ClassHex(classFile) or "ffffffff" end -- (with the alpha: "ff" .. rrggbb)
 local function Colored(name, classFile)
   if not name then return "" end
-  return "|cff" .. Hex(classFile) .. Short(name) .. "|r"
+  return "|c" .. Hex(classFile) .. Short(name) .. "|r"
 end
 local function Gray(text) return "|cff9a917f" .. text .. "|r" end
 
