@@ -1,5 +1,5 @@
--- Member list column "Enchants": x/y, the enchanted of the enchantable slots that hold an item (chest, feet,
--- wrists, hands, back, main hand, and the off hand with a weapon or a shield; Core/Gear.lua
+-- Member list column "Enchants": x/y, the enchanted of the enchantable slots that hold an item (head, neck,
+-- chest, legs, feet, wrists, hands, back, main hand, the off hand with a weapon, shield or off-hand item; Core/Gear.lua
 -- Gear.ENCHANTABLE), from the synced gear (guild.gear). Green when all are there, else orange; empty
 -- when the member's gear is not known. Built on the member column API of Core/API.lua.
 local _, ns = ...

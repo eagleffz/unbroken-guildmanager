@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.1 (2026-12-04)
+
+- Enchants: the slots that count now follow WoW Forever's enchants (conquestcapped.com's guide). The neck (Enchanting), the head and legs (arcanums and librams) and off-hand items ("Off-Hand Wisdom") count too, both in the "Enchants" column and in the gear list's "no enchantment" marks. Shoulders (Zandalar signets) are left out until Zul'Gurub is on the server.
+
 ## 1.2.0 (2026-12-04)
 
 - CSV export: WoW cannot write files, so the CSV opens in a window, already selected, to copy with Ctrl+C into a spreadsheet. The separator is ";" on German and other European clients and "," on English ones.

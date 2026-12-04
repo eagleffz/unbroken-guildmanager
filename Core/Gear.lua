@@ -21,9 +21,13 @@ Gear.SLOTS = {}
 for slot = 1, 19 do Gear.SLOTS[slot] = slot end
 Gear.LIST_SLOTS = ns.Stats.GEAR_SLOTS -- the 17 slots of the list (no shirt, no tabard)
 Gear.MAX_AGE = 60 * 86400
--- slots flagged "no enchantment" when empty of one; the off hand only for a weapon or a shield
-Gear.ENCHANTABLE = { [15] = true, [5] = true, [9] = true, [10] = true, [8] = true, [16] = true, [17] = "weapon" }
-Gear.OFFHAND_WEAPON = { INVTYPE_WEAPON = true, INVTYPE_WEAPONOFFHAND = true, INVTYPE_SHIELD = true }
+-- slots flagged "no enchantment" when empty of one (WoW Forever, after conquestcapped.com's enchant guide):
+-- by enchanting back, chest, wrists, hands, feet, neck and the weapons; head and legs by arcanum or libram.
+-- The off hand only for a weapon, a shield or an off-hand item ("Off-Hand Wisdom"). Shoulders (Zandalar
+-- signets) not yet: Zul'Gurub is not on the server; set Gear.ENCHANTABLE[3] = true once it is.
+Gear.ENCHANTABLE = { [15] = true, [5] = true, [9] = true, [10] = true, [8] = true, [16] = true, [17] = "weapon",
+  [2] = true, [1] = true, [7] = true }
+Gear.OFFHAND_WEAPON = { INVTYPE_WEAPON = true, INVTYPE_WEAPONOFFHAND = true, INVTYPE_SHIELD = true, INVTYPE_HOLDABLE = true }
 Gear.MIN_READY = 5
 Gear.SOURCES = { self = true, seen = true, relay = true, api = true }
 
