@@ -37,6 +37,10 @@ local function Window(width, height, title, settingsKey)
   local frame = W.Box(UIParent, 0.06, 0.9)
   -- (below DIALOG: UnbrokenGM's questions, UI.Confirm, must show above it)
   frame:SetFrameStrata("HIGH")
+  -- a click brings it to the front of UnbrokenGM's windows and the raid bar (all HIGH), and so does
+  -- showing it: otherwise the one made last stays on top whatever was clicked
+  frame:SetToplevel(true)
+  frame:HookScript("OnShow", function(self) self:Raise() end)
   frame:SetSize(width, height)
   frame:SetClampedToScreen(true)
   frame:EnableMouse(true)
@@ -320,6 +324,8 @@ local function BuildLootMaster()
   box.Go = W.Button(box, L.DE_COMMENT_GO, Give, 90, { small = true })
   box.Go:SetPoint("LEFT", box.Edit, "RIGHT", 8, 0)
   box:Hide()
+  -- always above the loot master window, also after it was raised
+  box:HookScript("OnShow", function(self) self:SetFrameLevel((lm:GetFrameLevel() or 1) + 20) end)
   lm.DEBox = box
   W.Tooltip(lm.ToDE, L.DKP_TO_DE, function()
     local list = G.Disenchanters()
@@ -334,6 +340,7 @@ local function BuildLootMaster()
     items[#items + 1] = { text = L.DKP_RESTART_BID, disabled = not running, onClick = function() G.Restart("bid") end }
     items[#items + 1] = { text = L.DKP_RESTART_ROLL, disabled = not running, onClick = function() G.Restart("roll") end }
     items[#items + 1] = { text = L.DKP_TO_ME, disabled = not running, onClick = function() Say(G.AssignSelf()) end }
+    items[#items + 1] = { text = L.DKP_TO_RANDOM, disabled = not running, onClick = function() Say(G.AssignRandom()) end }
     local des = G.Disenchanters()
     items[#items + 1] = { text = L.DKP_TO_DE .. (#des > 0 and (" (" .. des[1] .. ")") or ""), disabled = not running or #des == 0,
       onClick = function() LM.AskDE() end }
@@ -536,7 +543,7 @@ function LM.Refresh()
   local undo = G.UndoLeft()
   if s.done then
     if s.winner then
-      local how = (s.how == "de" and L.DKP_STATE_DE) or (s.how == "self" and L.DKP_STATE_SELF) or L.DKP_STATE_WON
+      local how = (s.how == "de" and L.DKP_STATE_DE) or (s.how == "self" and L.DKP_STATE_SELF) or (s.how == "rnd" and L.DKP_STATE_RANDOM) or L.DKP_STATE_WON
       local give = G.GiveLeft()
       lm.State:SetText(how:format(Colored(s.winner), s.price or 0) .. (give and ("  |cffaaaaaa" .. L.DKP_GIVING:format(math.ceil(give)) .. "|r") or ""))
     else

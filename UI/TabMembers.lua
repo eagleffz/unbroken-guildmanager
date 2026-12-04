@@ -291,8 +291,18 @@ local function Build(panel)
     self:Refresh()
   end
   view.Reset = W.Button(bar, L.RESET, function() view:ResetFilters() end, 70, { small = true })
+  -- CSV export of the members shown (the filters apply), with the plugin columns
+  view.ExportButton = W.Button(bar, L.EXPORT_BUTTON, function()
+    local ext = {}
+    for _, def in ipairs(ns.memberColumns or {}) do
+      if EXT[def.key] then ext[#ext + 1] = { title = def.title or def.key, text = function(m) return ExtText(def, m) end } end
+    end
+    UI.Export.Members(view.kept or {}, ext)
+  end, 50, { small = true })
+  W.Tooltip(view.ExportButton, L.EXPORT_BUTTON, L.EXPORT_BUTTON_TIP)
   page:Right(view.ManageButton)
   page:Right(view.Reset)
+  page:Right(view.ExportButton)
 
   -- header -------------------------------------------------------------------------------------
   -- the list box fills the body like every view's boxes; the column header is its first row
@@ -957,6 +967,7 @@ local function Build(panel)
       end
     end
     ns.Search.SortMembers(kept, self.sort, self.desc)
+    self.kept = kept
 
     -- twinks right under their main (when the main is shown), or folded into it; flat while
     -- looking for members without a note

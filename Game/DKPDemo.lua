@@ -93,6 +93,10 @@ function Demo.Toggle()
     ns.Print(ns.L.DKP_DEMO_OFF)
     return
   end
+  if not Demo.Allowed() then
+    ns.Print(ns.L.DKP_DEMO_OFFICERS)
+    return
+  end
   GameDKP.demo = { entries = {}, plan = { groups = {} } }
   Seed(GameDKP.demo)
   GameDKP.Changed()
@@ -109,6 +113,7 @@ end
 -- A corpse with three of the items
 function Demo.Loot()
   if not GameDKP.demo then Demo.Toggle() end
+  if not GameDKP.demo then return end
   EnsureRaid()
   -- a corpse of its own each time: its items become the raid's open items as with real loot
   GameDKP.loot = {}
@@ -127,12 +132,22 @@ end
 
 function Demo.Boss()
   if not GameDKP.demo then Demo.Toggle() end
+  if not GameDKP.demo then return end
   EnsureRaid()
   GameDKP.OnEncounterEnd(math.random(100000, 999999), "Demo-Boss", 0, 0, 1)
 end
 
+-- Demo mode is for officers only (it can always be turned off again)
+function Demo.Allowed()
+  return ns.Roster.IsOfficer(ns.PlayerName()) == true
+end
+
 function Demo.Command(rest)
   rest = (rest or ""):lower()
+  if not GameDKP.demo and not Demo.Allowed() then
+    ns.Print(ns.L.DKP_DEMO_OFFICERS)
+    return
+  end
   if rest == "loot" then
     Demo.Loot()
   elseif rest == "boss" then

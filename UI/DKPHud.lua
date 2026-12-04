@@ -47,7 +47,9 @@ local function Build()
   local L = ns.L
   local G = ns.GameDKP
   hud = W.Box(UIParent, 0.06, 0.9)
-  hud:SetFrameStrata("MEDIUM")
+  -- HIGH like the DKP windows (MEDIUM went under bags, action bars and the guild window); a click raises it
+  hud:SetFrameStrata("HIGH")
+  hud:SetToplevel(true)
   hud:SetWidth(WIDTH)
   hud:SetClampedToScreen(true)
   hud:EnableMouse(true)

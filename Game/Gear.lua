@@ -869,6 +869,13 @@ end
 -- The talent spec member m's upgrades are scored by (Core/Talents.lua) and its main tree; nil while it is
 -- not known. rec: m's gear record (a feral druid is cat or bear by it), tal: m's talent record.
 function GameGear.SpecFor(m, rec, tal)
+  -- the primary spec the player chose ("My chars", Game/Profile.lua) goes first; a druid's plain feral
+  -- choice keeps the form the talents and gear say
+  local chosen = ns.GameProfile and m and m.name and ns.GameProfile.Spec(m.name)
+  if chosen then
+    local spec, tree = ns.GameProfile.SpecOfChoice(m.classFile, chosen)
+    if spec and spec ~= "DRUID_FERAL" then return spec, tree end
+  end
   if type(tal) ~= "table" then return nil end
   local worn
   if m.classFile == "DRUID" then

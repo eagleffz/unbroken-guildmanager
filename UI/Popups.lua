@@ -152,6 +152,10 @@ function UI.MemberMenu(m, anchor)
   if ns.GameTwinks and ns.GameTwinks.MaySet(m.name, "solo") then
     items[#items + 1] = { text = L.TWINK_MENU, onClick = function() UI.Twinks.Open(m.name) end }
   end
+  -- raid ready (officers)
+  if ns.GameProfile and ns.GameProfile.MaySetReady() then
+    for _, item in ipairs(ns.GameProfile.ReadyMenuItems(m.name)) do items[#items + 1] = item end
+  end
   local rights = R.Rights(m)
   -- rank and notes: Blizzard's own member panel beside the character page (UI/Notes.lua)
   if can.editPublic or can.editOfficer then
@@ -185,6 +189,12 @@ function UI.HookMemberMenu()
     -- main & alts (officers: anyone's, everyone else: their own characters)
     if ns.GameTwinks and ns.GameTwinks.MaySet(m.name, "solo") then
       root:CreateButton(ns.L.TWINK_MENU, function() UI.Twinks.Open(m.name) end)
+    end
+    -- raid ready (officers)
+    if ns.GameProfile and ns.GameProfile.MaySetReady() then
+      for _, item in ipairs(ns.GameProfile.ReadyMenuItems(m.name)) do
+        root:CreateButton((item.checked and (ns.L.READY_ICON_YES .. " ") or "") .. item.text, item.onClick)
+      end
     end
     -- Blizzard's menu has no removal: the entry opens UnbrokenGM's confirmation, whose button runs
     -- Blizzard's secure /gremove (UI/Commands.lua), so no member page has to be opened for it
@@ -246,7 +256,9 @@ UI.TREE_ICONS = TREE_ICONS
 function UI.TalentSpec(m)
   local guild = ns.GuildData()
   local tal = guild and type(guild.talents) == "table" and guild.talents[m.key] or nil
-  if type(tal) ~= "table" or not ns.GameGear then return nil end
+  if type(tal) ~= "table" then tal = nil end
+  local chosen = ns.GameProfile and ns.GameProfile.Spec(m.name)
+  if (not tal and not chosen) or not ns.GameGear or not guild then return nil end
   local rec = type(guild.gear) == "table" and guild.gear[m.key] or nil
   local spec, tree = ns.GameGear.SpecFor(m, rec, tal)
   if not spec then return nil end

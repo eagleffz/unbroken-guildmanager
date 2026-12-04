@@ -54,7 +54,8 @@ end
 function GameRG.SpecOf(m)
   local guild = ns.GuildData()
   local tal = guild and type(guild.talents) == "table" and guild.talents[m.key] or nil
-  if type(tal) ~= "table" or not ns.GameGear then return nil end
+  if type(tal) ~= "table" then tal = nil end
+  if not ns.GameGear or not guild then return nil end
   local rec = type(guild.gear) == "table" and guild.gear[m.key] or nil
   local ok, spec = pcall(ns.GameGear.SpecFor, m, rec, tal)
   return ok and spec or nil

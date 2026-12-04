@@ -193,6 +193,29 @@ local function Build(panel)
   view.GroupFilter:SetPoint("LEFT", view.AllCheck.Label, "RIGHT", 12, 0)
   W.Tooltip(view.GroupFilter, L.DKP_POOL, L.DKP_POOL_TIP)
 
+  -- CSV export (everyone): the standings, the ledger as shown, the last raid
+  view.ExportButton = page:Right(W.Button(page.Bar, L.EXPORT_BUTTON, function(self)
+    local pool = view:Pool()
+    local items = { { text = L.EXPORT_BUTTON_TIP, isTitle = true } }
+    if pool ~= "*" then
+      items[#items + 1] = { text = L.EXPORT_STANDINGS .. " (" .. GameDKP.PoolName(pool) .. ")", onClick = function() UI.Export.Standings(pool) end }
+    end
+    items[#items + 1] = { text = L.EXPORT_STANDINGS_ALL, onClick = function() UI.Export.AllStandings() end }
+    items[#items + 1] = { text = L.EXPORT_LEDGER_SHOWN, onClick = function()
+      UI.Export.Ledger(view.ledgerEntries, view.LedgerTitle:GetText())
+    end }
+    items[#items + 1] = { text = L.EXPORT_RAIDS, onClick = function()
+      local last = UI.Export.LastRaid()
+      if last then UI.Export.Raid(last) else ns.Print(L.EXPORT_NO_RAID) end
+    end }
+    if GameDKP.CanEdit() then
+      items[#items + 1] = { text = L.EXPORT_AFTER_RAID, checked = ns.Settings().exportAfterRaid ~= false, onClick = function()
+        ns.Settings().exportAfterRaid = ns.Settings().exportAfterRaid == false
+      end }
+    end
+    W.OpenMenu(self, items, 240)
+  end, 50, { small = true }))
+  W.Tooltip(view.ExportButton, L.EXPORT_BUTTON, L.EXPORT_BUTTON_TIP)
   view.SettingsButton = page:Right(W.Button(page.Bar, L.DKP_SETTINGS, OpenSettings, 90, { small = true }))
   view.DecayButton = page:Right(W.Button(page.Bar, L.DKP_DECAY, function()
     local percent = GameDKP.Config().decay
@@ -461,6 +484,12 @@ local function Build(panel)
     row:SetScript("OnLeave", function() GameTooltip:Hide() end)
     row:SetScript("OnMouseUp", function(self, button)
       local e = self.entry
+      -- a raid that ran: its CSV export (everyone)
+      if button == "RightButton" and e and e.k == "raid" then
+        W.OpenMenu(self, { { text = L.DKP_KIND_RAID, isTitle = true },
+          { text = L.EXPORT_THIS_RAID, onClick = function() UI.Export.Raid(e) end } }, 200)
+        return
+      end
       if button ~= "RightButton" or not e or e.k == "undo" or e.k == "raid" or not GameDKP.CanEdit() then return end
       W.OpenMenu(self, {
         { text = L["DKP_KIND_" .. e.k:upper()], isTitle = true },
@@ -719,6 +748,7 @@ local function Build(panel)
       if keep then entries[#entries + 1] = e end
     end
     self.Ledger:SetItems(entries)
+    self.ledgerEntries = entries
     local title = count == 1 and L.DKP_LEDGER_OF:format(self.picked[only]) or L.DKP_LEDGER
     if not overview then title = title .. "  |cffaaaaaa(" .. GameDKP.PoolName(pool) .. ")|r" end
     -- demo mode and the planned groups of the player, where there are any

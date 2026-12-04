@@ -20,7 +20,7 @@ local PROF_H = 18       -- a profession row
 local UPGRADE_H = 42    -- an upgrade block: icon, item name, slot and makers, the gain at the right
 local UPGRADE_TOP = 28  -- the heading line above the upgrade rows
 local UPGRADE_ICON = 32 -- the icon with its quality border
-local FACTS = { "since", "last", "guildy", "pvp" }
+local FACTS = { "ready", "since", "last", "guildy", "pvp" }
 local NOTE_LINES = 3
 local MODEL_SHARE = 0.6 -- the model area takes at most this share of the card
 local MODEL_MIN = 120   -- and at least this, the notes give up lines first
@@ -745,6 +745,11 @@ local function Build()
     local m = page.member
     UI.ConfirmRemove(m)
   end, 80, { small = true })
+  -- raid ready (officers): a menu to mark the character ready, or not yet
+  hero.Ready = W.Button(hero, L.READY_ICON_YES, function(self)
+    if page.member then W.OpenMenu(self, ns.GameProfile.ReadyMenuItems(page.member.name), 200) end
+  end, 28, { small = true, pad = 8 })
+  W.Tooltip(hero.Ready, L.READY_BUTTON, L.READY_BUTTON_TIP)
 
   -- right side -------------------------------------------------------------------------------------
   local right = ns.CreateFrame("Frame", nil, pageBody)
@@ -1005,7 +1010,13 @@ local function Build()
       pvp = pvpRank and (pvpRank == 0 and UI.PvpRankTitle(0)
         or L.FAME_PVP_RANK_VALUE:format(pvpRank, UI.PvpRankTitle(pvpRank, ns.Names.Same(m.name or "", ns.PlayerName())))) or nil,
     }
-    local labels = { since = L.MEMBER_SINCE, last = L.LAST_ONLINE, guildy = L.COL_GUILDY, pvp = L.CHAR_PVP_RANK }
+    local labels = { ready = L.READY_FACT, since = L.MEMBER_SINCE, last = L.LAST_ONLINE, guildy = L.COL_GUILDY, pvp = L.CHAR_PVP_RANK }
+    -- raid ready, as the officers set it (Game/Profile.lua)
+    local readyR, readyRec = ns.GameProfile.Ready(m.name)
+    if readyR then
+      local mark = readyR == "y" and (L.READY_ICON_YES .. " |cff4ce64c" .. L.READY_YES .. "|r") or (L.READY_ICON_NO .. " |cffff5a4a" .. L.READY_NO .. "|r")
+      values.ready = L.READY_BY:format(mark, readyRec.by or "?", date("%d.%m.%Y", readyRec.ts or 0))
+    end
     local labelW = 0
     for _, key in ipairs(FACTS) do
       local row = hero.Facts[key]
@@ -1023,9 +1034,11 @@ local function Build()
     -- the bottom: whisper and invite, under them a row behind a hairline: "Edit notes" on the left (else the "Officers" label), removal right
     local remove = can.remove
     local editNotes = UI.Notes.CanEdit(m)
-    local officer = remove or editNotes
+    local mayReady = ns.GameProfile.MaySetReady()
+    local officer = remove or editNotes or mayReady
     local bottomH = officer and 64 or 32
-    hero.OfficerLabel:SetShown(remove and not editNotes)
+    hero.OfficerLabel:SetShown((remove or mayReady) and not editNotes)
+    hero.Ready:SetShown(mayReady)
     hero.OfficerRule:SetShown(officer)
     hero.Remove:SetShown(remove)
     hero.Remove:SetEnabled(ns.Roster.Rights(m).remove or false)
@@ -1036,6 +1049,8 @@ local function Build()
       hero.Notes:SetPoint("BOTTOMLEFT", hero, "BOTTOMLEFT", 12, 8)
       hero.Remove:ClearAllPoints()
       hero.Remove:SetPoint("BOTTOMRIGHT", hero, "BOTTOMRIGHT", -12, 8)
+      hero.Ready:ClearAllPoints()
+      if remove then hero.Ready:SetPoint("RIGHT", hero.Remove, "LEFT", -6, 0) else hero.Ready:SetPoint("BOTTOMRIGHT", hero, "BOTTOMRIGHT", -12, 8) end
       hero.OfficerLabel:ClearAllPoints()
       hero.OfficerLabel:SetPoint("BOTTOMLEFT", hero, "BOTTOMLEFT", 14, 14)
       hero.OfficerRule:ClearAllPoints()

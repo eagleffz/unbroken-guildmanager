@@ -821,9 +821,10 @@ function GameDKP.EndRaid()
   local was = GameDKP.Raid()
   -- the raid in the ledger: its name, start and end, boss kills and who was in it
   if was and GameDKP.CanEdit() then
-    GameDKP.Write("raid", { st = math.min(was.start or ns.Now(), ns.Now()), a = was.bosses or 0,
+    local logged = GameDKP.Write("raid", { st = math.min(was.start or ns.Now(), ns.Now()), a = was.bosses or 0,
       r = was.label or ns.L.HUD_RAID, n = GameDKP.AwardTargets() })
     ns.Print(ns.L.DKP_RAID_LOGGED:format(was.label or ns.L.HUD_RAID, date("%H:%M", was.start or ns.Now()), date("%H:%M", ns.Now())))
+    if logged then C_Timer.After(0.5, function() ns.Fire("DKP_RAID_LOGGED", logged) end) end
   end
   if data then data.raid = nil end
   Changed()
@@ -1149,21 +1150,60 @@ end
 
 -- The master loot candidate index of name: the exact name at once, a loose match (first name only) only
 -- when it is the only one, since an item handed out does not come back
+-- Second result: true when the game hid some candidates' names (secret values in instances), so the
+-- winner may be among them and only the game's own loot frame can give it.
 local function FindCandidate(slot, name)
   local get = rawget(_G, "GetMasterLootCandidate")
   if not get then return nil end
   local want = ns.Names.Key(name)
   local first = want:match("^(%S+)")
-  local loose, matches = nil, 0
+  local loose, matches, hidden = nil, 0, false
   for i = 1, 40 do
     local who = ns.Try(get, slot, i)
-    if type(who) == "string" and not ns.IsSecret(who) and who ~= "" then
+    if ns.IsSecret(who) then
+      hidden = true
+    elseif type(who) == "string" and who ~= "" then
       local key = ns.Names.Key(ns.Names.Normalize(who))
       if key == want then return i end
       if key:match("^(%S+)") == first then loose, matches = i, matches + 1 end
     end
   end
-  return matches == 1 and loose or nil
+  if matches == 1 then return loose end
+  return nil, hidden
+end
+
+-- The names master loot offers for slot (the readable ones)
+local function Candidates(slot)
+  local get = rawget(_G, "GetMasterLootCandidate")
+  local list = {}
+  if not get or not slot then return list end
+  for i = 1, 40 do
+    local who = ns.Try(get, slot, i)
+    if type(who) == "string" and not ns.IsSecret(who) and who ~= "" then list[#list + 1] = ns.Names.Normalize(who) end
+  end
+  return list
+end
+
+-- How many loot slots hold link now (two of the same item may drop)
+local function CountInLoot(link)
+  local count = ns.Try(rawget(_G, "GetNumLootItems")) or 0
+  local n = 0
+  for slot = 1, count do
+    local other = ns.Try(rawget(_G, "GetLootSlotLink"), slot)
+    if type(other) == "string" and not ns.IsSecret(other) and other == link then n = n + 1 end
+  end
+  return n
+end
+
+-- A random raider for an item nobody wanted: one master loot offers it to, else one of the group's
+-- guild members (the loot master too). Returns the name or nil, why.
+function GameDKP.RandomCandidate(link)
+  local list = {}
+  local slot = not GameDKP.demo and link and SlotFor(link)
+  if slot then list = Candidates(slot) end
+  if #list == 0 then list = GameDKP.GroupMembers() end
+  if #list == 0 then return nil, ns.L.DKP_RANDOM_NONE end
+  return list[math.random(#list)]
 end
 
 -- Gives link to name by master loot. Returns true, or false and why (the winner gets it by trade then).
@@ -1174,10 +1214,19 @@ function GameDKP.GiveLoot(link, name)
   if not GameDKP.IsMasterLooter() then return false, ns.L.DKP_ML_NOT_LOOTER end
   local slot = SlotFor(link)
   if not slot then return false, ns.L.DKP_ML_NOT_OPEN end
-  local index = FindCandidate(slot, name)
-  if not index then return false, ns.L.DKP_ML_CANT:format(name) end
+  local index, hidden = FindCandidate(slot, name)
+  if not index then return false, hidden and ns.L.DKP_ML_HIDDEN or ns.L.DKP_ML_CANT:format(name) end
+  local before = CountInLoot(link)
   local ok = pcall(give, slot, index)
   if not ok then return false, ns.L.DKP_ML_CANT:format(name) end
+  -- the game may still refuse it (out of range, bags full): then the item stays in the loot window
+  C_Timer.After(1.5, function()
+    local open = (ns.Try(rawget(_G, "GetNumLootItems")) or 0) > 0
+    if open and CountInLoot(link) >= before then
+      ns.Print(ns.L.DKP_ML_REFUSED:format(tostring(link), name))
+      ns.Fire("DKP_GIVE_FAILED", link, name)
+    end
+  end)
   ns.Fire("DKP_GIVEN", link, name)
   return true
 end
@@ -1434,13 +1483,21 @@ local function HandOut(s)
   SessionChanged()
 end
 
+-- The game refused the master loot give: the winner gets it by trade
+ns.On("DKP_GIVE_FAILED", function(link, name)
+  local s = GameDKP.session
+  if s and s.link == link and s.winner and ns.Names.Same(s.winner, name) then s.given = false end
+  AddTrade(link, name)
+  SessionChanged()
+end)
+
 -- comment: a few words to the handing out (the disenchant's why), in the entry's reason and the announcement
 function GameDKP.Assign(name, amount, how, comment)
   local s = GameDKP.session
   if not s or s.done then return false end
   amount = math.max(0, math.floor(tonumber(amount) or 0))
   local reason = (how == "de" and ns.L.DKP_REASON_DE) or (how == "self" and ns.L.DKP_REASON_SELF)
-    or (s.mode == "bid" and ns.L.DKP_REASON_AUCTION) or ns.L.DKP_REASON_ROLL
+    or (how == "rnd" and ns.L.DKP_REASON_RANDOM) or (s.mode == "bid" and ns.L.DKP_REASON_AUCTION) or ns.L.DKP_REASON_ROLL
   comment = type(comment) == "string" and comment:gsub("|", ""):match("^%s*(.-)%s*$") or ""
   if comment ~= "" then reason = reason .. ": " .. comment:sub(1, 80) end
   local entry, why = GameDKP.Charge(name, amount, s.link, reason, s.pool or "", how)
@@ -1454,6 +1511,8 @@ function GameDKP.Assign(name, amount, how, comment)
     Announce(ns.L.DKP_ANNOUNCE_DE:format(s.link, name) .. (comment ~= "" and (" (" .. comment .. ")") or ""))
   elseif how == "self" then
     Announce(ns.L.DKP_ANNOUNCE_SELF:format(s.link, name))
+  elseif how == "rnd" then
+    Announce(ns.L.DKP_ANNOUNCE_RANDOM:format(s.link, name))
   else
     Announce(ns.L.DKP_ANNOUNCE:format(s.link, name, amount))
   end
@@ -1499,6 +1558,15 @@ end
 
 -- The loot master keeps it / the disenchanter gets it, for nothing
 function GameDKP.AssignSelf() return GameDKP.Assign(ns.PlayerName(), 0, "self") end
+
+-- Nobody wants it: a random raider gets it, for nothing
+function GameDKP.AssignRandom()
+  local s = GameDKP.session
+  if not s or s.done then return false end
+  local name, why = GameDKP.RandomCandidate(s.link)
+  if not name then return false, why end
+  return GameDKP.Assign(name, 0, "rnd")
+end
 
 function GameDKP.AssignDisenchanter(comment)
   local s = GameDKP.session

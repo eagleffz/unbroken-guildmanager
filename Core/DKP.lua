@@ -128,8 +128,8 @@ function DKP.Validate(raw, now)
     if raw.k == "loot" then
       e.i = Text(raw.i)
       -- how it was handed out when not won: "de" (disenchanter), "self" (the loot master kept it); those
-      -- do not count as an item won for the "+1" rule
-      if raw.h == "de" or raw.h == "self" then e.h = raw.h end
+      -- do not count as an item won for the "+1" rule; "rnd" (to a random raider, nobody wanted it)
+      if raw.h == "de" or raw.h == "self" or raw.h == "rnd" then e.h = raw.h end
     end
   end
   return e

@@ -1,5 +1,6 @@
 -- Profile tab: what every player sets for themselves and tells the guild.
 --   Discord:      the player's Discord name (Game/Profile.lua), one for all their characters
+--   Main spec:    the primary spec of this character (Game/Profile.lua), before what the talents say
 --   Main & alts:  the main and the alts of their characters (UI/Twinks.lua's panel, Game/Twinks.lua)
 --   More:         the characters on this account and the own options (UI/Options.lua)
 local _, ns = ...
@@ -85,9 +86,45 @@ local function Build(panel)
   view.DiscordState:SetPoint("TOPLEFT", view.Clear, "BOTTOMLEFT", 2, -10)
   view.DiscordState:SetSpacing(3)
 
+  -- primary spec of this character: goes before what the talents say (spec column, tooltip, raid roles)
+  local specTitle = W.Text(discord, "GameFontNormal", L.PROFILE_SPEC)
+  specTitle:SetPoint("TOPLEFT", view.DiscordState, "BOTTOMLEFT", 0, -20)
+  local specInfo = Wrapped(discord, "GameFontHighlightSmall", L.PROFILE_SPEC_INFO)
+  specInfo:SetPoint("TOPLEFT", specTitle, "BOTTOMLEFT", 0, -6)
+  local function MyClass()
+    local _, classFile = UnitClass("player")
+    return classFile
+  end
+  view.Spec = W.MenuButton(discord, L.PROFILE_SPEC_NONE, function()
+    local mine = P.Spec(ns.PlayerName())
+    local items = { { text = L.PROFILE_SPEC, isTitle = true } }
+    for _, choice in ipairs(P.SpecChoices(MyClass())) do
+      items[#items + 1] = { text = choice.label, checked = mine == choice.value, onClick = function()
+        local ok, why = P.SetSpec(choice.value)
+        if ok then ns.Print(L.PROFILE_SPEC_SAVED:format(choice.label)) else ns.Print(L["TWINK_ERR_" .. tostring(why):upper()] or tostring(why)) end
+        view:RefreshSpec()
+      end }
+    end
+    items[#items + 1] = { text = L.PROFILE_SPEC_AUTO, checked = mine == nil, onClick = function()
+      P.SetSpec("")
+      view:RefreshSpec()
+    end }
+    return items
+  end, 240)
+  view.Spec:SetPoint("TOPLEFT", specInfo, "BOTTOMLEFT", -2, -8)
+
+  function view:RefreshSpec()
+    local mine = P.Spec(ns.PlayerName())
+    local text = L.PROFILE_SPEC_AUTO
+    for _, choice in ipairs(P.SpecChoices(MyClass())) do
+      if choice.value == mine then text = choice.label end
+    end
+    self.Spec:SetText(text)
+  end
+
   -- more: the characters on this account, the own options
   local moreTitle = W.Text(discord, "GameFontNormal", L.PROFILE_MORE)
-  moreTitle:SetPoint("TOPLEFT", view.DiscordState, "BOTTOMLEFT", 0, -24)
+  moreTitle:SetPoint("TOPLEFT", view.Spec, "BOTTOMLEFT", 2, -24)
   local chars = W.Button(discord, L.PROFILE_ACCOUNT, function() UI.ShowOptions("members") end, 200, { small = true })
   chars:SetPoint("TOPLEFT", moreTitle, "BOTTOMLEFT", -2, -8)
   W.Tooltip(chars, L.PROFILE_ACCOUNT, L.OPTIONS_PLAYERS_TIP)
@@ -124,6 +161,7 @@ local function Build(panel)
   function view:Refresh()
     if not panel:IsVisible() then return end
     self:RefreshDiscord()
+    self:RefreshSpec()
     if not self.twinksShown then
       self.twinksShown = true
       self.Twinks:Select(ns.PlayerName())
@@ -134,6 +172,7 @@ local function Build(panel)
 
   function view:OnShow()
     self:RefreshDiscord(true)
+    self:RefreshSpec()
   end
 
   for _, event in ipairs({ "PROFILE", "TWINKS", "FAMILY" }) do

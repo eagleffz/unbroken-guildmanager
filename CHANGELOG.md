@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.2.0 (2026-12-04)
+
+- CSV export: WoW cannot write files, so the CSV opens in a window, already selected, to copy with Ctrl+C into a spreadsheet. The separator is ";" on German and other European clients and "," on English ones.
+  - DKP tab, "CSV" button: the standings of the pool or of all pools, the ledger as shown, the last raid.
+  - Ledger: right-click a raid to export it.
+  - At a raid's end its export opens for the loot master. It lists who was there, the DKP and the items, with a total per player. You can turn this off in the "CSV" menu.
+  - Raid groups window: "CSV" exports the group (role, class, level, spec, DKP).
+  - Member list: "CSV" exports the members shown, with the plugin columns.
+- Member list: new column "Enchants" showing x/y, the enchanted of the enchantable slots that hold an item (chest, feet, wrists, hands, back, weapons), from the synced gear. Green means all are there.
+- Member list: new column "Raid ready". Officers mark a character as raid ready or not yet, by right-clicking a member or with the button on the character page. The character page shows it, with who set it and when. It is synced to the guild.
+- "My chars": set the main spec of this character. Druids choose feral as cat (DPS) or bear (tank). The main spec is used instead of what the talents say in the Spec column, the tooltip, the raid groups' roles and the gear's stat weights. It is synced to the guild.
+- Loot master, taken over from auxLoot's fixes:
+  - After a master loot give, UnbrokenGM checks whether the item left the loot window. If the game refused it (out of range, bags full, not eligible), it says so and puts the item on the trade list.
+  - When the game hides the loot candidates' names, it now says to use the game's loot window.
+  - New "To a random raider" in "More" hands out an item nobody wanted, for free. In the ledger, it does not count as an item won for "+1".
+- DKP demo mode is for officers only.
+- Window layers: the DKP windows, the raid groups window, the trade list and the raid bar now come to the front when clicked or opened. The raid bar is on the same layer as the loot master, so it no longer slips under bags, action bars or the guild window.
+
 ## 1.1.9 (2026-12-03)
 
 - Fixed: the member tooltip lost its icons (race, class, spec, professions) and its gold rules with EllesmereUI's skin; they now sit on a layer of their own the skin leaves alone.

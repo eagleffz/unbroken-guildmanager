@@ -66,3 +66,22 @@ API.RegisterMemberColumn("ProfileColumns", {
     return mainKey .. (mainKey == m.key and " 0" or " 1" .. m.key)
   end,
 })
+
+-- Raid ready: set by officers (Game/Profile.lua), a green check or a red cross, empty when not set
+API.RegisterMemberColumn("ProfileColumns", {
+  key = "raidready",
+  title = L.COL_READY,
+  width = 70,
+  optional = false,
+  tip = L.COL_READY_TIP,
+  text = function(m)
+    local r = ns.GameProfile and ns.GameProfile.Ready(m.name)
+    if r == "y" then return L.READY_ICON_YES .. " |cff4ce64c" .. L.READY_YES .. "|r" end
+    if r == "n" then return L.READY_ICON_NO .. " |cffff5a4a" .. L.READY_NO .. "|r" end
+    return ""
+  end,
+  sort = function(m)
+    local r = ns.GameProfile and ns.GameProfile.Ready(m.name)
+    return (r == "y" and 2) or (r == "n" and 1) or 0
+  end,
+})

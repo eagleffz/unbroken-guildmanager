@@ -89,6 +89,7 @@ local function Build()
   local L = ns.L
   panel = W.Box(UIParent, 0.06, 0.9)
   panel:SetFrameStrata("HIGH")
+  panel:SetToplevel(true)
   panel:SetSize(260, 60)
   panel.Title = W.Text(panel, "GameFontNormal", L.TRADE_TITLE)
   panel.Title:SetPoint("TOPLEFT", 10, -8)
