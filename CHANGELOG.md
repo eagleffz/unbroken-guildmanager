@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.7.3 (2026-12-04)
+
+- Charakterseite: Die Pfeile zum vorigen/nächsten Mitglied neben „Zurück“ sind mit dem EllesmereUI-Skin wieder sichtbar (das Skin blendete sie aus); fehlt die Textur im Client, stehen dort „<“ / „>“.
+
 ## 1.7.2 (2026-12-04)
 
 - Officers edit other players' profiles: in the "My chars" tab a "Player:" box (name, Enter or "Show"; "Me" goes back), or "Edit profile ..." in a member's right-click menu. Discord, real name, main spec and main & alts are then set for that player; the hint line says whose profile it is. The account and options buttons stay with your own.

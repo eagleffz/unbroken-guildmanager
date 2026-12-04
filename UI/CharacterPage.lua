@@ -485,14 +485,25 @@ end
 local ARROWS = { LEFT = { 0.234375, 0.421875, 0.015625, 0.203125 }, RIGHT = { 0.421875, 0.234375, 0.015625, 0.203125 } }
 
 local function NavButton(parent, direction, title, onClick)
-  local button = W.Button(parent, "", onClick, 28, { small = true })
-  local arrow = button:CreateTexture(nil, "ARTWORK")
-  arrow:SetTexture("Interface\\Buttons\\SquareButtonTextures")
-  local known = rawget(_G, "SQUARE_BUTTON_TEXCOORDS")
-  local c = (known and known[direction]) or ARROWS[direction]
-  arrow:SetTexCoord(c[1], c[2], c[3], c[4])
-  arrow:SetSize(12, 12)
-  arrow:SetPoint("CENTER", 0, 0)
+  -- An icon button: EllesmereUI's skin hides every texture of a plain button, the arrow too; an icon
+  -- button keeps its "Icon". Where the client has no SquareButtonTextures the arrow is a gold "<" / ">".
+  local path = "Interface\\Buttons\\SquareButtonTextures"
+  local drawn = W.TextureExists(path)
+  local button = W.IconButton(parent, drawn and path or nil, 22, onClick)
+  button:SetWidth(28)
+  local arrow = button.Icon
+  if drawn then
+    local known = rawget(_G, "SQUARE_BUTTON_TEXCOORDS")
+    local c = (known and known[direction]) or ARROWS[direction]
+    arrow:SetTexCoord(c[1], c[2], c[3], c[4])
+    arrow:SetSize(12, 12)
+  else
+    arrow:Hide()
+    arrow = button:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    arrow:SetText(direction == "LEFT" and "<" or ">")
+    arrow:SetPoint("CENTER", 0, 0)
+    arrow.SetVertexColor = arrow.SetTextColor
+  end
   button.Arrow = arrow
   button.ShowTip = function(self)
     local m = self.target and ns.Roster.Find(self.target)
