@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.9.2 (2026-12-04)
+
+- Zu den Waffen füllt die Rolle jetzt nach der Talent-Spec des gewählten Charakters vor (Schutz-Krieger: Tank, Heilig-Priester: Heiler, Schatten: Schaden; Twinks so, wie der Guildmanager sie zuletzt gesehen hat). Wählst du von Hand eine andere Rolle, gilt sie für diesen Charakter, solange er dieselbe Spec hat; nach einem Spec-Wechsel kommt wieder die Rolle der neuen Spec.
+- „Gesucht“ ergänzt deine Rolle zu einer Fünfergruppe: als Tank 0 Tank, 1 Heiler, 3 Schaden; als Heiler 1, 0, 3; als Schaden 1, 1, 2. Von Hand eingetragene Zahlen bleiben, bis sich die Rolle ändert.
+- Auch im Popup ist die Rolle so vorausgewählt.
+
 ## 1.9.1 (2026-12-04)
 
 - „Zu den Waffen“ ist jetzt ein eigener Tab statt eines Fensters: links der Aufruf (Instanz, Charakter, Rolle, wen du suchst, Notiz), rechts die Antworten mit „Einladen“ und darunter die laufenden Aufrufe anderer, auf die du über „Antworten“ noch zusagen kannst (etwa nach weggeklicktem Popup). Der Tab erscheint nur, solange die Offiziere die Funktion eingeschaltet haben; /cta öffnet ihn. Der Knopf in der Titelleiste ist dafür weggefallen.

@@ -26,15 +26,47 @@ local function Say(why)
   ns.Print(text ~= key and text or tostring(why))
 end
 
-local function RememberedRole(name)
-  local roles = ns.Settings().ctaRoles
-  return type(roles) == "table" and roles[ns.Names.Key(name)] or "dps"
+-- The role of a character by its talent spec as UnbrokenGM knows it (the logged-in one as read now,
+-- twinks as last seen; Game/Gear.lua SpecFor, Core/Events.lua RoleOf), nil when it is not known
+local function SpecRole(char)
+  if not (char and char.name and ns.GameGear and ns.GameGear.SpecFor and ns.Events) then return nil end
+  local guild = ns.GuildData()
+  local key = ns.Names.Key(char.name)
+  local tal = guild and type(guild.talents) == "table" and guild.talents[key] or nil
+  local rec = guild and type(guild.gear) == "table" and guild.gear[key] or nil
+  local m = { name = char.name, key = key, classFile = char.classFile, level = char.level }
+  local ok, spec = pcall(ns.GameGear.SpecFor, m, rec, tal)
+  return ns.Events.RoleOf(ok and spec or nil, char.classFile)
 end
 
-local function RememberRole(name, role)
+-- The role to fill in for a character: the one the player picked by hand while the character had the
+-- spec it has now, else the spec's role, else the one picked last, else damage. A new spec (healer to
+-- shadow) fills in its own role again.
+local function RememberedRole(char)
+  local s = ns.Settings()
+  local key = ns.Names.Key(char.name)
+  local picked = type(s.ctaRoles) == "table" and s.ctaRoles[key] or nil
+  local pickedUnder = type(s.ctaRoleSpecs) == "table" and s.ctaRoleSpecs[key] or nil
+  local bySpec = SpecRole(char)
+  if picked and (not bySpec or pickedUnder == bySpec) then return picked end
+  return bySpec or picked or "dps"
+end
+
+local function RememberRole(char, role)
   local s = ns.Settings()
   if type(s.ctaRoles) ~= "table" then s.ctaRoles = {} end
-  s.ctaRoles[ns.Names.Key(name)] = role
+  if type(s.ctaRoleSpecs) ~= "table" then s.ctaRoleSpecs = {} end
+  local key = ns.Names.Key(char.name)
+  s.ctaRoles[key] = role
+  s.ctaRoleSpecs[key] = SpecRole(char) or false
+end
+
+-- Whom a five-player group still needs besides the caller: one tank, one healer, three damage
+local GROUP = { tank = 1, heal = 1, dps = 3 }
+local function NeedFor(role)
+  local need = {}
+  for r, n in pairs(GROUP) do need[r] = r == role and n - 1 or n end
+  return need
 end
 
 local function NeedText(need)
@@ -121,7 +153,6 @@ local function Build(panel)
     for _, char in ipairs(C.MyChars()) do
       items[#items + 1] = { text = CharText(char), checked = f.char and f.char.name == char.name, onClick = function()
         f.char = char
-        f.role = RememberedRole(char.name)
         view:Refresh()
       end }
     end
@@ -135,7 +166,8 @@ local function Build(panel)
     { value = "tank", text = L.CTA_ROLE_TANK }, { value = "heal", text = L.CTA_ROLE_HEAL }, { value = "dps", text = L.CTA_ROLE_DPS },
   }, function(value)
     f.role = value
-    if f.char then RememberRole(f.char.name, value) end
+    if f.char then RememberRole(f.char, value) end
+    f.FillNeed(value)
   end)
   f.Role:SetPoint("LEFT", roleLabel, "RIGHT", 4, 0)
 
@@ -153,9 +185,11 @@ local function Build(panel)
     f.Need[role] = box
     previous = text
   end
-  f.Need.tank:SetText("0")
-  f.Need.heal:SetText("1")
-  f.Need.dps:SetText("3")
+  -- whom the group needs, filled in for the caller's role (a five-player group: 1 tank, 1 healer, 3 damage)
+  function f.FillNeed(role)
+    for r, n in pairs(NeedFor(role)) do f.Need[r]:SetText(tostring(n)) end
+  end
+  f.FillNeed("dps")
 
   f.Reach = W.Text(f, "GameFontDisableSmall")
   f.Reach:SetPoint("TOPLEFT", needLabel, "BOTTOMLEFT", 0, -12)
@@ -256,9 +290,13 @@ local function Build(panel)
   end
 
   function view:Refresh()
-    if not f.char then
-      f.char = C.MyChars()[1]
-      f.role = RememberedRole(f.char.name)
+    if not f.char then f.char = C.MyChars()[1] end
+    -- the role by the character's spec (or as picked by hand under that spec); a new role fills in
+    -- whom the group needs anew, numbers typed by hand stay while it is the same
+    local role = RememberedRole(f.char)
+    if role ~= f.role then
+      f.role = role
+      f.FillNeed(role)
     end
     f.Role:SetValue(f.role or "dps")
     f.Char:SetText(CharText(f.char))
@@ -373,7 +411,7 @@ local function BuildPopup()
     check:SetScript("OnClick", function(self)
       for _, other in ipairs(pop.Checks) do other:SetChecked(other == self) end
       pop.char = self.char
-      pop.role = RememberedRole(self.char.name)
+      pop.role = RememberedRole(self.char)
       pop.Role:SetValue(pop.role)
     end)
     pop.Checks[i] = check
@@ -383,7 +421,7 @@ local function BuildPopup()
     { value = "tank", text = L.CTA_ROLE_TANK }, { value = "heal", text = L.CTA_ROLE_HEAL }, { value = "dps", text = L.CTA_ROLE_DPS },
   }, function(value)
     pop.role = value
-    if pop.char then RememberRole(pop.char.name, value) end
+    if pop.char then RememberRole(pop.char, value) end
   end)
   pop.Role:SetPoint("LEFT", pop.RoleLabel, "RIGHT", 8, 0)
   pop.Yes = W.Button(pop, L.CTA_YES, function()
@@ -456,7 +494,7 @@ local function ShowCall(call)
       if pick then pop.char = char end
     end
   end
-  pop.role = pop.char and RememberedRole(pop.char.name) or "dps"
+  pop.role = pop.char and RememberedRole(pop.char) or "dps"
   pop.Role:SetValue(pop.role)
   pop.RoleLabel:ClearAllPoints()
   pop.RoleLabel:SetPoint("TOPLEFT", pop.CharsTitle, "BOTTOMLEFT", 0, -10 - shown * 21)
