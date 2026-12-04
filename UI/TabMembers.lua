@@ -18,7 +18,6 @@ local COLUMNS = {
   { key = "name", width = 175, fixed = true },
   { key = "rank", width = 100 },
   { key = "ilvl", width = 44, desc = true },
-  { key = "score", width = 40, desc = true }, -- the activity score of the player (Core/Activity.lua)
   { key = "zone", width = 120 },
   { key = "lastOnline", width = 70 },
   { key = "joined", width = 80 }, -- member since (Core/Tenure.lua); hidden until the player adds it
@@ -32,11 +31,11 @@ local FLEX = { note = 3, officerNote = 3, zone = 2, discord = 1.5, main = 1.5, s
 local X_FROM = 60 -- a heading at least this wide has room for its x while customizing
 -- The columns the player can hide (settings.memberColumns[key] = false); level and name always stay.
 -- The last column that shows reaches to the right edge, whatever its width.
-UI.MEMBER_COLUMNS = { "rank", "ilvl", "score", "zone", "lastOnline", "joined", "guildy", "note", "officerNote" }
+UI.MEMBER_COLUMNS = { "rank", "ilvl", "zone", "lastOnline", "joined", "guildy", "note", "officerNote" }
 -- The columns that only show once the player adds them (settings.memberColumns[key] = true). None since
 -- 1.1.8: every column shows from the start (also those of plugins), the player hides what they do not want.
--- The activity score is hidden from the start since 1.2.4 (the overview keeps it); "+" brings it back.
-local OPTIONAL = { score = true }
+-- (The activity score column is gone since 1.2.5: the overview keeps the score.)
+local OPTIONAL = {}
 local function ColumnOff(key)
   local chosen = ns.Settings().memberColumns
   if OPTIONAL[key] then return not (type(chosen) == "table" and chosen[key] == true) end
@@ -425,8 +424,6 @@ local function Build(panel)
     self.hidden, self.columns, self.shown = {}, list, {}
     local visible = {}
     for _, column in ipairs(list) do
-      -- the players of an activity bar are listed with their score, whatever the player chose
-      if column.key == "score" and self.filter.scoreBucket then column.hidden = false end
       if not column.hidden then visible[#visible + 1] = column end
     end
     -- more columns than the list is wide: they give way (the notes most, level and name never) down to
@@ -696,19 +693,6 @@ local function Build(panel)
     end)
     row:SetScript("OnEnter", function(self) if self.member then UI.MemberTooltip(self, self.member) end end)
     row:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    -- the score cell: the shared score panel (UI/ScorePanel.lua) instead of the row tooltip; a click
-    -- there does what one on the row does
-    local hit = ns.CreateFrame("Frame", nil, row)
-    hit:SetAllPoints(row.Cells.score)
-    hit:EnableMouse(true)
-    hit:Hide()
-    hit:SetScript("OnEnter", function()
-      GameTooltip:Hide()
-      if row.member then UI.ScorePanel.Show(hit, row.member.key, "right") end
-    end)
-    hit:SetScript("OnLeave", function() UI.ScorePanel.Hide() end)
-    hit:SetScript("OnMouseUp", function(_, button) row:GetScript("OnMouseUp")(row, button) end)
-    row.ScoreHit = hit
   end, function(row, item)
     local m = item.m
     row.member = m
@@ -722,7 +706,6 @@ local function Build(panel)
     if isHeader then
       row.Section:SetText(item.header)
       if item.online then row.Section:SetTextColor(unpack(ONLINE_COLOR)) else row.Section:SetTextColor(0.6, 0.6, 0.6) end
-      row.ScoreHit:Hide()
       return
     end
     local dim = not m.online
@@ -736,10 +719,6 @@ local function Build(panel)
     c.zone:SetText(m.zone or "")
     c.rank:SetText(m.rank or "")
     c.ilvl:SetText(m.ilvl and (string.format("%.1f", m.ilvl / 10):gsub("%.", L.DECIMAL_MARK)) or "")
-    -- the score belongs to the player: on the main (or a character without family), not on its twinks
-    local score = m.score and not (m.mainKey and m.mainKey ~= m.key)
-    c.score:SetText(score and tostring(m.score) or "")
-    row.ScoreHit:SetShown(score and not view.hidden.score or false)
     c.lastOnline:SetText(ns.Roster.LastOnlineText(m))
     c.joined:SetText(ns.Roster.TenureText(m) or "")
     c.guildy:SetText(UI.UnbrokenGMVersionText(m) or "")

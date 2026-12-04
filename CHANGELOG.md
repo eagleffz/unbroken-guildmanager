@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.5 (2026-12-04)
+
+- Member list: the activity column ("Act.") is gone. The overview and the character page keep the activity score.
+
 ## 1.2.4 (2026-12-04)
 
 - Member list: the activity column ("Act.") is hidden from the start. Customize, "+" brings it back. The overview keeps the activity score.
