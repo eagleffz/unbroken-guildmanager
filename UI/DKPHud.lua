@@ -91,7 +91,9 @@ local function Build()
   end, L.HUD_LOCK)
   hud.Lock:SetPoint("RIGHT", hud.Fold, "LEFT", -2, 0)
   -- the raid group's DKP in a small window
-  hud.Standings = W.Button(hud, L.ST_BUTTON, function() UI.DKPStandings.Toggle() end, 40, { small = true, pad = 10 })
+  hud.Standings = W.Button(hud, L.ST_BUTTON, function()
+    if ns.GameSR.Enabled() then UI.SoftRes.Toggle() else UI.DKPStandings.Toggle() end
+  end, 40, { small = true, pad = 10 })
   hud.Standings:SetHeight(18)
   hud.Standings:SetPoint("RIGHT", hud.Lock, "LEFT", -4, 0)
   W.Tooltip(hud.Standings, L.ST_TITLE, L.ST_TIP)
@@ -248,6 +250,8 @@ function HUD.Refresh()
   hud.Sub:SetText(L.HUD_SUB:format(date("%H:%M", start or ns.Now()), Clock(ns.Now() - (start or ns.Now())), Colored(lm)))
   hud.Lock.Text:SetText(settings.dkpHudLocked and "|cffffd100L|r" or "|cff777777L|r")
   hud.Fold.Text:SetText(settings.dkpHudFolded and "+" or "–")
+  -- soft reserves: the reserves window instead of the DKP standings
+  hud.Standings:SetText(ns.GameSR.Enabled() and L.RES_HUD_BUTTON or L.ST_BUTTON)
 
   local lines, n = {}, 0
   local function Add(text, opts)
@@ -256,13 +260,20 @@ function HUD.Refresh()
   end
 
   if not settings.dkpHudFolded then
-    -- the player's DKP
-    local mine = G.MyBalance()
-    local gain = GainSince(start)
-    local place, of = Place()
-    local gainText = gain ~= 0 and (" (" .. (gain > 0 and "|cff40e040+" or "|cffff5a4a") .. gain .. "|r " .. L.HUD_TODAY .. ")") or ""
-    Add(L.HUD_MY_DKP:format(mine) .. " |cff999999(" .. G.PoolName(G.Pool()) .. ")|r" .. gainText
-      .. (place and ("  ·  " .. L.HUD_PLACE:format(place, of)) or ""))
+    if ns.GameSR.Enabled() then
+      -- soft reserves: the player's reserves instead of DKP
+      local links = {}
+      for i, id in ipairs(ns.GameSR.Mine()) do links[i] = ns.GameSR.Link(id) end
+      Add(#links > 0 and L.RES_HUD_MINE:format(table.concat(links, ", ")) or ("|cff999999" .. L.RES_HUD_NONE .. "|r"))
+    else
+      -- the player's DKP
+      local mine = G.MyBalance()
+      local gain = GainSince(start)
+      local place, of = Place()
+      local gainText = gain ~= 0 and (" (" .. (gain > 0 and "|cff40e040+" or "|cffff5a4a") .. gain .. "|r " .. L.HUD_TODAY .. ")") or ""
+      Add(L.HUD_MY_DKP:format(mine) .. " |cff999999(" .. G.PoolName(G.Pool()) .. ")|r" .. gainText
+        .. (place and ("  ·  " .. L.HUD_PLACE:format(place, of)) or ""))
+    end
 
     -- the item up now
     local a = G.active

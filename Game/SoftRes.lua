@@ -67,7 +67,9 @@ function GameSR.ItemID(link)
   return tonumber(link:match("item:(%d+)"))
 end
 
--- an item's link (from the game's cache; a plain one while the client has not loaded it)
+-- an item's link (from the game's cache; while the client has not loaded it: asked for, the demo's
+-- items by their name, else a plain one; GET_ITEM_INFO_RECEIVED redraws)
+local requested = {}
 function GameSR.Link(id)
   local info = (C_Item and rawget(C_Item, "GetItemInfo")) or rawget(_G, "GetItemInfo")
   local name, link
@@ -75,8 +77,19 @@ function GameSR.Link(id)
     local ok, n, l = pcall(info, id)
     if ok then name, link = n, l end
   end
-  return link or ("[" .. (name or ("item:" .. tostring(id))) .. "]")
+  if link then return link end
+  if not requested[id] then
+    requested[id] = true
+    local ask = C_Item and rawget(C_Item, "RequestLoadItemDataByID")
+    if ask then pcall(ask, id) end
+  end
+  local Demo = ns.GameDKPDemo
+  for _, item in ipairs(Demo and Demo.ITEMS or {}) do
+    if item[1] == id then return ("|cffa335ee|Hitem:%d::::::::60:::::|h[%s]|h|r"):format(id, item[2]) end
+  end
+  return ("|cffffffff|Hitem:%d::::::::60:::::|h[%s]|h|r"):format(id, name or ("Item " .. tostring(id)))
 end
+GameSR.requested = requested
 
 -- The reserves of a character: { itemID, ... }
 function GameSR.Mine(name)
@@ -456,9 +469,20 @@ local frame = ns.CreateFrame("Frame")
 frame:RegisterEvent("CHAT_MSG_WHISPER")
 frame:RegisterEvent("PLAYER_LOGIN")
 frame:RegisterEvent("GROUP_ROSTER_UPDATE")
+frame:RegisterEvent("GET_ITEM_INFO_RECEIVED")
+local redrawPending = false
 local wasInGroup
 frame:SetScript("OnEvent", function(_, event, text, sender)
-  if event == "CHAT_MSG_WHISPER" then
+  if event == "GET_ITEM_INFO_RECEIVED" then
+    -- an item asked for came in: its name once, a moment later (many come at once)
+    if requested[tonumber(text)] and not redrawPending then
+      redrawPending = true
+      C_Timer.After(0.3, function()
+        redrawPending = false
+        ns.Fire("SOFTRES")
+      end)
+    end
+  elseif event == "CHAT_MSG_WHISPER" then
     ns.SafeCall(OnWhisper, text, sender)
   elseif event == "PLAYER_LOGIN" then
     local s = Store()

@@ -733,19 +733,22 @@ local function LayoutTabs()
   else
     frame.CommunitiesTab:SetPoint("TOPLEFT", frame.GuildTab, "BOTTOMLEFT", 0, -8)
   end
-  -- bottom row: hidden without a guild
-  for i, tab in ipairs(tabs) do
+  -- bottom row: hidden without a guild; the shown ones side by side (tabs for some ranks or one loot
+  -- system only leave no gap)
+  local previous
+  for _, tab in ipairs(tabs) do
     local button = tab.button
     if button then
-      button:SetShown(not noGuild and TabVisible(tab))
-      if not button.anchored then
-        button.anchored = true
-        if tab.index == 1 then
-          button:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 12, 2)
-        else
-          local previous = tabs[i - 1].button
+      local shown = not noGuild and TabVisible(tab)
+      button:SetShown(shown)
+      if shown then
+        button:ClearAllPoints()
+        if previous then
           button:SetPoint("LEFT", previous, "RIGHT", -14, 0)
+        else
+          button:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 12, 2)
         end
+        previous = button
       end
     end
   end
@@ -1121,6 +1124,18 @@ ns.On("ROSTER", function()
   -- a rank changed: tabs for some ranks only (management) come or go
   LayoutTabs()
   if current and not TabVisible(current) and frame:IsShown() then UI.SelectTab("chat") end
+end)
+-- the guild's loot system changed (Management tab): the DKP tab or the reserves tab
+ns.On("DKP", function()
+  if not frame then return end
+  LayoutTabs()
+  if current and not TabVisible(current) and frame:IsShown() then
+    local other = current.key == "dkp" and "reserves" or current.key == "reserves" and "dkp" or "chat"
+    UI.SelectTab(other)
+  end
+end)
+ns.On("SOFTRES", function()
+  if frame then LayoutTabs() end
 end)
 ns.On("VERSION", function() UI.UpdateVersion() end)
 ns.On("GUILD", function()

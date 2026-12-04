@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.5.2 (2026-12-04)
+
+- New tab "Reserves" in the main window: with the guild on soft reserves it takes the DKP tab's place (and the other way round); the same as the reserves window. The tab row closes up when a tab comes or goes.
+- Texts by loot system (soft reserves):
+  - loot master window: no DKP standings button (Reserves in its place), no price, no "has N" DKP column, "To the winner: name" without DKP, a hard reserve says "Hard reserve: name";
+  - raid bar: your reserves instead of your DKP, its button opens the reserves (SR).
+- Reserves window: item names instead of "[item:12345]" (the game is asked for them, the list redraws), the head no longer runs into "My reserves".
+
 ## 1.5.1 (2026-12-04)
 
 - Hard reserves: the host gives an item to a player beforehand (item by shift-click, name typed or the target, "HR"). Nobody can soft reserve it (existing soft reserves of it are taken back), the window lists all hard reserves, the host takes one away with X. In the loot master window the item shows "HR: name" and "Give" hands it to them without a roll (when they are in the group).

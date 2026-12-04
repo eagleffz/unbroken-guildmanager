@@ -9,10 +9,11 @@ local W = ns.Widgets
 local SR = {}
 UI.SoftRes = SR
 
-local WIDTH, HEIGHT = 460, 660
+local WIDTH, HEIGHT = 460, 690
 local PAD = 12
 
-local frame
+local popup, tabView -- the window of its own, the tab
+local frame         -- the one being filled now (SR.Refresh)
 
 local function Gray(text) return "|cff9a917f" .. text .. "|r" end
 local function Colored(name)
@@ -33,52 +34,29 @@ local function ItemTooltip(owner, link)
   GameTooltip:Show()
 end
 
-local function Build()
+-- The window's parts, in the popup or in the tab of the main window
+local function BuildContent(f)
   local L = ns.L
   local GS = ns.GameSR
-  frame = W.Box(UIParent, 0.06, 0.92)
-  frame:SetFrameStrata("HIGH")
-  frame:SetToplevel(true)
-  frame:SetSize(WIDTH, HEIGHT)
-  frame:SetClampedToScreen(true)
-  frame:EnableMouse(true)
-  frame:SetMovable(true)
-  frame:RegisterForDrag("LeftButton")
-  frame:SetScript("OnDragStart", frame.StartMoving)
-  frame:SetScript("OnDragStop", function(self)
-    self:StopMovingOrSizing()
-    local point, _, relPoint, x, y = self:GetPoint(1)
-    ns.Settings().srPoint = { point, relPoint, x, y }
-  end)
-  local saved = ns.Settings().srPoint
-  if type(saved) == "table" and saved[1] then
-    frame:SetPoint(saved[1], UIParent, saved[2], saved[3], saved[4])
-  else
-    frame:SetPoint("CENTER", 220, 40)
-  end
-  local close = ns.CreateFrame("Button", nil, frame, "UIPanelCloseButton")
-  close:SetPoint("TOPRIGHT", 2, 2)
-  _G.UnbrokenGMSoftRes = frame
-  tinsert(UISpecialFrames, "UnbrokenGMSoftRes")
 
-  frame.Title = W.Text(frame, "GameFontNormalLarge", L.RES_TITLE)
-  frame.Title:SetPoint("TOPLEFT", PAD, -PAD)
-  frame.State = W.Text(frame, "GameFontHighlightSmall")
-  frame.State:SetPoint("TOPLEFT", frame.Title, "BOTTOMLEFT", 0, -6)
-  frame.State:SetPoint("RIGHT", -PAD, 0)
-  frame.State:SetJustifyH("LEFT")
-  frame.State:SetWordWrap(true)
+  f.Title = W.Text(f, "GameFontNormalLarge", L.RES_TITLE)
+  f.Title:SetPoint("TOPLEFT", PAD, -PAD)
+  f.State = W.Text(f, "GameFontHighlightSmall")
+  f.State:SetPoint("TOPLEFT", f.Title, "BOTTOMLEFT", 0, -6)
+  f.State:SetPoint("RIGHT", -PAD, 0)
+  f.State:SetJustifyH("LEFT")
+  f.State:SetWordWrap(true)
 
   -- the own reserves ----------------------------------------------------------------------------------
-  local mineTitle = W.Text(frame, "GameFontNormal", L.RES_MINE)
-  mineTitle:SetPoint("TOPLEFT", PAD, -64)
-  frame.MineCount = W.Text(frame, "GameFontDisableSmall")
-  frame.MineCount:SetPoint("LEFT", mineTitle, "RIGHT", 8, 0)
-  frame.Mine = {}
+  local mineTitle = W.Text(f, "GameFontNormal", L.RES_MINE)
+  mineTitle:SetPoint("TOPLEFT", PAD, -84)
+  f.MineCount = W.Text(f, "GameFontDisableSmall")
+  f.MineCount:SetPoint("LEFT", mineTitle, "RIGHT", 8, 0)
+  f.Mine = {}
   for i = 1, 5 do
-    local row = ns.CreateFrame("Frame", nil, frame)
+    local row = ns.CreateFrame("Frame", nil, f)
     row:SetHeight(20)
-    row:SetPoint("TOPLEFT", PAD, -84 - (i - 1) * 22)
+    row:SetPoint("TOPLEFT", PAD, -104 - (i - 1) * 22)
     row:SetPoint("RIGHT", -PAD, 0)
     row:EnableMouse(true)
     row.Link = W.Text(row, "GameFontHighlightSmall")
@@ -94,46 +72,46 @@ local function Build()
     W.Tooltip(row.Remove, L.RES_REMOVE)
     row:SetScript("OnEnter", function(self) ItemTooltip(self, self.link) end)
     row:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    frame.Mine[i] = row
+    f.Mine[i] = row
   end
 
   -- adding: an item link into the box (shift-click), then Enter or the button
-  frame.Input = W.EditBox(frame, 300)
-  frame.Input:SetPoint("TOPLEFT", PAD + 6, -200)
-  frame.Input.Hint = W.Text(frame.Input, "GameFontDisableSmall", L.RES_INPUT_HINT)
-  frame.Input.Hint:SetPoint("LEFT", 2, 0)
-  frame.Input.Hint:SetPoint("RIGHT", -2, 0)
-  frame.Input.Hint:SetWordWrap(false)
-  frame.Input:HookScript("OnTextChanged", function(self) self.Hint:SetShown((self:GetText() or "") == "") end)
+  f.Input = W.EditBox(f, 300)
+  f.Input:SetPoint("TOPLEFT", PAD + 6, -220)
+  f.Input.Hint = W.Text(f.Input, "GameFontDisableSmall", L.RES_INPUT_HINT)
+  f.Input.Hint:SetPoint("LEFT", 2, 0)
+  f.Input.Hint:SetPoint("RIGHT", -2, 0)
+  f.Input.Hint:SetWordWrap(false)
+  f.Input:HookScript("OnTextChanged", function(self) self.Hint:SetShown((self:GetText() or "") == "") end)
   local function Add()
-    local text = frame.Input:GetText() or ""
+    local text = f.Input:GetText() or ""
     local link = text:match("|H(item:[%d:%-]+)|h") or text
     local ok, why = GS.Add(link)
     if ok then
-      frame.Input:SetText("")
-      frame.Input:ClearFocus()
+      f.Input:SetText("")
+      f.Input:ClearFocus()
     end
     Say(ok, why)
   end
-  frame.Input:SetScript("OnEnterPressed", Add)
-  frame.Add = W.Button(frame, L.RES_ADD, Add, 100, { small = true })
-  frame.Add:SetPoint("LEFT", frame.Input, "RIGHT", 8, 0)
+  f.Input:SetScript("OnEnterPressed", Add)
+  f.Add = W.Button(f, L.RES_ADD, Add, 100, { small = true })
+  f.Add:SetPoint("LEFT", f.Input, "RIGHT", 8, 0)
   -- a shift-click on an item puts its link into the box while the box has the focus
   if rawget(_G, "ChatEdit_InsertLink") then
     hooksecurefunc("ChatEdit_InsertLink", function(link)
-      if frame:IsShown() and type(link) == "string" and link:find("item:", 1, true) then
-        if frame.Input:HasFocus() then frame.Input:SetText(link) end
-        if frame.HardItem and frame.HardItem:HasFocus() then frame.HardItem:SetText(link) end
+      if f:IsVisible() and type(link) == "string" and link:find("item:", 1, true) then
+        if f.Input:HasFocus() then f.Input:SetText(link) end
+        if f.HardItem and f.HardItem:HasFocus() then f.HardItem:SetText(link) end
       end
     end)
   end
 
   -- all reserves of the raid ---------------------------------------------------------------------------
-  local allTitle = W.Text(frame, "GameFontNormal", L.RES_ALL)
-  allTitle:SetPoint("TOPLEFT", PAD, -350)
-  frame.AllCount = W.Text(frame, "GameFontDisableSmall")
-  frame.AllCount:SetPoint("LEFT", allTitle, "RIGHT", 8, 0)
-  frame.All = W.ScrollList(frame, 20, function(row)
+  local allTitle = W.Text(f, "GameFontNormal", L.RES_ALL)
+  allTitle:SetPoint("TOPLEFT", PAD, -376)
+  f.AllCount = W.Text(f, "GameFontDisableSmall")
+  f.AllCount:SetPoint("LEFT", allTitle, "RIGHT", 8, 0)
+  f.All = W.ScrollList(f, 20, function(row)
     row:EnableMouse(true)
     row.Link = W.Text(row, "GameFontHighlightSmall")
     row.Link:SetPoint("LEFT", 4, 0)
@@ -163,18 +141,18 @@ local function Build()
     row.Link:SetText(entry.link)
     row.Names:SetText(#names .. "x  " .. table.concat(names, ", "))
   end)
-  frame.All:Place(PAD - 4, -370, -PAD, 112)
-  frame.Empty = W.Text(frame, "GameFontDisableSmall", L.RES_NONE_YET)
-  frame.Empty:SetPoint("TOPLEFT", PAD, -376)
+  f.All:Place(PAD - 4, -396, -PAD, 112)
+  f.Empty = W.Text(f, "GameFontDisableSmall", L.RES_NONE_YET)
+  f.Empty:SetPoint("TOPLEFT", PAD, -402)
 
   -- the hard reserves: the item, who it goes to (the host: X takes it away)
-  local hardTitle = W.Text(frame, "GameFontNormal", L.RES_HARD)
-  hardTitle:SetPoint("TOPLEFT", PAD, -236)
-  frame.Hard = {}
+  local hardTitle = W.Text(f, "GameFontNormal", L.RES_HARD)
+  hardTitle:SetPoint("TOPLEFT", PAD, -256)
+  f.Hard = {}
   for i = 1, 4 do
-    local row = ns.CreateFrame("Frame", nil, frame)
+    local row = ns.CreateFrame("Frame", nil, f)
     row:SetHeight(20)
-    row:SetPoint("TOPLEFT", PAD, -256 - (i - 1) * 22)
+    row:SetPoint("TOPLEFT", PAD, -276 - (i - 1) * 22)
     row:SetPoint("RIGHT", -PAD, 0)
     row:EnableMouse(true)
     row.Link = W.Text(row, "GameFontHighlightSmall")
@@ -193,55 +171,55 @@ local function Build()
     row.Remove:SetPoint("RIGHT", 0, 0)
     row:SetScript("OnEnter", function(self) ItemTooltip(self, self.link) end)
     row:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    frame.Hard[i] = row
+    f.Hard[i] = row
   end
-  frame.HardNone = W.Text(frame, "GameFontDisableSmall", L.RES_HARD_NONE)
-  frame.HardNone:SetPoint("TOPLEFT", PAD + 4, -260)
+  f.HardNone = W.Text(f, "GameFontDisableSmall", L.RES_HARD_NONE)
+  f.HardNone:SetPoint("TOPLEFT", PAD + 4, -280)
 
   -- the host adds one: an item (shift-click) and a name (or the target)
-  frame.HardItem = W.EditBox(frame, 190)
-  frame.HardItem:SetPoint("BOTTOMLEFT", PAD + 6, 82)
-  frame.HardItem.Hint = W.Text(frame.HardItem, "GameFontDisableSmall", L.RES_INPUT_HINT)
-  frame.HardItem.Hint:SetPoint("LEFT", 2, 0)
-  frame.HardItem.Hint:SetPoint("RIGHT", -2, 0)
-  frame.HardItem.Hint:SetWordWrap(false)
-  frame.HardItem:HookScript("OnTextChanged", function(self) self.Hint:SetShown((self:GetText() or "") == "") end)
-  frame.HardName = W.EditBox(frame, 110)
-  frame.HardName:SetPoint("LEFT", frame.HardItem, "RIGHT", 8, 0)
-  frame.HardName.Hint = W.Text(frame.HardName, "GameFontDisableSmall", L.RES_HARD_NAME)
-  frame.HardName.Hint:SetPoint("LEFT", 2, 0)
-  frame.HardName:HookScript("OnTextChanged", function(self) self.Hint:SetShown((self:GetText() or "") == "") end)
-  frame.HardAdd = W.Button(frame, L.RES_HARD_ADD, function()
-    local name = frame.HardName:GetText() or ""
+  f.HardItem = W.EditBox(f, 190)
+  f.HardItem:SetPoint("BOTTOMLEFT", PAD + 6, 82)
+  f.HardItem.Hint = W.Text(f.HardItem, "GameFontDisableSmall", L.RES_INPUT_HINT)
+  f.HardItem.Hint:SetPoint("LEFT", 2, 0)
+  f.HardItem.Hint:SetPoint("RIGHT", -2, 0)
+  f.HardItem.Hint:SetWordWrap(false)
+  f.HardItem:HookScript("OnTextChanged", function(self) self.Hint:SetShown((self:GetText() or "") == "") end)
+  f.HardName = W.EditBox(f, 110)
+  f.HardName:SetPoint("LEFT", f.HardItem, "RIGHT", 8, 0)
+  f.HardName.Hint = W.Text(f.HardName, "GameFontDisableSmall", L.RES_HARD_NAME)
+  f.HardName.Hint:SetPoint("LEFT", 2, 0)
+  f.HardName:HookScript("OnTextChanged", function(self) self.Hint:SetShown((self:GetText() or "") == "") end)
+  f.HardAdd = W.Button(f, L.RES_HARD_ADD, function()
+    local name = f.HardName:GetText() or ""
     if name == "" and UnitExists("target") and UnitIsPlayer("target") then name = UnitName("target") end
-    local ok, why = ns.GameSR.SetHard(frame.HardItem:GetText() or "", name ~= "" and name or "")
+    local ok, why = ns.GameSR.SetHard(f.HardItem:GetText() or "", name ~= "" and name or "")
     if ok then
-      frame.HardItem:SetText("")
-      frame.HardName:SetText("")
-      frame.HardItem:ClearFocus()
-      frame.HardName:ClearFocus()
+      f.HardItem:SetText("")
+      f.HardName:SetText("")
+      f.HardItem:ClearFocus()
+      f.HardName:ClearFocus()
     end
     Say(ok, why)
   end, 60, { small = true })
-  frame.HardAdd:SetPoint("LEFT", frame.HardName, "RIGHT", 6, 0)
-  W.Tooltip(frame.HardAdd, L.RES_HARD_ADD, L.RES_HARD_TIP)
+  f.HardAdd:SetPoint("LEFT", f.HardName, "RIGHT", 6, 0)
+  W.Tooltip(f.HardAdd, L.RES_HARD_ADD, L.RES_HARD_TIP)
 
   -- the host (officers) --------------------------------------------------------------------------------
-  frame.HostLine = frame:CreateTexture(nil, "ARTWORK")
-  frame.HostLine:SetColorTexture(W.GOLD[1], W.GOLD[2], W.GOLD[3], 0.3)
-  frame.HostLine:SetHeight(1)
-  frame.HostLine:SetPoint("BOTTOMLEFT", PAD, 108)
-  frame.HostLine:SetPoint("BOTTOMRIGHT", -PAD, 108)
-  frame.Label = W.EditBox(frame, 190)
-  frame.Label:SetPoint("BOTTOMLEFT", PAD + 6, 46)
-  frame.Label:SetMaxLetters(60)
-  frame.Label.Hint = W.Text(frame.Label, "GameFontDisableSmall", L.RES_LABEL_HINT)
-  frame.Label.Hint:SetPoint("LEFT", 2, 0)
-  frame.Label:HookScript("OnTextChanged", function(self) self.Hint:SetShown((self:GetText() or "") == "") end)
-  frame.Start = W.Button(frame, L.RES_START, function()
+  f.HostLine = f:CreateTexture(nil, "ARTWORK")
+  f.HostLine:SetColorTexture(W.GOLD[1], W.GOLD[2], W.GOLD[3], 0.3)
+  f.HostLine:SetHeight(1)
+  f.HostLine:SetPoint("BOTTOMLEFT", PAD, 108)
+  f.HostLine:SetPoint("BOTTOMRIGHT", -PAD, 108)
+  f.Label = W.EditBox(f, 190)
+  f.Label:SetPoint("BOTTOMLEFT", PAD + 6, 46)
+  f.Label:SetMaxLetters(60)
+  f.Label.Hint = W.Text(f.Label, "GameFontDisableSmall", L.RES_LABEL_HINT)
+  f.Label.Hint:SetPoint("LEFT", 2, 0)
+  f.Label:HookScript("OnTextChanged", function(self) self.Hint:SetShown((self:GetText() or "") == "") end)
+  f.Start = W.Button(f, L.RES_START, function()
     local function Go()
-      Say(GS.Start(frame.Label:GetText() or ""))
-      frame.Label:ClearFocus()
+      Say(GS.Start(f.Label:GetText() or ""))
+      f.Label:ClearFocus()
     end
     if GS.State() then
       UI.Confirm(L.RES_RESTART_CONFIRM, { run = Go }, L.RES_START, true)
@@ -249,32 +227,73 @@ local function Build()
       Go()
     end
   end, 120, { small = true })
-  frame.Start:SetPoint("LEFT", frame.Label, "RIGHT", 8, 0)
-  W.Tooltip(frame.Start, L.RES_START, L.RES_START_TIP)
-  frame.Lock = W.Button(frame, L.RES_LOCK, function()
+  f.Start:SetPoint("LEFT", f.Label, "RIGHT", 8, 0)
+  W.Tooltip(f.Start, L.RES_START, L.RES_START_TIP)
+  f.Lock = W.Button(f, L.RES_LOCK, function()
     local s = GS.State()
     if s then Say(GS.SetOpen(not s.open)) end
   end, 120, { small = true })
-  frame.Lock:SetPoint("BOTTOMLEFT", PAD, 14)
-  W.Tooltip(frame.Lock, L.RES_LOCK, L.RES_LOCK_TIP)
-  frame.Post = W.Button(frame, L.RES_POST, function() SR.Post() end, 120, { small = true })
-  frame.Post:SetPoint("LEFT", frame.Lock, "RIGHT", 6, 0)
-  W.Tooltip(frame.Post, L.RES_POST, L.RES_POST_TIP)
-  frame.End = W.Button(frame, "|cffff5a4a" .. L.RES_END .. "|r", function()
+  f.Lock:SetPoint("BOTTOMLEFT", PAD, 14)
+  W.Tooltip(f.Lock, L.RES_LOCK, L.RES_LOCK_TIP)
+  f.Post = W.Button(f, L.RES_POST, function() SR.Post() end, 120, { small = true })
+  f.Post:SetPoint("LEFT", f.Lock, "RIGHT", 6, 0)
+  W.Tooltip(f.Post, L.RES_POST, L.RES_POST_TIP)
+  f.End = W.Button(f, "|cffff5a4a" .. L.RES_END .. "|r", function()
     UI.Confirm(L.RES_END_CONFIRM, { run = function() GS.End() end }, L.RES_END, true)
   end, 120, { small = true })
-  frame.End:SetPoint("LEFT", frame.Post, "RIGHT", 6, 0)
-  frame.Off = W.Text(frame, "GameFontDisableSmall")
-  frame.Off:SetPoint("BOTTOMLEFT", PAD, 20)
-  frame.Off:SetPoint("RIGHT", -PAD, 0)
-  frame.Off:SetJustifyH("LEFT")
-  frame.Off:SetWordWrap(true)
+  f.End:SetPoint("LEFT", f.Post, "RIGHT", 6, 0)
+  f.Off = W.Text(f, "GameFontDisableSmall")
+  f.Off:SetPoint("BOTTOMLEFT", PAD, 20)
+  f.Off:SetPoint("RIGHT", -PAD, 0)
+  f.Off:SetJustifyH("LEFT")
+  f.Off:SetWordWrap(true)
 
-  frame:SetScript("OnShow", function(self)
+end
+
+-- the window of its own
+local function Build()
+  local f = W.Box(UIParent, 0.06, 0.92)
+  f:SetFrameStrata("HIGH")
+  f:SetToplevel(true)
+  f:SetSize(WIDTH, HEIGHT)
+  f:SetClampedToScreen(true)
+  f:EnableMouse(true)
+  f:SetMovable(true)
+  f:RegisterForDrag("LeftButton")
+  f:SetScript("OnDragStart", f.StartMoving)
+  f:SetScript("OnDragStop", function(self)
+    self:StopMovingOrSizing()
+    local point, _, relPoint, x, y = self:GetPoint(1)
+    ns.Settings().srPoint = { point, relPoint, x, y }
+  end)
+  local saved = ns.Settings().srPoint
+  if type(saved) == "table" and saved[1] then
+    f:SetPoint(saved[1], UIParent, saved[2], saved[3], saved[4])
+  else
+    f:SetPoint("CENTER", 220, 40)
+  end
+  local close = ns.CreateFrame("Button", nil, f, "UIPanelCloseButton")
+  close:SetPoint("TOPRIGHT", 2, 2)
+  _G.UnbrokenGMSoftRes = f
+  tinsert(UISpecialFrames, "UnbrokenGMSoftRes")
+  popup = f
+  BuildContent(f)
+  f:SetScript("OnShow", function(self)
     self:Raise()
     SR.Refresh()
   end)
-  frame:Hide()
+  f:Hide()
+end
+
+-- the tab of the main window (with the guild on soft reserves, in the DKP tab's place)
+local function BuildTab(panel)
+  local v = ns.CreateFrame("Frame", nil, panel)
+  v:SetPoint("TOPLEFT", 0, -2)
+  v:SetPoint("BOTTOMRIGHT", 0, 0)
+  tabView = v
+  BuildContent(v)
+  v:SetScript("OnShow", function() SR.Refresh() end)
+  return { Refresh = function() SR.Refresh() end }
 end
 
 -- The reserves into the raid chat, one line per item (the host)
@@ -289,8 +308,7 @@ function SR.Post()
   end
 end
 
-function SR.Refresh()
-  if not frame or not frame:IsShown() then return end
+local function Fill()
   local L = ns.L
   local GS = ns.GameSR
   local s = GS.State()
@@ -370,14 +388,25 @@ function SR.Refresh()
   frame.Off:SetText(enabled and L.RES_WHISPER_INFO or L.RES_DISABLED)
 end
 
+function SR.Refresh()
+  for _, v in ipairs({ popup or false, tabView or false }) do
+    if v and v:IsVisible() then
+      frame = v
+      Fill()
+    end
+  end
+end
+
 function SR.Show()
-  if not frame then Build() end
-  frame:Show()
+  if not popup then Build() end
+  popup:Show()
 end
 
 function SR.Toggle()
-  if frame and frame:IsShown() then frame:Hide() else SR.Show() end
+  if popup and popup:IsShown() then popup:Hide() else SR.Show() end
 end
+
+UI.RegisterTab("reserves", 10.51, "TAB_RESERVES", BuildTab, nil, function() return ns.GameSR.Enabled() end)
 
 ns.On("SOFTRES", function() SR.Refresh() end)
 ns.On("DKP", function() SR.Refresh() end)

@@ -430,6 +430,7 @@ local function BuildLootMaster()
 
   -- row 3: the price and the one obvious button: to the winner. Someone else: on purpose, twice.
   local priceLabel = W.Text(lm, "GameFontNormalSmall", L.DKP_PRICE)
+  lm.PriceLabel = priceLabel
   priceLabel:SetPoint("BOTTOMLEFT", 12, 20)
   lm.Price = W.EditBox(lm, 44, true)
   lm.Price:SetPoint("LEFT", priceLabel, "RIGHT", 10, 0)
@@ -517,7 +518,7 @@ local function Candidates(s)
       if tied[ns.Names.Key(roll.name)] then notes[#notes + 1] = "|cffffd100" .. L.DKP_TIE .. "|r" end
       if roll.by == "lm" then notes[#notes + 1] = L.DKP_ROLLED_BY_LM end
       if (roll.count or 1) > 1 then notes[#notes + 1] = "|cffff9a5a" .. L.DKP_ROLLED_N:format(roll.count) .. "|r" end
-      notes[#notes + 1] = L.DKP_HAS:format(G.Balance(roll.name))
+      if not s.sr then notes[#notes + 1] = L.DKP_HAS:format(G.Balance(roll.name)) end -- (soft reserves: no DKP)
       list[#list + 1] = { name = roll.name, value = L["DKP_" .. roll.kind:upper()] .. " " .. roll.value,
         extra = table.concat(notes, "  "), tied = tied[ns.Names.Key(roll.name)] }
     end
@@ -541,7 +542,12 @@ function LM.Refresh()
   local s = G.session
   lm.Channel:SetText(L.DKP_CHANNEL_SHORT:format(L[CHANNEL_LABELS[ns.Settings().dkpChannel or "auto"] or "DKP_CHANNEL_AUTO"]))
   lm.Countdown:SetText(ns.Settings().dkpTicks == false and L.DKP_COUNTDOWN_OFF or L.DKP_COUNTDOWN_ON)
-  lm.Reserves:SetShown(ns.GameSR.Enabled())
+  -- soft reserves: no DKP standings button, the reserves button in its place
+  local srMode = ns.GameSR.Enabled()
+  lm.Reserves:SetShown(srMode)
+  lm.Standings:SetShown(not srMode)
+  lm.Reserves:ClearAllPoints()
+  lm.Reserves:SetPoint("RIGHT", srMode and lm.Channel or lm.Standings, "LEFT", -4, 0)
 
   -- the items
   local items = G.LootList()
@@ -637,8 +643,12 @@ function LM.Refresh()
     for i, name in ipairs(tie) do names[i] = Colored(name) end
     lm.State:SetText(L.DKP_STATE_TIE:format(table.concat(names, ", "), s.result.value))
   elseif s.closed then
-    lm.State:SetText(winner and L.DKP_STATE_WINNER:format(Colored(winner.name), winner.amount or (s.result and s.result.value) or 0)
-      or L.DKP_STATE_CLOSED)
+    if winner and s.sr == "hr" then
+      lm.State:SetText(L.RES_STATE_HARD:format(Colored(winner.name)))
+    else
+      lm.State:SetText(winner and L.DKP_STATE_WINNER:format(Colored(winner.name), winner.amount or (s.result and s.result.value) or 0)
+        or L.DKP_STATE_CLOSED)
+    end
   else
     local text = (s.mode == "bid" and L.DKP_STATE_BID or L.DKP_STATE_ROLL):format(TimeLeft(s.ends))
     if s.only then
@@ -671,6 +681,9 @@ function LM.Refresh()
     end
   end
   lm.Price:SetEnabled(running)
+  -- soft reserves: items cost nothing, the price stays 0 and out of sight
+  lm.Price:SetShown(not s.sr)
+  lm.PriceLabel:SetShown(not s.sr)
   local price = tonumber(lm.Price:GetText()) or 0
   lm.Assign:SetShown(running)
   if running then
@@ -684,10 +697,15 @@ function LM.Refresh()
     else
       lm.Assign:SetEnabled(true)
       if override then
-        lm.Assign:SetText(Armed(lm.Assign) and ("|cffff5a4a" .. L.DKP_ASSIGN_SURE:format(override.name, price) .. "|r")
-          or ("|cffff9a5a" .. L.DKP_ASSIGN_OTHER:format(override.name, price) .. "|r"))
+        if s.sr then
+          lm.Assign:SetText(Armed(lm.Assign) and ("|cffff5a4a" .. L.RES_ASSIGN_SURE:format(override.name) .. "|r")
+            or ("|cffff9a5a" .. L.RES_ASSIGN_OTHER:format(override.name) .. "|r"))
+        else
+          lm.Assign:SetText(Armed(lm.Assign) and ("|cffff5a4a" .. L.DKP_ASSIGN_SURE:format(override.name, price) .. "|r")
+            or ("|cffff9a5a" .. L.DKP_ASSIGN_OTHER:format(override.name, price) .. "|r"))
+        end
       else
-        lm.Assign:SetText(L.DKP_ASSIGN_WINNER:format(target.name, price))
+        lm.Assign:SetText(s.sr and L.RES_ASSIGN_WINNER:format(target.name) or L.DKP_ASSIGN_WINNER:format(target.name, price))
       end
     end
   end
