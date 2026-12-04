@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.7 (2026-12-04)
+
+- Tab bar: with EllesmereUI's flat tabs they sit side by side again instead of overlapping (Blizzard's tab art keeps its usual overlap).
+
 ## 1.5.6 (2026-12-04)
 
 - Main & alts: one main, n alts – the list shows it as two parts, "Main" (exactly one) and "Alts (n)"; the heading says "Name: 1 main, n alts".
