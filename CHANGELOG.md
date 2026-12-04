@@ -1,6 +1,5 @@
 # Changelog
 
-
 ## 1.5.5 (2026-12-04)
 
 - Main & alts as one list: all characters of the player, the main on top marked "Main", every other one its alt.
@@ -16,6 +15,7 @@
 - The input box says why it is greyed out (locked, all reserves used).
 - Loot master: one tag per item – "HR » name", "SR (n): names" or "not reserved" – plus who reserved but is not here. The button says what happens: "Give", "Roll among SR" or "Free roll".
 - Roll window: a reserver roll has one "Roll" button and "You reserved it: roll!"; a free roll in soft reserve mode is titled as such.
+
 ## 1.5.3 (2026-12-04)
 
 - Soft and hard reserves gone over:
