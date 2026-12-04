@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.9 (2026-12-04)
+
+- Recipes: enchants are sorted by the slot they go on (boots, bracer, gloves, chest, cloak, shield, weapon, two-hand weapon), not under "Other". Read from the recipe's name (English and German).
+- Recipes: the slot groups open and close with a click on their heading (+ / -); right-click a heading to open or close all. Closed groups stay closed.
+- Recipes: new "All slots" menu next to the category, to show one slot only.
+
 ## 1.4.8 (2026-12-04)
 
 - Dashboard as the first tab of the main window (the book in the title bar opens it). It fills the window and grows with it:

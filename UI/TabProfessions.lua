@@ -226,9 +226,37 @@ local function GlobalText(key, fallback)
   local text = rawget(_G, key)
   return type(text) == "string" and text ~= "" and text or fallback
 end
-local function SlotGroup(row)
+-- Enchants make no item: the slot is in their name ("Enchant Boots - Agility", "Stiefel verzaubern -
+-- Beweglichkeit"). Words of the name (English, German) and the slot; the first found wins.
+local ENCHANT_SLOTS = {
+  { "2h", "INVTYPE_2HWEAPON" }, { "zweihand", "INVTYPE_2HWEAPON" },
+  { "boots", "INVTYPE_FEET" }, { "stiefel", "INVTYPE_FEET" },
+  { "bracer", "INVTYPE_WRIST" }, { "armschiene", "INVTYPE_WRIST" },
+  { "gloves", "INVTYPE_HAND" }, { "handschuh", "INVTYPE_HAND" },
+  { "chest", "INVTYPE_CHEST" }, { "brust", "INVTYPE_CHEST" },
+  { "cloak", "INVTYPE_CLOAK" }, { "umhang", "INVTYPE_CLOAK" },
+  { "shield", "INVTYPE_SHIELD" }, { "schild", "INVTYPE_SHIELD" },
+  { "weapon", "INVTYPE_WEAPON" }, { "waffe", "INVTYPE_WEAPON" },
+}
+local function EnchantSlot(row)
+  local name = row.lower or (type(row.name) == "string" and row.name:lower())
+  if type(name) ~= "string" or not (name:find("enchant", 1, true) or name:find("verzauber", 1, true)) then return nil end
+  for _, pair in ipairs(ENCHANT_SLOTS) do
+    if name:find(pair[1], 1, true) then
+      if pair[2] == "INVTYPE_2HWEAPON" then return 14.5, GlobalText("INVTYPE_2HWEAPON", "Two-Hand") end
+      local slot = SLOT_GROUPS[pair[2]]
+      return slot[1], GlobalText(slot[2], slot[2])
+    end
+  end
+  return nil
+end
+local function SlotGroupOf(row)
   local id = row.d and row.d.i
-  if type(id) ~= "number" then return 100, ns.L.RDB_GROUP_OTHER end
+  if type(id) ~= "number" then
+    local order, label = EnchantSlot(row)
+    if order then return order, label end
+    return 100, ns.L.RDB_GROUP_OTHER
+  end
   local instant = (C_Item and rawget(C_Item, "GetItemInfoInstant")) or rawget(_G, "GetItemInfoInstant")
   local ok, _, itemType, _, equipLoc = false, nil, nil, nil, nil
   if instant then ok, _, itemType, _, equipLoc = pcall(instant, id) end
@@ -238,8 +266,20 @@ local function SlotGroup(row)
   if type(itemType) == "string" and itemType ~= "" then return 50, itemType end
   return 100, ns.L.RDB_GROUP_OTHER
 end
+local function SlotGroup(row)
+  if not row.slotLabel then row.slotOrder, row.slotLabel = SlotGroupOf(row) end
+  return row.slotOrder, row.slotLabel
+end
 
--- The rows with a heading before each slot (kept in their order within it); none with a single group
+-- The groups closed by a click on their heading (by name, kept over sessions)
+local function Closed()
+  local settings = ns.Settings()
+  if type(settings.recipeClosed) ~= "table" then settings.recipeClosed = {} end
+  return settings.recipeClosed
+end
+
+-- The rows with a heading before each slot (kept in their order within it), the rows of a closed group
+-- left out; none with a single group. Also the groups: { { order, label, count }, ... }
 local function Grouped(rows)
   local groups, byLabel = {}, {}
   for _, row in ipairs(rows) do
@@ -252,17 +292,20 @@ local function Grouped(rows)
     end
     group.rows[#group.rows + 1] = row
   end
-  if #groups < 2 then return rows end
   table.sort(groups, function(a, b)
     if a.order ~= b.order then return a.order < b.order end
     return a.label < b.label
   end)
+  if #groups < 2 then return rows, groups end
+  local closed = Closed()
   local out = {}
   for _, group in ipairs(groups) do
-    out[#out + 1] = { header = group.label, count = #group.rows }
-    for _, row in ipairs(group.rows) do out[#out + 1] = row end
+    out[#out + 1] = { header = group.label, count = #group.rows, closed = closed[group.label] == true }
+    if not closed[group.label] then
+      for _, row in ipairs(group.rows) do out[#out + 1] = row end
+    end
   end
-  return out
+  return out, groups
 end
 
 local function RecipeTooltip(owner, row, anchor)
@@ -545,6 +588,22 @@ local function Build(panel)
   end, 120, 170)
   view.Category:SetPoint("LEFT", filter, "RIGHT", 8, 0)
 
+  -- the slot (the groups of the list): all, or one
+  view.Slot = W.MenuButton(filterRow, L.RDB_SLOT_ALL, function()
+    local items = { { text = L.RDB_SLOT_ALL, checked = view.slot == nil, onClick = function()
+      view.slot = nil
+      view:Refresh()
+    end } }
+    for _, g in ipairs(view.slots or {}) do
+      items[#items + 1] = { text = g.label .. "  |cff999999" .. #g.rows .. "|r", checked = view.slot == g.label, onClick = function()
+        view.slot = g.label
+        view:Refresh()
+      end }
+    end
+    return items
+  end, 120, 170)
+  view.Slot:SetPoint("LEFT", view.Category, "RIGHT", 8, 0)
+
   view.Show = W.Segmented(filterRow, {
     { value = "all", text = L.RDB_SHOW_ALL }, { value = "online", text = L.RDB_SHOW_ONLINE },
     { value = "missing", text = L.RDB_SHOW_MISSING },
@@ -689,12 +748,40 @@ local function Build(panel)
     row.Crafters:SetWordWrap(false)
     PlaceRecipeRow(row, true)
     row:SetScript("OnEnter", function(self)
-      if self.item then RecipeTooltip(self, self.item) end
+      if self.item then
+        RecipeTooltip(self, self.item)
+      elseif self.header then
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(self.header)
+        GameTooltip:AddLine(L.RDB_GROUP_TIP, 1, 1, 1, true)
+        GameTooltip:Show()
+      end
     end)
     row:SetScript("OnLeave", function() GameTooltip:Hide() end)
     row:SetScript("OnMouseUp", function(self, button)
       local item = self.item
-      if not item then return end
+      if not item then
+        -- a group heading: open or close it; right-click: all at once
+        local label = self.header
+        if not label then return end
+        local closed = Closed()
+        if button == "RightButton" then
+          W.OpenMenu(self, {
+            { text = L.RDB_GROUPS_OPEN, onClick = function()
+              for _, g in ipairs(view.slots or {}) do closed[g.label] = nil end
+              view:Refresh()
+            end },
+            { text = L.RDB_GROUPS_CLOSE, onClick = function()
+              for _, g in ipairs(view.slots or {}) do closed[g.label] = true end
+              view:Refresh()
+            end },
+          }, 180)
+        else
+          closed[label] = not closed[label] or nil
+          view:Refresh()
+        end
+        return
+      end
       if IsShiftKeyDown() then
         InsertRecipeLink(item.e.spellID)
       elseif button == "RightButton" then
@@ -709,13 +796,15 @@ local function Build(panel)
     -- a slot heading: its name and count, nothing to click
     local isHeader = item.header ~= nil
     for _, part in ipairs({ row.Icon, row.Skill, row.Crafters }) do part:SetShown(not isHeader) end
+    row.header = item.header
     if isHeader then
       row.item = nil
       row.Selected:Hide()
       row.Badge:Hide()
       row.Dot:Hide()
       for _, icon in ipairs(row.Reagents) do icon:Hide(); icon.Count:Hide() end
-      row.Name:SetText("|cffffd100" .. item.header .. "|r  " .. MUTED .. item.count .. "|r")
+      local sign = item.closed and "Interface\Buttons\UI-PlusButton-Up" or "Interface\Buttons\UI-MinusButton-Up"
+      row.Name:SetText("|T" .. sign .. ":14:14|t |cffffd100" .. item.header .. "|r  " .. MUTED .. item.count .. "|r")
       return
     end
     row.item = item
@@ -1268,7 +1357,7 @@ local function Build(panel)
 
   local function ShowFilters(kind)
     view.FilterRow:SetShown(kind ~= nil)
-    for _, part in ipairs({ view.Filter, view.Category, view.Show }) do part:SetShown(kind == "recipes") end
+    for _, part in ipairs({ view.Filter, view.Category, view.Slot, view.Show }) do part:SetShown(kind == "recipes") end
     view.MemberFilter:SetShown(kind == "members")
     PlaceMain(kind ~= nil)
   end
@@ -1314,7 +1403,7 @@ local function Build(panel)
     self.Show:SetValue(self.show)
 
     local query = ns.Search.Normalize(self.dbQuery)
-    local rows, known, online = {}, 0, 0
+    local rows, base, known, online = {}, {}, 0, 0
     for _, row in ipairs(all) do
       local e = row.e
       if not e.missing then
@@ -1327,12 +1416,26 @@ local function Build(panel)
       else keep = not e.missing end
       if keep and self.category and not (row.d and row.d.c == self.category) then keep = false end
       if keep and not Matches(row, query) then keep = false end
+      if keep then base[#base + 1] = row end -- (for the slot menu)
+      if keep and self.slot and select(2, SlotGroup(row)) ~= self.slot then keep = false end
       if keep then rows[#rows + 1] = row end
     end
     SortRows(rows, self.sort, self.desc)
     ProfessionHeader(group, L.RDB_COUNT_ONLINE:format(known, online))
     local selected = PickRecipe(rows)
-    self.DB:SetItems(Grouped(rows))
+    self.DB:SetItems((Grouped(rows)))
+    -- the slots of the profession, for the slot menu
+    local _, slots = Grouped(base)
+    self.slots = slots
+    if self.slot then
+      local found = false
+      for _, g in ipairs(slots) do if g.label == self.slot then found = true end end
+      if not found then self.slot = nil end
+    end
+    self.Slot:SetShown(#slots > 1)
+    self.Slot:ClearAllPoints()
+    self.Slot:SetPoint("LEFT", self.Category:IsShown() and self.Category or self.Filter, "RIGHT", 8, 0)
+    self.Slot:SetText(self.slot and L.RDB_SLOT:format(self.slot) or L.RDB_SLOT_ALL)
     if known == 0 and not anyMissing then
       self.Empty:SetText(L.RDB_NONE)
     elseif self.show == "missing" and #rows == 0 then
