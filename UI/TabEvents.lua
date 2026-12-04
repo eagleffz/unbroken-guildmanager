@@ -104,9 +104,9 @@ local function Dungeons()
     if type(name) == "string" and name ~= "" and not name:match("^#") then
       local icon, cropped = nil, nil
       if UI.DungeonIcon then icon, cropped = UI.DungeonIcon(def) end
-      -- (Upper Blackrock Spire: a raid of ten on Forever, in the raid list)
+      -- (Upper Blackrock Spire: in the dungeon list, but a group of ten on Forever, see Needs)
       list[#list + 1] = { key = def.key, name = name, lower = ns.Names.Lower(name), min = def.min, max = def.max,
-        raid = def.raid == true or def.key == "ubrs", icon = icon, cropped = cropped }
+        raid = def.raid == true, icon = icon, cropped = cropped }
     end
   end
   if #list > 0 then dungeonList = list end
@@ -131,6 +131,7 @@ end
 
 local function DungeonLevels(dungeon)
   if dungeon.raid or not dungeon.min then return ns.L.EV_TYPE_RAID end
+  if dungeon.key == "ubrs" then return ns.L.EV_UBRS_SIZE end -- a group of ten on Forever (Needs)
   return ns.L.FAME_DUNGEON_LEVEL:format(dungeon.min, dungeon.max)
 end
 

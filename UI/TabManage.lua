@@ -228,7 +228,7 @@ local function Build(panel)
   local n = 0
   for _, def in ipairs(ns.Stats.ALL_DUNGEONS or ns.Stats.DUNGEONS or {}) do
     local name = UI.DungeonTitle and UI.DungeonTitle(def)
-    if (def.raid or def.key == "ubrs") and type(name) == "string" and name ~= "" and not name:match("^#") then
+    if def.raid and type(name) == "string" and name ~= "" and not name:match("^#") then
       local check = ns.Skin.Apply("Checkbox", ns.CreateFrame("CheckButton", nil, fields, "UICheckButtonTemplate"))
       check:SetSize(22, 22)
       check:SetPoint("TOPLEFT", raidsInfo, "BOTTOMLEFT", (n % 2) * 200 - 2, -8 - math.floor(n / 2) * 24)

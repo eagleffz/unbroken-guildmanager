@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.7 (2026-12-04)
+
+- Events: Upper Blackrock Spire is in the dungeon list again (not under raids), marked "10 players (raid)" instead of the level range. Signing up still asks for 2 tanks, 2 healers and 6 damage dealers.
+- Management: UBRS is no longer among the raids to show or hide in the event planner.
+
 ## 1.4.6 (2026-12-04)
 
 - Officers' message board moved to the Management tab (own box on the right): type a message (up to 300 characters), post it with Enter or "Post", and see the current messages, each with an X to take it down (with a safety question).
