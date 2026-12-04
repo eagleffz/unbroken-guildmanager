@@ -119,11 +119,19 @@ function T.Panel(win)
     -- left: show it here; right: its menu
     row:SetScript("OnMouseUp", function(self, button)
       local item = self.item
-      if not item then return end
+      if not item or item.header then return end
       if button == "RightButton" then T.RowMenu(win, item, self) elseif item.m then win:Select(item.m.name) end
     end)
   end, function(row, item)
     row.item = item
+    if item.header then
+      row.Name:SetWidth(360)
+      row.Name:SetText(item.header)
+      for _, part in ipairs({ row.Source, row.MainTag, row.MakeMain, row.Remove }) do part:Hide() end
+      return
+    end
+    row.Name:SetWidth(120)
+    row.Source:Show()
     local mark = (item.m and item.m.key == win.key) and "|cffffd100» |r" or ""
     if item.m then
       row.Name:SetText(mark .. Colored(item.m) .. (item.m.online and "" or " |cff777777·|r"))
@@ -148,7 +156,7 @@ function T.Panel(win)
   win.AddBox:HookScript("OnTextChanged", function(self) self.Hint:SetShown((self:GetText() or "") == "") end)
   win.Add = W.Button(win, L.TWINK_ADD, function()
     local typed = win.AddBox:GetText()
-    local ok, why, outside = ns.GameTwinks.Set(typed, "alt", win.mainName)
+    local ok, why, outside = ns.GameTwinks.AddAlt(typed, win.mainName)
     Say(ok, why)
     if ok then
       win.AddBox:SetText("")
@@ -182,7 +190,7 @@ end
 -- "Assign": a character of this account outside the guild becomes a twink of the main
 function T.Act(win, item)
   if item.assign then
-    Say(ns.GameTwinks.Set(item.name, "alt", win.mainName))
+    Say(ns.GameTwinks.AddAlt(item.name, win.mainName))
   elseif item.m then
     Say(ns.GameTwinks.Set(item.m.name, "solo"))
   else
@@ -267,7 +275,11 @@ function T.RefreshPanel(win)
     return L.TWINK_FOUND
   end
   -- the main first, then its twinks, then those outside the guild
-  local items = { { m = main, isMain = true, source = (#twinks > 0 or links[main.key]) and Source(main.key) or "" } }
+  local count = #twinks
+  for _, o in ipairs(outside) do if o.link then count = count + 1 end end
+  local items = { { header = "|cffffd100" .. L.TWINK_MAIN_TAG .. "|r" },
+    { m = main, isMain = true, source = (#twinks > 0 or links[main.key]) and Source(main.key) or "" },
+    { header = "|cffffd100" .. L.TWINK_LIST_HEAD:format(count) .. "|r" } }
   for _, t in ipairs(twinks) do
     items[#items + 1] = { m = t, source = Source(t.key), may = GT.MaySet(t.name, "solo"),
       mayMain = GT.MaySet(t.name, "main") }
@@ -281,7 +293,8 @@ function T.RefreshPanel(win)
         may = GT.MaySet(o.name, "alt", main.name) }
     end
   end
-  win.Head:SetText(L.TWINK_FAMILY:format(#items))
+  if count == 0 and #outside == 0 then items[#items + 1] = { header = "|cff888888" .. L.TWINK_NONE .. "|r" } end
+  win.Head:SetText(L.TWINK_FAMILY:format(main.name and Colored(main) or "?", count))
   PlaceList(win, #items)
   win.List:SetItems(items)
   win.Add:SetEnabled(true) -- the rights depend on the name typed; Set says why not

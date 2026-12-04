@@ -201,6 +201,32 @@ end
 -- Makes character name a main: its own link "main"; a twink of it stays one
 function GameTwinks.MakeMain(name) return GameTwinks.Set(name, "main") end
 
+-- Adds character name as a twink of main's player: always to that player's one main (main typed may be a
+-- twink), and twinks name had of its own move along (one main, n twinks: no twink of a twink).
+-- Returns like Set.
+function GameTwinks.AddAlt(name, main)
+  local mm = main and ns.Roster.Find(main)
+  if not mm then return false, "main" end
+  local target = GameTwinks.FamilyOf(mm.name) or mm
+  local m = ns.Roster.Find(name)
+  if m and m.key == target.key then return false, "self" end
+  -- its own twinks, before it moves (afterwards they are in the same family already)
+  local moving = {}
+  if m then
+    local own, twinks = GameTwinks.FamilyOf(m.name)
+    if own and own.key ~= target.key then
+      if own.key ~= m.key then moving[#moving + 1] = own end
+      for _, t in ipairs(twinks) do
+        if t.key ~= target.key and t.key ~= m.key then moving[#moving + 1] = t end
+      end
+    end
+  end
+  local ok, why, outside = GameTwinks.Set(name, "alt", target.name)
+  if not ok then return false, why end
+  for _, t in ipairs(moving) do GameTwinks.Set(t.name, "alt", target.name) end
+  return true, nil, outside
+end
+
 -- Makes character name the main of its player: it becomes "main", the old main and every other twink
 -- (in the guild, and those outside set by hand) twinks of it. Returns true, or false and why.
 function GameTwinks.SwitchMain(name)

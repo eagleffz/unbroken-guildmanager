@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.6 (2026-12-04)
+
+- Main & alts: one main, n alts – the list shows it as two parts, "Main" (exactly one) and "Alts (n)"; the heading says "Name: 1 main, n alts".
+- Adding an alt always goes to the player's main (also when an alt's name is typed as the main), and alts the added character had move along: no alt of an alt.
 ## 1.5.5 (2026-12-04)
 
 - Main & alts as one list: all characters of the player, the main on top marked "Main", every other one its alt.
