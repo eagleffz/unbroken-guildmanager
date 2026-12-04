@@ -1,6 +1,7 @@
 -- The player dashboard: what matters for the next raid on one page, shown after the login (unless
 -- switched off: settings.dashOnStart == false) and with /ugm dash; and as the first tab of the main window
--- (the book in the title bar), there with six tiles and six sections (next dungeons & events, DKP history).
+-- (the book in the title bar), there with six tiles and six sections (next dungeons & events, DKP history)
+-- and the marketplace below them (offers, requests; Game/Market.lua, UI/Market.lua).
 --   the character (main spec, rank, raid-ready) - DKP, place in the pool, raid attendance, enchants -
 --   the missing enchants and who enchants online - the next raids and the own raid group - the own items -
 --   the officers' message board (Game/OfficerBoard.lua; officers write them in the Management tab, and take them down there or here)
@@ -307,9 +308,10 @@ local function LayoutTab(v)
     tile:SetPoint("TOPLEFT", PAD + (i - 1) * (tw + GAP), ty)
     tile:SetSize(tw, 58)
   end
+  -- two rows of three sections, below them the marketplace: offers and requests side by side
   local top = ty - 58 - GAP
   local sw = math.floor((inner - 2 * GAP) / 3)
-  local sh = math.floor((h + top - 44 - GAP) / 2)
+  local sh = math.floor((h + top - 44 - 2 * GAP) / 3)
   for i, key in ipairs(TAB_SECTIONS) do
     local box = v[key]
     local col, row = (i - 1) % 3, math.floor((i - 1) / 3)
@@ -317,7 +319,30 @@ local function LayoutTab(v)
     box:SetPoint("TOPLEFT", PAD + col * (sw + GAP), top - row * (sh + GAP))
     box:SetSize(sw, sh)
   end
-  v.lines = math.max(3, math.min(TAB_LINES, math.floor((sh - 30) / 17)))
+  local mw = math.floor((inner - GAP) / 2)
+  for i, key in ipairs({ "MarketOffer", "MarketSeek" }) do
+    local box = v[key]
+    box:ClearAllPoints()
+    box:SetPoint("TOPLEFT", PAD + (i - 1) * (mw + GAP), top - 2 * (sh + GAP))
+    box:SetSize(mw, sh)
+  end
+  v.lines = math.max(2, math.min(TAB_LINES, math.floor((sh - 30) / 17)))
+end
+
+-- a marketplace section: its title opens the window, "+" a new entry of its kind
+local function MarketSection(v, title, newKind)
+  local L = ns.L
+  local box = Section(v, title, 0, 0, 10, 10, TAB_LINES)
+  box.New = W.Button(box, "+ " .. L.MK_NEW_SHORT, function() UI.Market.Show(newKind) end, 70, { small = true })
+  box.New:SetHeight(18)
+  box.New:SetPoint("TOPRIGHT", -6, -5)
+  W.Tooltip(box.New, L.MK_TITLE, newKind == "seek" and L.MK_NEW_SEEK_TIP or L.MK_NEW_OFFER_TIP)
+  box.All = W.Button(box, L.MK_ALL, function() UI.Market.Show() end, 60, { small = true })
+  box.All:SetHeight(18)
+  box.All:SetPoint("RIGHT", box.New, "LEFT", -4, 0)
+  box.Note:ClearAllPoints()
+  box.Note:SetPoint("RIGHT", box.All, "LEFT", -8, 0)
+  return box
 end
 
 local function BuildTab(panel)
@@ -340,6 +365,8 @@ local function BuildTab(panel)
   v.Items = Section(v, L.DASH_ITEMS, 0, 0, 10, 10, TAB_LINES)
   v.Ledger = Section(v, L.DASH_LEDGER, 0, 0, 10, 10, TAB_LINES)
   v.Board = Section(v, L.BOARD_TITLE, 0, 0, 10, 10, TAB_LINES)
+  v.MarketOffer = MarketSection(v, L.MK_DASH_OFFERS, "offer")
+  v.MarketSeek = MarketSection(v, L.MK_DASH_SEEKS, "seek")
   v.Board.Note:Hide()
   v.lines = SECTION_LINES
   Foot(v)
@@ -661,6 +688,36 @@ local function FillLedger(me)
   frame.Ledger.Note:SetText(G.PoolName(pool))
 end
 
+
+-- the marketplace (Game/Market.lua): the newest offers and requests, a click for the answers
+local function FillMarket()
+  if not frame.MarketOffer then return end
+  local L, GM, MK = ns.L, ns.GameMarket, UI.Market
+  for kind, box in pairs({ offer = frame.MarketOffer, seek = frame.MarketSeek }) do
+    local list = GM.List(kind)
+    local rows = {}
+    for _, o in ipairs(list) do
+      if #rows == lines then break end
+      local answers, mine = GM.Answers(o)
+      local right
+      if GM.Mine(o) then
+        right = Gray(L.MK_DASH_YOURS) .. (#answers > 0 and ("  |cff40ff40" .. #answers .. "|r") or "")
+      elseif mine then
+        right = "|cff40ff40" .. (kind == "seek" and L.MK_YOU_HAVE_IT or L.MK_YOU_WANT_IT) .. "|r"
+      else
+        local m = ns.Roster.Find(o.by)
+        right = Colored(o.by, m and m.classFile)
+      end
+      rows[#rows + 1] = { GM.Label(o) .. (o.pr and ("  |cffffd100" .. o.pr .. "|r") or ""), right,
+        link = GM.Link(o), tip = { o.txt, o.note, L.MK_DASH_HINT },
+        onClick = function(line) MK.Menu(o, line) end }
+    end
+    if #rows == 0 then rows[1] = { Gray(kind == "seek" and L.MK_DASH_EMPTY_SEEK or L.MK_DASH_EMPTY_OFFER),
+      onClick = function() MK.Show(kind) end } end
+    box:Fill(rows)
+    box.Note:SetText(#list > 0 and Gray(L.MK_COUNT:format(#list)) or "")
+  end
+end
 function D.Refresh()
   local me
   for _, v in ipairs({ popup or false, tabView or false }) do
@@ -668,7 +725,7 @@ function D.Refresh()
       me = me or Me()
       frame, lines = v, v.lines or SECTION_LINES
       for _, fill in ipairs({ FillHeader, FillTiles, FillMore, FillEnchants, FillRaids, FillEvents, FillItems,
-        FillLedger, FillBoard }) do
+        FillLedger, FillBoard, FillMarket }) do
         local ok, err = pcall(fill, me)
         if not ok and ns.Debug then ns.Debug("dashboard: " .. tostring(err)) end
       end
@@ -690,7 +747,7 @@ end
 -- the tab of the main window, the first one
 UI.RegisterTab("dashboard", 0.5, "DASH_TITLE", BuildTab)
 
-for _, event in ipairs({ "DKP", "BOARD", "PROFILE", "EVENTS", "PROFS", "ROSTER" }) do
+for _, event in ipairs({ "DKP", "BOARD", "PROFILE", "EVENTS", "PROFS", "ROSTER", "MARKET" }) do
   ns.On(event, function() D.Refresh() end)
 end
 

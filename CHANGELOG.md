@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.6.0 (2026-12-04)
+
+- Marketplace, after the one of GuildOS Unbroken: "Offering" and "Looking for", an item (shift-click, drag from the bags or type its name) or a service (just type it), with quantity, price and note.
+  - On the dashboard tab: two sections below the others, "Marketplace: offering" and "Marketplace: looking for", the newest entries; a click opens the answers, "+ New" puts up one, "All" opens the window.
+  - The window (/ugm market, /markt): new entry at the top, the list with filter (all, offering, looking for, mine) and the buttons "Want it" / "Have it" and "Whisper"; on your own "Sold" / "Got it" and "Take down", right click also "Still there".
+  - Shared with the guild like the officers' board; an entry runs a week after its last change.
+  - In the chat: new entries (switchable), and always who wants your offer or has what you look for; a request for something in your bags with a sound.
+
 ## 1.5.7 (2026-12-04)
 
 - Tab bar: with EllesmereUI's flat tabs they sit side by side again instead of overlapping (Blizzard's tab art keeps its usual overlap).

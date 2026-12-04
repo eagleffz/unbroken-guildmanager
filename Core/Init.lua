@@ -265,6 +265,8 @@ SlashCmdList.UNBROKENGM = function(msg)
     ns.UI.SoftRes.Toggle()
   elseif msg == "sr demo" or msg == "softres demo" then
     ns.GameSR.Demo()
+  elseif msg == "market" or msg == "markt" then
+    ns.UI.Market.Toggle()
   elseif msg == "dash" or msg == "dashboard" then
     ns.UI.Dashboard.Toggle()
   elseif msg == "twinks" or msg:match("^twinks ") then
