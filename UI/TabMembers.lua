@@ -136,7 +136,12 @@ local function AddExtColumns()
   for _, ext in ipairs(ns.memberColumns or {}) do
     if not EXT[ext.key] then
       EXT[ext.key] = ext
-      COLUMNS[#COLUMNS + 1] = { key = ext.key, width = ext.width, desc = ext.desc }
+      -- (the enchants beside the item level, the other columns of plugins at the end)
+      local at = #COLUMNS + 1
+      if ext.key == "ext_enchants" then
+        for i, def in ipairs(COLUMNS) do if def.key == "ilvl" then at = i + 1 end end
+      end
+      table.insert(COLUMNS, at, { key = ext.key, width = ext.width, desc = ext.desc })
       UI.MEMBER_COLUMNS[#UI.MEMBER_COLUMNS + 1] = ext.key
       -- (ext.optional: no longer hidden at first, every column shows from the start)
       if ext.sort then
