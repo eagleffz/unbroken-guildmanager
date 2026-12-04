@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.8.3 (2026-12-04)
+
+- Tabs unten stehen jetzt nebeneinander mit 2 Pixel Abstand statt sich zu überlappen; jeder ist breit genug für seinen Namen. Passen sie nicht ins Fenster, rücken sie enger um ihre Namen.
+
 ## 1.8.2 (2026-12-04)
 
 - Mitgliederliste, Spalte Main: bei einem Main mit Twinks steht nur noch „Main“, ohne die Anzahl dahinter.

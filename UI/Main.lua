@@ -760,15 +760,38 @@ local function LayoutTabs()
       button:SetShown(shown)
       if shown then
         button:ClearAllPoints()
+        -- wide enough for its name with room on both sides
+        local label = button.GetFontString and button:GetFontString()
+        local textW = label and label:GetStringWidth() or 0
+        if type(textW) == "number" and textW > 0 and (button:GetWidth() or 0) < textW + 28 then
+          button:SetWidth(textW + 28)
+        end
         if previous then
-          -- Blizzard's tab art has slanted edges, so neighbours overlap a little (-14 covered the next name,
-          -- seen in game 2026-12-04); EllesmereUI's flat plates stand apart
-          button:SetPoint("LEFT", previous, "RIGHT", ns.Skin.Active() and 2 or -4, 0)
+          -- side by side, never on top of each other: an overlap (Blizzard's slanted tab art was meant
+          -- for -14, -4 still covered the neighbour on WoW Forever, seen in game 2026-12-04) hid names
+          button:SetPoint("LEFT", previous, "RIGHT", 2, 0)
         else
           button:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 12, 2)
         end
         previous = button
       end
+    end
+  end
+  -- more than the window is wide (many tabs, a narrow window): the tabs tighter around their names
+  local total, shownTabs = 12, {}
+  for _, tab in ipairs(tabs) do
+    local button = tab.button
+    if button and button:IsShown() then
+      total = total + (button:GetWidth() or 0) + 2
+      shownTabs[#shownTabs + 1] = button
+    end
+  end
+  local room = (frame:GetWidth() or 0) - 12
+  if room > 0 and total > room then
+    for _, button in ipairs(shownTabs) do
+      local label = button.GetFontString and button:GetFontString()
+      local textW = label and label:GetStringWidth() or 0
+      if type(textW) == "number" and textW > 0 then button:SetWidth(textW + 14) end
     end
   end
 end
