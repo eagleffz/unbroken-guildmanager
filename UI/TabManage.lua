@@ -151,6 +151,61 @@ local function Build(panel)
   view.WipeState:SetWordWrap(true)
   view.WipeState:SetSpacing(3)
 
+
+  -- the officers' own columns of the member list (Game/CustomFields.lua): a name each, and whether
+  -- every player sees it (else the officers only)
+  local F = ns.GameFields
+  local fields = Section(body, L.FIELDS_TITLE)
+  fields:SetPoint("TOPLEFT", data, "TOPRIGHT", W.GAP, 0)
+  fields:SetPoint("BOTTOMLEFT", data, "BOTTOMRIGHT", W.GAP, 0)
+  fields:SetWidth(BOX_W)
+  local fieldsInfo = W.Text(fields, "GameFontHighlightSmall", L.FIELDS_INFO)
+  fieldsInfo:SetPoint("TOPLEFT", 14, -40)
+  fieldsInfo:SetPoint("RIGHT", -12, 0)
+  fieldsInfo:SetJustifyH("LEFT")
+  fieldsInfo:SetWordWrap(true)
+  view.Fields = {}
+  local anchor = fieldsInfo
+  for i = 1, F.COUNT do
+    local label = W.Text(fields, "GameFontNormalSmall", L.FIELD_N:format(i))
+    label:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", anchor == fieldsInfo and 0 or 0, anchor == fieldsInfo and -16 or -14)
+    local edit = W.EditBox(fields, 170)
+    edit:SetMaxLetters(F.TITLE_MAX)
+    edit:SetPoint("LEFT", label, "LEFT", 60, 0)
+    local function Save()
+      local ok, why = F.SetTitle(i, edit:GetText() or "")
+      edit:ClearFocus()
+      if not ok then Say(why) end
+      view:Refresh()
+    end
+    edit:SetScript("OnEnterPressed", Save)
+    edit:SetScript("OnEditFocusLost", function() if (edit:GetText() or "") ~= (F.Title(i) or "") then Save() end end)
+    local check = ns.Skin.Apply("Checkbox", ns.CreateFrame("CheckButton", nil, fields, "UICheckButtonTemplate"))
+    check:SetSize(22, 22)
+    check:SetPoint("LEFT", edit, "RIGHT", 10, 0)
+    check:SetScript("OnClick", function(self)
+      local ok, why = F.SetPublic(i, self:GetChecked() and true or false)
+      if not ok then Say(why) end
+      view:Refresh()
+    end)
+    check.Label = W.Text(fields, "GameFontHighlightSmall", L.FIELD_PUBLIC)
+    check.Label:SetPoint("LEFT", check, "RIGHT", 2, 0)
+    W.Tooltip(check, L.FIELD_PUBLIC, L.FIELD_PUBLIC_TIP)
+    view.Fields[i] = { edit = edit, check = check }
+    anchor = label
+  end
+  local fieldsHint = W.Text(fields, "GameFontDisableSmall", L.FIELDS_HINT)
+  fieldsHint:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -16)
+  fieldsHint:SetPoint("RIGHT", -12, 0)
+  fieldsHint:SetJustifyH("LEFT")
+  fieldsHint:SetWordWrap(true)
+
+  function view:RefreshFields()
+    for i, row in ipairs(self.Fields) do
+      if not row.edit:HasFocus() then row.edit:SetText(F.Title(i) or "") end
+      row.check:SetChecked(F.Public(i))
+    end
+  end
   function view:Refresh()
     if not panel:IsVisible() then return end
     local can = G.CanEdit()
@@ -200,9 +255,10 @@ local function Build(panel)
       lines[#lines + 1] = "|cffaaaaaa" .. L.MANAGE_WIPE_NEVER .. "|r"
     end
     self.WipeState:SetText(table.concat(lines, "\n"))
+    self:RefreshFields()
   end
 
-  for _, event in ipairs({ "DKP", "DKP_WIPE", "DKP_WIPE_ASK" }) do
+  for _, event in ipairs({ "DKP", "DKP_WIPE", "DKP_WIPE_ASK", "PROFILE" }) do
     ns.On(event, function() view:Refresh() end)
   end
 

@@ -166,7 +166,9 @@ local function ExtText(ext, m)
   return type(text) == "string" and text or ""
 end
 local function ColumnTitle(key)
-  return EXT[key] and EXT[key].title or ns.L["COL_" .. key:upper()]
+  local ext = EXT[key]
+  if ext then return ext.titleFn and ext.titleFn() or ext.title end
+  return ns.L["COL_" .. key:upper()]
 end
 -- [/plugin columns]
 
@@ -302,7 +304,9 @@ local function Build(panel)
   view.ExportButton = W.Button(bar, L.EXPORT_BUTTON, function()
     local ext = {}
     for _, def in ipairs(ns.memberColumns or {}) do
-      if EXT[def.key] then ext[#ext + 1] = { title = def.title or def.key, text = function(m) return ExtText(def, m) end } end
+      if EXT[def.key] and not (def.visible and not def.visible()) then
+        ext[#ext + 1] = { title = ColumnTitle(def.key), text = function(m) return ExtText(def, m) end }
+      end
     end
     UI.Export.Members(view.kept or {}, ext)
   end, 50, { small = true })
@@ -419,6 +423,7 @@ local function Build(panel)
     -- (self.trial: the columns as they would be while a heading is dragged)
     local list = ns.Columns.Arrange(COLUMNS, self.trial or SavedColumns(), function(key)
       return (key == "officerNote" and not self.viewOfficer) or (OPTIONAL[key] and ColumnOff(key))
+        or (EXT[key] ~= nil and EXT[key].visible ~= nil and not EXT[key].visible()) -- [plugin columns] not for this player
     end)
     local at, last, signature = 8, nil, self.editing and "edit," or ""
     self.hidden, self.columns, self.shown = {}, list, {}
@@ -508,7 +513,9 @@ local function Build(panel)
   function view:HiddenColumns()
     local keys = {}
     for _, key in ipairs(UI.MEMBER_COLUMNS) do
-      if ColumnOff(key) and (key ~= "officerNote" or self.viewOfficer) then keys[#keys + 1] = key end
+      if ColumnOff(key) and (key ~= "officerNote" or self.viewOfficer) and not (EXT[key] and EXT[key].visible and not EXT[key].visible()) then
+        keys[#keys + 1] = key
+      end
     end
     return keys
   end

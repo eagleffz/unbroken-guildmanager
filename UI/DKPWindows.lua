@@ -287,17 +287,52 @@ local function BuildLootMaster()
   lm.Stop:SetPoint("LEFT", lm.Longer, "RIGHT", 4, 0)
   W.Tooltip(lm.Stop, L.DKP_STOP, L.DKP_STOP_TIP)
   -- straight to the disenchanter (for 0 DKP, can be undone like any handing out); without one set, the
-  -- click makes the target the disenchanter
-  lm.ToDE = W.Button(lm, L.DKP_TO_DE, function()
+  -- click makes the target the disenchanter. Right click: everyone in the group (else the guild online),
+  -- class-colored, the one picked becomes the disenchanter.
+  local function PickDisenchanter(anchor)
+    local names = G.GroupMembers()
+    if #names <= 1 then
+      names = {}
+      for _, m in ipairs(ns.Roster.Members()) do if m.online then names[#names + 1] = m.name end end
+    end
+    table.sort(names, function(a, b) return ns.Names.Lower(a) < ns.Names.Lower(b) end)
+    local current = G.Disenchanters()[1]
+    local items = { { text = L.DKP_DE_PICK_TITLE, isTitle = true } }
+    for _, name in ipairs(names) do
+      local m = G.Member(name)
+      items[#items + 1] = { text = m and W.ClassName(m.name, m.classFile) or name,
+        checked = current ~= nil and ns.Names.Same(current, name), onClick = function()
+          ns.Settings().dkpDisenchanter = name
+          ns.Fire("DKP_SESSION")
+          ns.Print(L.DKP_DE_SET:format(name))
+          LM.Refresh()
+        end }
+    end
+    if #names == 0 then items[#items + 1] = { text = L.DKP_DE_NOBODY, disabled = true } end
+    W.OpenMenu(anchor, items, 200)
+  end
+  lm.ToDE = W.Button(lm, L.DKP_TO_DE, function(self, mouse)
+    if mouse == "RightButton" then return PickDisenchanter(self) end
     if #G.Disenchanters() == 0 then
       local name, why = G.SetDisenchanterFromTarget(false)
       ns.Print(name and L.DKP_DE_SET:format(name) or L.DKP_DE_NONE)
       LM.Refresh()
       return
     end
+    local s = G.session
+    if not s or s.done then return end
     LM.AskDE()
-  end, 150, { small = true, maxWidth = 220 })
-  lm.ToDE:SetPoint("LEFT", lm.Stop, "RIGHT", 8, 0)
+  end, 130, { small = true, maxWidth = 150 })
+  lm.ToDE:SetPoint("LEFT", lm.Stop, "RIGHT", 6, 0)
+  lm.ToDE:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  -- the two quick ways of handing out (for 0 DKP, can be undone like any): the loot master keeps it, or a
+  -- random raider gets what nobody wanted
+  lm.ToMe = W.Button(lm, L.DKP_TO_ME, function() Say(G.AssignSelf()) end, 56, { small = true, maxWidth = 80 })
+  lm.ToMe:SetPoint("LEFT", lm.ToDE, "RIGHT", 4, 0)
+  W.Tooltip(lm.ToMe, L.DKP_TO_ME, L.DKP_TO_ME_TIP)
+  lm.ToRandom = W.Button(lm, L.DKP_TO_RANDOM_SHORT, function() Say(G.AssignRandom()) end, 60, { small = true, maxWidth = 80 })
+  lm.ToRandom:SetPoint("LEFT", lm.ToMe, "RIGHT", 4, 0)
+  W.Tooltip(lm.ToRandom, L.DKP_TO_RANDOM, L.DKP_TO_RANDOM_TIP)
   -- the comment of a disenchant (optional, into the ledger and the announcement): a small box above the
   -- button, Enter gives it
   local box = W.Box(lm, 0.05, 1)
@@ -339,8 +374,6 @@ local function BuildLootMaster()
     items[#items + 1] = { text = L.DKP_REROLL, disabled = not (running and tie), onClick = function() G.Reroll() end }
     items[#items + 1] = { text = L.DKP_RESTART_BID, disabled = not running, onClick = function() G.Restart("bid") end }
     items[#items + 1] = { text = L.DKP_RESTART_ROLL, disabled = not running, onClick = function() G.Restart("roll") end }
-    items[#items + 1] = { text = L.DKP_TO_ME, disabled = not running, onClick = function() Say(G.AssignSelf()) end }
-    items[#items + 1] = { text = L.DKP_TO_RANDOM, disabled = not running, onClick = function() Say(G.AssignRandom()) end }
     local des = G.Disenchanters()
     items[#items + 1] = { text = L.DKP_TO_DE .. (#des > 0 and (" (" .. des[1] .. ")") or ""), disabled = not running or #des == 0,
       onClick = function() LM.AskDE() end }
@@ -505,7 +538,7 @@ function LM.Refresh()
   local has = s ~= nil
   lm.ItemIcon:SetShown(has)
   lm.ItemIcon.Border:SetShown(has)
-  for _, control in ipairs({ lm.Longer, lm.Stop, lm.ToDE, lm.More, lm.Price, lm.Assign }) do control:SetShown(has) end
+  for _, control in ipairs({ lm.Longer, lm.Stop, lm.ToDE, lm.ToMe, lm.ToRandom, lm.More, lm.Price, lm.Assign }) do control:SetShown(has) end
   if not has then
     lm.DEBox:Hide()
     lm.Item:SetText(L.DKP_NO_SESSION)
@@ -572,7 +605,9 @@ function LM.Refresh()
   lm.Longer:SetEnabled(running)
   lm.Stop:SetEnabled(running and not s.closed)
   local des = G.Disenchanters()
-  lm.ToDE:SetEnabled(running)
+  lm.ToDE:SetEnabled(true) -- (right click picks the disenchanter at any time)
+  lm.ToMe:SetEnabled(running)
+  lm.ToRandom:SetEnabled(running)
   if not running then lm.DEBox:Hide() end
   lm.ToDE:SetText(#des > 0 and L.DKP_TO_DE_NAME:format(des[1]) or L.DKP_DE_PICK)
   local target = override or winner

@@ -156,6 +156,8 @@ function UI.MemberMenu(m, anchor)
   if ns.GameProfile and ns.GameProfile.MaySetReady() then
     for _, item in ipairs(ns.GameProfile.ReadyMenuItems(m.name)) do items[#items + 1] = item end
   end
+  -- the officers' own columns (Plugins/CustomColumns.lua)
+  for _, item in ipairs(UI.FieldMenuItems and UI.FieldMenuItems(m.name) or {}) do items[#items + 1] = item end
   local rights = R.Rights(m)
   -- rank and notes: Blizzard's own member panel beside the character page (UI/Notes.lua)
   if can.editPublic or can.editOfficer then
@@ -195,6 +197,10 @@ function UI.HookMemberMenu()
       for _, item in ipairs(ns.GameProfile.ReadyMenuItems(m.name)) do
         root:CreateButton((item.checked and (ns.L.READY_ICON_YES .. " ") or "") .. item.text, item.onClick)
       end
+    end
+    -- the officers' own columns (Plugins/CustomColumns.lua)
+    for _, item in ipairs(ns.UI.FieldMenuItems and ns.UI.FieldMenuItems(m.name) or {}) do
+      root:CreateButton(item.text, item.onClick)
     end
     -- Blizzard's menu has no removal: the entry opens UnbrokenGM's confirmation, whose button runs
     -- Blizzard's secure /gremove (UI/Commands.lua), so no member page has to be opened for it

@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.3.0 (2026-12-04)
+
+- Member list: four columns of the officers' own, text fields of up to 256 characters per member.
+  - Officers name them on the Management tab ("Own columns of the member list"). A column without a name shows as "Field 1" to "Field 4".
+  - Officers fill them by right-clicking a member, "Edit: <column>". Enter saves.
+  - Per column, officers choose "Visible to everyone"; otherwise only officers see it. Hidden is not secret: the data still reaches every Guildmanager in the guild.
+  - Synced to the guild (DFLD) and kept on a DKP wipe. The CSV export of the member list includes the columns you can see.
+- Loot master:
+  - "To me" and "Random" are now buttons in the window, beside the disenchanter button, instead of entries in "More".
+  - Right-clicking the disenchanter button lists everyone in the group (the guild online when you are alone), in class colors. The one you pick becomes the disenchanter. A left click hands the item to them as before. The button now works between items too, to set the disenchanter in advance.
+
 ## 1.2.5 (2026-12-04)
 
 - Member list: the activity column ("Act.") is gone. The overview and the character page keep the activity score.
