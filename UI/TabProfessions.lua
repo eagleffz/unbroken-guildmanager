@@ -25,7 +25,7 @@ local GREEN, MUTED, GOLD = "|cff40e040", "|cff9a8f78", "|cffffd100"
 
 -- the recipe list's columns, from the row's right end: who knows it, reagents (from WIDE on), skill
 local MAX_REAGENTS = 6
-local CRAFT_W, REAG_W, SKILL_W = 150, MAX_REAGENTS * 18, 44
+local CRAFT_W, REAG_W, SKILL_W, VALUE_W = 150, MAX_REAGENTS * 18, 44, 110
 local R_CRAFT = 4 + CRAFT_W
 local R_REAG = R_CRAFT + 8 + REAG_W
 local WIDE = 560
@@ -198,6 +198,7 @@ local SORTS = {
   name = function(a, b) return a.lower < b.lower end,
   skill = function(a, b) return (a.skill or math.huge) < (b.skill or math.huge) end,
   crafters = function(a, b) return #a.e.crafters < #b.e.crafters end,
+  value = function(a, b) return (a.statValue or -1) < (b.statValue or -1) end,
 }
 local function SortRows(rows, key, desc)
   local less = SORTS[key] or SORTS.skill
@@ -277,25 +278,56 @@ local function SpellText(id)
   if request then pcall(request, spellID) end
   return false
 end
--- order, label of the stat group of consumable id; nil for none; false while its text is not loaded
+-- The amount of a stat named at text[at..stop]: the number right before it ("gain 20 Strength", "+10
+-- Agility") or the one after "by" / "um" behind it ("increases your Agility by 25", "Beweglichkeit 1 Std.
+-- lang um 25", "healing done by spells by up to 30")
+local function StatAmount(text, at, stop)
+  local before = text:sub(math.max(1, at - 12), at - 1):match("(%d+)%s*$")
+  if before then return tonumber(before) end
+  local after = text:sub(stop + 1, stop + 45)
+  local value = after:match("^.-by%s+[^%d]-(%d+)") or after:match("^.-%sum%s+[^%d]-(%d+)")
+  return tonumber(value)
+end
+-- order, label of the stat group of consumable id, then the amounts ("+20 Stärke") and the largest for
+-- sorting; nil for none; false while its text is not loaded
 local function StatGroup(id)
   local text = SpellText(id)
   if text == nil or text == false then return text end
-  local found, names, first = {}, {}, nil
+  local found, names, amounts, first, most = {}, {}, {}, nil, nil
   for _, stat in ipairs(STATS) do
     local words = { unpack(stat[3]) }
     local name = rawget(_G, stat[2])
     if type(name) == "string" and name ~= "" then words[#words + 1] = name:lower() else name = ns.L[stat[2]] end
     for _, word in ipairs(words) do
-      if text:find(word, 1, true) and not found[stat[1]] then
+      local at, stop = text:find(word, 1, true)
+      if at and not found[stat[1]] then
         found[stat[1]] = true
         names[#names + 1] = name or stat[3][1]
         first = first or stat[1]
+        local amount = StatAmount(text, at, stop)
+        if amount then
+          amounts[#amounts + 1] = { amount, name or stat[3][1] }
+          most = math.max(most or 0, amount)
+        end
       end
     end
   end
   if not first then return 290, ns.L.RDB_STAT_NONE end
-  return 200 + first * 10 + #names, table.concat(names, " + ")
+  -- one stat: "+20 Stärke"; more: shortened, "+20 Stä +20 Wil"
+  local parts = {}
+  for _, a in ipairs(amounts) do
+    local label = a[2]
+    if #amounts > 1 then
+      local chars = {}
+      for char in label:gmatch("[%z\1-\127\194-\244][\128-\191]*") do
+        chars[#chars + 1] = char
+        if #chars == 3 then break end
+      end
+      label = table.concat(chars)
+    end
+    parts[#parts + 1] = "+" .. a[1] .. " " .. label
+  end
+  return 200 + first * 10 + #names, table.concat(names, " + "), table.concat(parts, " "), most
 end
 local function SlotGroupOf(row)
   local id = row.d and row.d.i
@@ -315,21 +347,22 @@ local function SlotGroupOf(row)
   if slot then return slot[1], GlobalText(slot[2], slot[2]) end
   -- food, potions, elixirs: by stat (false: the text is not loaded yet, asked again next time)
   if classID == 0 then
-    local order, label = StatGroup(id)
+    local order, label, amount, most = StatGroup(id)
     if order == false then
       pendingItems = true -- (the tab looks again a moment later)
       return 290, ns.L.RDB_STAT_NONE, true
     end
-    if order then return order, label end
+    if order then return order, label, nil, amount, most end
   end
   if type(itemType) == "string" and itemType ~= "" then return 50, itemType end
   return 100, ns.L.RDB_GROUP_OTHER
 end
 local function SlotGroup(row)
   if not row.slotLabel then
-    local order, label, again = SlotGroupOf(row)
+    local order, label, again, amount, most = SlotGroupOf(row)
     if again then return order, label end
     row.slotOrder, row.slotLabel = order, label
+    row.statText, row.statValue = amount ~= "" and amount or nil, most
   end
   return row.slotOrder, row.slotLabel
 end
@@ -709,7 +742,7 @@ local function Build(panel)
     head:SetWidth((head.Label:GetStringWidth() or 40) + 14)
     head.key = key
     head:SetScript("OnClick", function()
-      if view.sort == key then view.desc = not view.desc else view.sort, view.desc = key, key == "crafters" end
+      if view.sort == key then view.desc = not view.desc else view.sort, view.desc = key, key == "crafters" or key == "value" end
       view:Refresh()
     end)
     head:SetScript("OnEnter", function(self) self.Label:SetTextColor(1, 1, 1) end)
@@ -721,6 +754,7 @@ local function Build(panel)
     name = SortHead(L.RDB_COL_RECIPE, "name"),
     skill = SortHead(L.RDB_COL_SKILL, "skill"),
     crafters = SortHead(L.RDB_COL_CRAFTERS, "crafters"),
+    value = SortHead(L.RDB_COL_VALUE, "value"), -- (food, potions: what the stat amounts to)
   }
   recipeHeads.reagents = W.Text(columns, "GameFontDisableSmall", L.RDB_COL_REAGENTS)
   recipeHeads.name:SetPoint("LEFT", 26, 0)
@@ -735,11 +769,15 @@ local function Build(panel)
     end
   end
 
-  -- the skill heading and the reagents column follow the room there is
+  -- the skill heading and the reagents column follow the room there is; the value column is there only
+  -- while the groups are stats
   function view:PlaceHeadings()
     local skillRight = self.wide and R_REAG or R_CRAFT
     recipeHeads.skill:ClearAllPoints()
     recipeHeads.skill:SetPoint("RIGHT", columns, "RIGHT", -(skillRight + 8), 0)
+    recipeHeads.value:ClearAllPoints()
+    recipeHeads.value:SetPoint("LEFT", columns, "RIGHT", -(skillRight + 8 + SKILL_W + 6 + VALUE_W), 0)
+    recipeHeads.value:SetShown(self.byStat == true and self.listing == "recipes")
     recipeHeads.reagents:ClearAllPoints()
     recipeHeads.reagents:SetPoint("LEFT", columns, "RIGHT", -R_REAG, 0)
     recipeHeads.reagents:SetShown(self.wide and self.listing == "recipes")
@@ -763,14 +801,16 @@ local function Build(panel)
   end
 
   -- the recipe database ------------------------------------------------------------------------------------
-  local function PlaceRecipeRow(row, wide)
-    row.wide = wide
+  local function PlaceRecipeRow(row, wide, byStat)
+    row.wide, row.byStat = wide, byStat
     local skillRight = wide and R_REAG or R_CRAFT
     row.Skill:ClearAllPoints()
     row.Skill:SetPoint("RIGHT", row, "RIGHT", -(skillRight + 8), 0)
+    row.Value:ClearAllPoints()
+    row.Value:SetPoint("RIGHT", row, "RIGHT", -(skillRight + 8 + SKILL_W + 6), 0)
     row.Name:ClearAllPoints()
     row.Name:SetPoint("LEFT", 28, 0)
-    row.Name:SetPoint("RIGHT", row, "RIGHT", -(skillRight + 8 + SKILL_W + 6), 0)
+    row.Name:SetPoint("RIGHT", row, "RIGHT", -(skillRight + 8 + SKILL_W + 6 + (byStat and VALUE_W + 6 or 0)), 0)
   end
 
   view.DB = W.ScrollList(main, DB_ROW, function(row)
@@ -793,6 +833,10 @@ local function Build(panel)
     row.Skill = W.Text(row, "GameFontHighlightSmall")
     row.Skill:SetWidth(SKILL_W)
     row.Skill:SetJustifyH("RIGHT")
+    row.Value = W.Text(row, "GameFontHighlightSmall")
+    row.Value:SetWidth(VALUE_W)
+    row.Value:SetJustifyH("LEFT")
+    row.Value:SetWordWrap(false)
     row.Reagents = {}
     for k = 1, MAX_REAGENTS do
       local icon = row:CreateTexture(nil, "ARTWORK")
@@ -809,7 +853,7 @@ local function Build(panel)
     row.Crafters:SetPoint("LEFT", row, "RIGHT", -R_CRAFT + 15, 0)
     row.Crafters:SetPoint("RIGHT", -4, 0)
     row.Crafters:SetWordWrap(false)
-    PlaceRecipeRow(row, true)
+    PlaceRecipeRow(row, true, false)
     row:SetScript("OnEnter", function(self)
       if self.item then
         RecipeTooltip(self, self.item)
@@ -859,6 +903,7 @@ local function Build(panel)
     -- a slot heading: its name and count, nothing to click
     local isHeader = item.header ~= nil
     for _, part in ipairs({ row.Icon, row.Skill, row.Crafters }) do part:SetShown(not isHeader) end
+    row.Value:SetShown(not isHeader and view.byStat == true)
     row.header = item.header
     if isHeader then
       row.item = nil
@@ -871,7 +916,7 @@ local function Build(panel)
       return
     end
     row.item = item
-    if row.wide ~= view.wide then PlaceRecipeRow(row, view.wide) end
+    if row.wide ~= view.wide or row.byStat ~= (view.byStat == true) then PlaceRecipeRow(row, view.wide, view.byStat == true) end
     local e, d = item.e, item.d
     row.Selected:SetShown(e.spellID == view.recipeID)
     local made, quality, madeIcon
@@ -886,6 +931,7 @@ local function Build(panel)
       if e.missing then row.Name:SetTextColor(0.6, 0.6, 0.6) else row.Name:SetTextColor(0.85, 0.78, 0.63) end
     end
     row.Skill:SetText(SkillText(item))
+    row.Value:SetText(item.statText and ("|cff66ff66" .. item.statText .. "|r") or (MUTED .. "–|r"))
     local reagents = d and d.r or {}
     for k, icon in ipairs(row.Reagents) do
       local r = view.wide and reagents[k]
@@ -1483,11 +1529,8 @@ local function Build(panel)
       if keep and self.slot and select(2, SlotGroup(row)) ~= self.slot then keep = false end
       if keep then rows[#rows + 1] = row end
     end
-    SortRows(rows, self.sort, self.desc)
-    ProfessionHeader(group, L.RDB_COUNT_ONLINE:format(known, online))
-    local selected = PickRecipe(rows)
-    self.DB:SetItems((Grouped(rows)))
-    -- the slots of the profession, for the slot menu
+    -- the slots of the profession, for the slot menu (first: they also read the stat amounts the value
+    -- column shows and sorts by)
     local _, slots = Grouped(base)
     self.slots = slots
     if self.slot then
@@ -1501,6 +1544,13 @@ local function Build(panel)
     local byStat = false -- (food, potions: the groups are stats, not slots)
     for _, g in ipairs(slots) do if g.order >= 200 then byStat = true end end
     self.byStat = byStat
+    if not byStat and self.sort == "value" then self.sort, self.desc = "skill", false end
+    self:MarkSort()
+    self:PlaceHeadings()
+    SortRows(rows, self.sort, self.desc)
+    ProfessionHeader(group, L.RDB_COUNT_ONLINE:format(known, online))
+    local selected = PickRecipe(rows)
+    self.DB:SetItems((Grouped(rows)))
     self.Slot:SetText(self.slot and (byStat and L.RDB_STAT or L.RDB_SLOT):format(self.slot) or (byStat and L.RDB_STAT_ALL or L.RDB_SLOT_ALL))
     if known == 0 and not anyMissing then
       self.Empty:SetText(L.RDB_NONE)
@@ -1515,6 +1565,7 @@ local function Build(panel)
 
   function view:RenderSearch()
     self.searching = true
+    self.byStat = false -- (no value column in the search)
     self.Members:Hide()
     self.Members:SetItems({})
     self.DB:Show()

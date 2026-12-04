@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.7.4 (2026-12-04)
+
+- Rezepte nach Stat (Essen, Tränke, Elixiere): neue Spalte „Wert“ mit dem Bonus aus der Beschreibung („+20 Stärke“, bei mehreren Stats gekürzt „+20 Stä +20 Wil“); per Klick auf die Überschrift nach Wert sortierbar (höchster zuerst).
+
 ## 1.7.3 (2026-12-04)
 
 - Charakterseite: Die Pfeile zum vorigen/nächsten Mitglied neben „Zurück“ sind mit dem EllesmereUI-Skin wieder sichtbar (das Skin blendete sie aus); fehlt die Textur im Client, stehen dort „<“ / „>“.
