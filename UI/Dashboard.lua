@@ -2,7 +2,7 @@
 -- switched off: settings.dashOnStart == false), from the button in the title bar and with /ugm dash.
 --   the character (main spec, rank, raid-ready) - DKP, place in the pool, raid attendance, enchants -
 --   the missing enchants and who enchants online - the next raids and the own raid group - the own items -
---   the officers' message board (Game/OfficerBoard.lua; officers write and take messages down here)
+--   the officers' message board (Game/OfficerBoard.lua; officers write them in the Management tab, and take them down there or here)
 local _, ns = ...
 
 local UI = ns.UI
@@ -193,50 +193,6 @@ local function Tile(parent, x, y, w, h, label)
   return box
 end
 
--- the box for a new message (officers)
-local postBox
-local function OpenPost()
-  local L = ns.L
-  if not postBox then
-    postBox = ns.Pad.Popup(W.Box(UIParent, 0.06, 0.95))
-    postBox:SetFrameStrata("DIALOG")
-    postBox:SetSize(480, 124)
-    postBox:SetPoint("CENTER", 0, 120)
-    postBox:EnableMouse(true)
-    postBox.Title = W.Text(postBox, "GameFontNormal", L.BOARD_POST_TITLE)
-    postBox.Title:SetPoint("TOPLEFT", 14, -12)
-    postBox.Edit = W.EditBox(postBox, 440)
-    postBox.Edit:SetMaxLetters(ns.GameBoard.TEXT_MAX)
-    postBox.Edit:SetPoint("TOPLEFT", 18, -38)
-    postBox.Count = W.Text(postBox, "GameFontDisableSmall")
-    postBox.Count:SetPoint("TOPRIGHT", postBox.Edit, "BOTTOMRIGHT", 0, -4)
-    postBox.Edit:HookScript("OnTextChanged", function(self)
-      postBox.Count:SetText(#(self:GetText() or "") .. " / " .. ns.GameBoard.TEXT_MAX)
-    end)
-    local function Send()
-      local ok, why = ns.GameBoard.Post(postBox.Edit:GetText() or "")
-      if ok then
-        postBox:Hide()
-      elseif why ~= "empty" then
-        ns.Print(L["TWINK_ERR_" .. tostring(why):upper()] or tostring(why))
-      end
-    end
-    postBox.Edit:SetScript("OnEnterPressed", Send)
-    postBox.Edit:SetScript("OnEscapePressed", function() postBox:Hide() end)
-    postBox.Send = W.Button(postBox, L.BOARD_SEND, Send, 110, { small = true })
-    postBox.Send:SetPoint("BOTTOMRIGHT", postBox, "BOTTOM", -4, 12)
-    postBox.Cancel = W.Button(postBox, L.CANCEL, function() postBox:Hide() end, 110, { small = true })
-    postBox.Cancel:SetPoint("BOTTOMLEFT", postBox, "BOTTOM", 4, 12)
-    postBox:HookScript("OnHide", function() postBox.Edit:ClearFocus() end)
-    _G.UnbrokenGMBoardPost = postBox
-    tinsert(UISpecialFrames, "UnbrokenGMBoardPost")
-  end
-  postBox:Show()
-  postBox:Raise()
-  postBox.Edit:SetText("")
-  postBox.Edit:SetFocus()
-end
-
 local function Build()
   local L = ns.L
   frame = W.Box(UIParent, 0.06, 0.9)
@@ -293,10 +249,6 @@ local function Build()
   frame.Items = Section(frame, L.DASH_ITEMS, PAD, y2, sw, sh)
   frame.Board = Section(frame, L.BOARD_TITLE, PAD + sw + GAP, y2, sw, sh)
   frame.Board.Note:Hide()
-  frame.Board.New = W.Button(frame.Board, L.BOARD_NEW, OpenPost, 60, { small = true, maxWidth = 90 })
-  frame.Board.New:SetHeight(18)
-  frame.Board.New:SetPoint("TOPRIGHT", -6, -4)
-  W.Tooltip(frame.Board.New, L.BOARD_NEW, L.BOARD_NEW_TIP)
 
   -- the foot: show after the login, and the ways on
   local check = ns.Skin.Apply("Checkbox", ns.CreateFrame("CheckButton", nil, frame, "UICheckButtonTemplate"))
@@ -491,7 +443,6 @@ local function FillBoard()
   local L = ns.L
   local B = ns.GameBoard
   local officer = B.MayPost()
-  frame.Board.New:SetShown(officer)
   local rows = {}
   for _, msg in ipairs(B.List()) do
     if #rows == SECTION_LINES then break end

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.6 (2026-12-04)
+
+- Officers' message board moved to the Management tab (own box on the right): type a message (up to 300 characters), post it with Enter or "Post", and see the current messages, each with an X to take it down (with a safety question).
+- Dashboard: no more "New" button. Everyone still reads the messages there; officers can still take one down with a right-click.
+- The two other boxes of the Management tab are a bit narrower to make room.
+
 ## 1.4.5 (2026-12-04)
 
 - Safety questions before critical actions, with who and what is affected:

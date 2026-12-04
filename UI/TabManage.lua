@@ -1,6 +1,7 @@
 -- Management tab: what only officers (and higher) do for the whole guild. Only officers see the tab at
 -- all (UI.RegisterTab's visible); everything here also checks the rights again when used.
 --   DKP data: the ledger in numbers, sync now, decay, reset of a pool, the full wipe (two more officers
+--   (also the custom columns, the raids of the event planner and the officers' message board)
 --             agree, Game/DKP.lua) and the last full wipe
 -- (The DKP rules and the raid & loot box were here at first; taken out for now. The rules keep what
 -- the guild has stored, else Core/DKP.lua DEFAULTS.)
@@ -8,7 +9,7 @@ local _, ns = ...
 local W = ns.Widgets
 local UI = ns.UI
 
-local BOX_W = 420
+local BOX_W = 390
 
 local function DateText(ts)
   if type(ts) ~= "number" or ts <= 0 then return "?" end
@@ -244,6 +245,90 @@ local function Build(panel)
     end
   end
 
+  -- the officers' message board (Game/OfficerBoard.lua): write a message to the whole guild, take
+  -- one down. Everyone reads them on the dashboard (UI/Dashboard.lua).
+  local B = ns.GameBoard
+  local board = Section(body, L.BOARD_TITLE)
+  board:SetPoint("TOPLEFT", fields, "TOPRIGHT", W.GAP, 0)
+  board:SetPoint("BOTTOMRIGHT", 0, 0)
+  local boardInfo = W.Text(board, "GameFontHighlightSmall", L.MANAGE_BOARD_INFO)
+  boardInfo:SetPoint("TOPLEFT", 14, -40)
+  boardInfo:SetPoint("RIGHT", -12, 0)
+  boardInfo:SetJustifyH("LEFT")
+  boardInfo:SetWordWrap(true)
+  view.BoardEdit = W.EditBox(board, 200)
+  view.BoardEdit:SetMaxLetters(B.TEXT_MAX)
+  view.BoardEdit:SetPoint("TOPLEFT", boardInfo, "BOTTOMLEFT", 4, -12)
+  view.BoardEdit:SetPoint("RIGHT", board, "RIGHT", -16, 0)
+  view.BoardCount = W.Text(board, "GameFontDisableSmall", "0 / " .. B.TEXT_MAX)
+  view.BoardCount:SetPoint("TOPRIGHT", view.BoardEdit, "BOTTOMRIGHT", 0, -6)
+  view.BoardEdit:HookScript("OnTextChanged", function(self)
+    view.BoardCount:SetText(#(self:GetText() or "") .. " / " .. B.TEXT_MAX)
+  end)
+  local function Post()
+    local ok, why = B.Post(view.BoardEdit:GetText() or "")
+    if ok then
+      view.BoardEdit:SetText("")
+      view.BoardEdit:ClearFocus()
+      ns.Print(L.MANAGE_BOARD_SENT)
+    elseif why ~= "empty" then
+      Say(why)
+    end
+  end
+  view.BoardEdit:SetScript("OnEnterPressed", Post)
+  view.BoardSend = W.Button(board, L.BOARD_SEND, Post, 100, { small = true })
+  view.BoardSend:SetPoint("TOPLEFT", view.BoardEdit, "BOTTOMLEFT", -4, -6)
+  local listTitle = W.Text(board, "GameFontNormal", L.MANAGE_BOARD_LIST)
+  listTitle:SetPoint("TOPLEFT", view.BoardSend, "BOTTOMLEFT", 2, -16)
+  view.BoardRows = {}
+  local BOARD_ROWS = 8
+  for i = 1, BOARD_ROWS do
+    local row = ns.CreateFrame("Frame", nil, board)
+    row:SetPoint("TOPLEFT", i == 1 and listTitle or view.BoardRows[i - 1], "BOTTOMLEFT", 0, i == 1 and -8 or -6)
+    row:SetPoint("RIGHT", board, "RIGHT", -12, 0)
+    row:SetHeight(16)
+    row.Remove = W.Button(row, "|cffff5a4aX|r", nil, 24, { small = true, pad = 8 })
+    row.Remove:SetHeight(18)
+    row.Remove:SetPoint("TOPRIGHT", 0, 1)
+    W.Tooltip(row.Remove, L.BOARD_REMOVE)
+    row.Text = W.Text(row, "GameFontHighlightSmall")
+    row.Text:SetPoint("TOPLEFT", 0, 0)
+    row.Text:SetPoint("RIGHT", row.Remove, "LEFT", -6, 0)
+    row.Text:SetJustifyH("LEFT")
+    row.Text:SetWordWrap(true)
+    row.Remove:SetScript("OnClick", function(self)
+      local msg = self:GetParent().msg
+      if not msg then return end
+      local shown = #msg.text > 60 and (msg.text:sub(1, 57) .. "...") or msg.text
+      local m = G.Member(msg.by)
+      UI.Confirm(L.BOARD_REMOVE_CONFIRM:format(m and m.name or msg.by or "?", shown),
+        { run = function() B.Remove(msg.id) end }, L.BOARD_REMOVE, true)
+    end)
+    view.BoardRows[i] = row
+  end
+  view.BoardEmpty = W.Text(board, "GameFontDisableSmall", L.BOARD_EMPTY)
+  view.BoardEmpty:SetPoint("TOPLEFT", listTitle, "BOTTOMLEFT", 0, -8)
+
+  function view:RefreshBoard()
+    local may = B.MayPost()
+    self.BoardEdit:SetEnabled(may)
+    self.BoardSend:SetEnabled(may)
+    local list = B.List()
+    for i, row in ipairs(self.BoardRows) do
+      local msg = list[i]
+      row.msg = msg
+      if msg then
+        row.Text:SetText(Colored(msg.by) .. " |cff999999" .. date("%d.%m. %H:%M", msg.first) .. "|r\n" .. msg.text)
+        row:SetHeight(math.max(18, (row.Text:GetStringHeight() or 14) + 2))
+        row.Remove:SetEnabled(may)
+        row:Show()
+      else
+        row:Hide()
+      end
+    end
+    self.BoardEmpty:SetShown(#list == 0)
+  end
+
   function view:RefreshFields()
     for i, row in ipairs(self.Fields) do
       if not row.edit:HasFocus() then row.edit:SetText(F.Title(i) or "") end
@@ -301,9 +386,10 @@ local function Build(panel)
     end
     self.WipeState:SetText(table.concat(lines, "\n"))
     self:RefreshFields()
+    self:RefreshBoard()
   end
 
-  for _, event in ipairs({ "DKP", "DKP_WIPE", "DKP_WIPE_ASK", "PROFILE" }) do
+  for _, event in ipairs({ "DKP", "DKP_WIPE", "DKP_WIPE_ASK", "PROFILE", "BOARD", "ROSTER" }) do
     ns.On(event, function() view:Refresh() end)
   end
 
