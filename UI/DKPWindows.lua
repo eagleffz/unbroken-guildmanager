@@ -289,27 +289,30 @@ local function BuildLootMaster()
   -- straight to the disenchanter (for 0 DKP, can be undone like any handing out); without one set, the
   -- click makes the target the disenchanter. Right click: everyone in the group (else the guild online),
   -- class-colored, the one picked becomes the disenchanter.
-  local function PickDisenchanter(anchor)
+  -- everyone in the group (else the guild online), class-colored, sorted; onPick(name) for the one clicked
+  local function PickFromGroup(anchor, title, current, onPick)
     local names = G.GroupMembers()
     if #names <= 1 then
       names = {}
       for _, m in ipairs(ns.Roster.Members()) do if m.online then names[#names + 1] = m.name end end
     end
     table.sort(names, function(a, b) return ns.Names.Lower(a) < ns.Names.Lower(b) end)
-    local current = G.Disenchanters()[1]
-    local items = { { text = L.DKP_DE_PICK_TITLE, isTitle = true } }
+    local items = { { text = title, isTitle = true } }
     for _, name in ipairs(names) do
       local m = G.Member(name)
       items[#items + 1] = { text = m and W.ClassName(m.name, m.classFile) or name,
-        checked = current ~= nil and ns.Names.Same(current, name), onClick = function()
-          ns.Settings().dkpDisenchanter = name
-          ns.Fire("DKP_SESSION")
-          ns.Print(L.DKP_DE_SET:format(name))
-          LM.Refresh()
-        end }
+        checked = current ~= nil and ns.Names.Same(current, name), onClick = function() onPick(name) end }
     end
     if #names == 0 then items[#items + 1] = { text = L.DKP_DE_NOBODY, disabled = true } end
     W.OpenMenu(anchor, items, 200)
+  end
+  local function PickDisenchanter(anchor)
+    PickFromGroup(anchor, L.DKP_DE_PICK_TITLE, G.Disenchanters()[1], function(name)
+      ns.Settings().dkpDisenchanter = name
+      ns.Fire("DKP_SESSION")
+      ns.Print(L.DKP_DE_SET:format(name))
+      LM.Refresh()
+    end)
   end
   lm.ToDE = W.Button(lm, L.DKP_TO_DE, function(self, mouse)
     if mouse == "RightButton" then return PickDisenchanter(self) end
@@ -333,6 +336,16 @@ local function BuildLootMaster()
   lm.ToRandom = W.Button(lm, L.DKP_TO_RANDOM_SHORT, function() Say(G.AssignRandom()) end, 60, { small = true, maxWidth = 80 })
   lm.ToRandom:SetPoint("LEFT", lm.ToMe, "RIGHT", 4, 0)
   W.Tooltip(lm.ToRandom, L.DKP_TO_RANDOM, L.DKP_TO_RANDOM_TIP)
+  -- manual override: anyone in the group, bidder or not, instead of the winner (then the big button, twice)
+  lm.ToOther = W.Button(lm, L.DKP_TO_OTHER, function(self)
+    PickFromGroup(self, L.DKP_TO_OTHER_TITLE, lm.override, function(name)
+      lm.override = (not lm.winner or not ns.Names.Same(name, lm.winner.name)) and name or nil
+      Disarm(lm.Assign)
+      LM.Refresh()
+    end)
+  end, 70, { small = true, maxWidth = 90 })
+  lm.ToOther:SetPoint("LEFT", lm.ToRandom, "RIGHT", 4, 0)
+  W.Tooltip(lm.ToOther, L.DKP_TO_OTHER, L.DKP_TO_OTHER_TIP)
   -- the comment of a disenchant (optional, into the ledger and the announcement): a small box above the
   -- button, Enter gives it
   local box = W.Box(lm, 0.05, 1)
@@ -538,7 +551,7 @@ function LM.Refresh()
   local has = s ~= nil
   lm.ItemIcon:SetShown(has)
   lm.ItemIcon.Border:SetShown(has)
-  for _, control in ipairs({ lm.Longer, lm.Stop, lm.ToDE, lm.ToMe, lm.ToRandom, lm.More, lm.Price, lm.Assign }) do control:SetShown(has) end
+  for _, control in ipairs({ lm.Longer, lm.Stop, lm.ToDE, lm.ToMe, lm.ToRandom, lm.ToOther, lm.More, lm.Price, lm.Assign }) do control:SetShown(has) end
   if not has then
     lm.DEBox:Hide()
     lm.Item:SetText(L.DKP_NO_SESSION)
@@ -569,6 +582,12 @@ function LM.Refresh()
   local override
   for _, item in ipairs(list) do
     if lm.override and item.name == lm.override and not item.passed and not item.invalid then override = item end
+  end
+  -- (picked by name without bidding: still theirs; a listed one who passed or may not have it is not)
+  if lm.override and not override then
+    local listed = false
+    for _, item in ipairs(list) do if ns.Names.Same(item.name, lm.override) then listed = true end end
+    if not listed then override = { name = lm.override } end
   end
   if not override then lm.override = nil end
 
@@ -608,6 +627,7 @@ function LM.Refresh()
   lm.ToDE:SetEnabled(true) -- (right click picks the disenchanter at any time)
   lm.ToMe:SetEnabled(running)
   lm.ToRandom:SetEnabled(running)
+  lm.ToOther:SetEnabled(running)
   if not running then lm.DEBox:Hide() end
   lm.ToDE:SetText(#des > 0 and L.DKP_TO_DE_NAME:format(des[1]) or L.DKP_DE_PICK)
   local target = override or winner
@@ -624,7 +644,7 @@ function LM.Refresh()
   local price = tonumber(lm.Price:GetText()) or 0
   lm.Assign:SetShown(running)
   if running then
-    if not s.closed then
+    if not s.closed and not override then
       lm.Assign:SetEnabled(false)
       lm.Assign:SetText(L.DKP_ASSIGN_RUNNING)
     elseif not target then
@@ -1116,12 +1136,12 @@ local function RaidMembers()
   return names, group
 end
 
--- { [nameKey] = DKP gained (+) or spent (-) since start }
+-- { [nameKey] = DKP gained (+) or spent (-) since start }, and { [nameKey] = { loot entries, oldest first } }
 local function Since(start)
   local G = ns.GameDKP
   local data = G.Data()
-  local map = {}
-  if not data or not start then return map end
+  local map, loot = {}, {}
+  if not data or not start then return map, loot end
   local _, undone = G.Standings()
   local pool = G.Pool()
   for _, e in pairs(data.entries) do
@@ -1129,6 +1149,8 @@ local function Since(start)
       if e.k == "loot" then
         local key = ns.Names.Key(e.n[1])
         map[key] = (map[key] or 0) - e.a
+        loot[key] = loot[key] or {}
+        table.insert(loot[key], e)
       elseif e.k == "award" or e.k == "adjust" then
         for _, name in ipairs(e.n) do
           local key = ns.Names.Key(name)
@@ -1137,16 +1159,17 @@ local function Since(start)
       end
     end
   end
-  return map
+  for _, list in pairs(loot) do table.sort(list, function(x, y) return x.ts < y.ts end) end
+  return map, loot
 end
 
 local function BuildStandings()
   local L = ns.L
-  st = Window(300, 380, L.ST_TITLE, "dkpStandingsPoint")
+  st = Window(350, 380, L.ST_TITLE, "dkpStandingsPoint")
   st.Sub = W.Text(st, "GameFontDisableSmall")
   st.Sub:SetPoint("TOPLEFT", 12, -28)
   st.Sub:SetPoint("RIGHT", -12, 0)
-  local head = { { L.DKP_COL_NAME, 28 }, { L.DKP_COL_DKP, 176 }, { L.ST_RAID, 226 } }
+  local head = { { L.DKP_COL_NAME, 28 }, { L.DKP_COL_DKP, 176 }, { L.ST_RAID, 226 }, { L.ST_ITEMS, 268 } }
   for _, h in ipairs(head) do
     local text = W.Text(st, "GameFontNormalSmall", h[1])
     text:SetPoint("TOPLEFT", h[2], -46)
@@ -1167,6 +1190,30 @@ local function BuildStandings()
     row.Raid:SetPoint("LEFT", 214, 0)
     row.Raid:SetWidth(40)
     row.Raid:SetJustifyH("RIGHT")
+    -- the items they got in this raid: how many, the items themselves on mouseover
+    row.Items = W.Text(row, "GameFontHighlightSmall")
+    row.Items:SetPoint("LEFT", 262, 0)
+    row.Items:SetWidth(36)
+    row.Items:SetJustifyH("CENTER")
+    row:SetScript("OnEnter", function(self)
+      local loot = self.loot
+      if not self.name then return end
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      GameTooltip:SetText(Colored(self.name))
+      if not loot or #loot == 0 then
+        GameTooltip:AddLine(ns.L.ST_NO_ITEMS, 0.6, 0.6, 0.6)
+      else
+        GameTooltip:AddLine(ns.L.ST_ITEMS_TIP:format(#loot), 1, 0.82, 0)
+        for _, e in ipairs(loot) do
+          local how = (e.h == "de" and ns.L.DKP_REASON_DE) or (e.h == "self" and ns.L.DKP_REASON_SELF)
+            or (e.h == "rnd" and ns.L.DKP_REASON_RANDOM) or nil
+          GameTooltip:AddDoubleLine((e.i or "?") .. (how and ("  |cffaaaaaa(" .. how .. ")|r") or ""),
+            (e.a or 0) .. " DKP", 1, 1, 1, 0.8, 0.8, 0.8)
+        end
+      end
+      GameTooltip:Show()
+    end)
+    row:SetScript("OnLeave", function() GameTooltip:Hide() end)
     -- right click: adjust their DKP in the raid's pool, whisper
     row:EnableMouse(true)
     row:SetScript("OnMouseUp", function(self, button)
@@ -1190,6 +1237,8 @@ local function BuildStandings()
     row.Name:SetAlpha(item.here and 1 or 0.5)
     row.DKP:SetText(item.dkp)
     row.Raid:SetText(item.gain > 0 and ("|cff40e040+" .. item.gain .. "|r") or item.gain < 0 and ("|cffff5a4a" .. item.gain .. "|r") or "")
+    row.loot = item.loot
+    row.Items:SetText(item.loot and #item.loot > 0 and ("|cffffd100" .. #item.loot .. "|r") or "")
     row.Now:SetText(item.now or "")
     row.Mark:SetShown(item.me)
   end)
@@ -1211,7 +1260,7 @@ function ST.Refresh()
   local names, group = RaidMembers()
   local raid = G.Raid()
   local start = (raid and raid.start) or (G.raidInfo and G.raidInfo.start)
-  local gains = Since(start)
+  local gains, loot = Since(start)
   local here = {}
   for _, name in ipairs(G.GroupMembers()) do here[ns.Names.Key(name)] = true end
   -- the part in the item up now: a bid, a roll, a pass
@@ -1230,7 +1279,7 @@ function ST.Refresh()
   local items = {}
   for _, name in ipairs(names) do
     local key = ns.Names.Key(name)
-    items[#items + 1] = { name = name, dkp = G.Balance(name), gain = gains[key] or 0, now = now[key],
+    items[#items + 1] = { name = name, dkp = G.Balance(name), gain = gains[key] or 0, now = now[key], loot = loot[key],
       here = here[key] or false, me = ns.Names.Same(name, ns.PlayerName()) }
   end
   table.sort(items, function(x, y)

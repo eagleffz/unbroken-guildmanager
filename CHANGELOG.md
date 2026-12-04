@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.1 (2026-12-04)
+
+- DKP of the raid group: a new column "Items" shows how many items each player got in this raid. Hover a row to see the items with their price, and whether they went by disenchant, to the loot master or at random.
+- Loot master: new button "Other..." for the manual override. It lists everyone in the group (the guild online when you are alone), in class colors, bidder or not. The one you pick gets the item instead of the winner: click the big button twice. This works while bidding is still open too.
+
 ## 1.3.0 (2026-12-04)
 
 - Member list: four columns of the officers' own, text fields of up to 256 characters per member.
