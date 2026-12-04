@@ -50,13 +50,15 @@ local function Build(panel)
   view.Hint = page:Fill(W.Text(page.Bar, "GameFontDisableSmall", L.PROFILE_HINT))
   local body = page.Body
 
-  -- Discord ------------------------------------------------------------------------------------------
-  local discord = Section(body, L.PROFILE_DISCORD)
+  -- the player's own details: Discord, main spec, real name ----------------------------------------
+  local discord = Section(body, L.PROFILE_SECTION)
   discord:SetPoint("TOPLEFT", 0, 0)
   discord:SetPoint("BOTTOMLEFT", 0, 0)
   discord:SetWidth(DISCORD_W)
+  local discordTitle = W.Text(discord, "GameFontNormal", L.PROFILE_DISCORD)
+  discordTitle:SetPoint("TOPLEFT", 14, -40)
   local info = Wrapped(discord, "GameFontHighlightSmall", L.PROFILE_DISCORD_INFO)
-  info:SetPoint("TOPLEFT", 14, -40)
+  info:SetPoint("TOPLEFT", discordTitle, "BOTTOMLEFT", 0, -6)
   local label = W.Text(discord, "GameFontHighlightSmall", L.PROFILE_DISCORD_NAME)
   label:SetPoint("TOPLEFT", info, "BOTTOMLEFT", 0, -14)
   view.Discord = W.EditBox(discord, 200)

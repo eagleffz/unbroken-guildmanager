@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.10 (2026-12-04)
+
+- My chars: the left box is called "My profile" now (it holds Discord, main spec and real name), with "Discord" as its own heading like the others.
+
 ## 1.4.9 (2026-12-04)
 
 - Recipes: enchants are sorted by the slot they go on (boots, bracer, gloves, chest, cloak, shield, weapon, two-hand weapon), not under "Other". Read from the recipe's name (English and German).
