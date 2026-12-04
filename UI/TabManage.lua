@@ -215,11 +215,41 @@ local function Build(panel)
   fieldsHint:SetJustifyH("LEFT")
   fieldsHint:SetWordWrap(true)
 
+  -- the raids the event planner offers (UI/TabEvents.lua): ticked ones show, for the whole guild
+  local raidsTitle = W.Text(fields, "GameFontNormal", L.EV_RAIDS_TITLE)
+  raidsTitle:SetPoint("TOPLEFT", fieldsHint, "BOTTOMLEFT", 0, -22)
+  local raidsInfo = W.Text(fields, "GameFontHighlightSmall", L.EV_RAIDS_INFO)
+  raidsInfo:SetPoint("TOPLEFT", raidsTitle, "BOTTOMLEFT", 0, -6)
+  raidsInfo:SetPoint("RIGHT", -12, 0)
+  raidsInfo:SetJustifyH("LEFT")
+  raidsInfo:SetWordWrap(true)
+  view.Raids = {}
+  local n = 0
+  for _, def in ipairs(ns.Stats.ALL_DUNGEONS or ns.Stats.DUNGEONS or {}) do
+    local name = UI.DungeonTitle and UI.DungeonTitle(def)
+    if (def.raid or def.key == "ubrs") and type(name) == "string" and name ~= "" and not name:match("^#") then
+      local check = ns.Skin.Apply("Checkbox", ns.CreateFrame("CheckButton", nil, fields, "UICheckButtonTemplate"))
+      check:SetSize(22, 22)
+      check:SetPoint("TOPLEFT", raidsInfo, "BOTTOMLEFT", (n % 2) * 200 - 2, -8 - math.floor(n / 2) * 24)
+      check.key = def.key
+      check:SetScript("OnClick", function(self)
+        local ok, why = F.SetRaidHidden(self.key, not self:GetChecked())
+        if not ok then Say(why) end
+        view:Refresh()
+      end)
+      check.Label = W.Text(fields, "GameFontHighlightSmall", name)
+      check.Label:SetPoint("LEFT", check, "RIGHT", 2, 0)
+      view.Raids[#view.Raids + 1] = check
+      n = n + 1
+    end
+  end
+
   function view:RefreshFields()
     for i, row in ipairs(self.Fields) do
       if not row.edit:HasFocus() then row.edit:SetText(F.Title(i) or "") end
       row.check:SetChecked(F.Public(i))
     end
+    for _, check in ipairs(self.Raids) do check:SetChecked(not F.RaidHidden(check.key)) end
   end
   function view:Refresh()
     if not panel:IsVisible() then return end

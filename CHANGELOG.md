@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.2 (2026-12-04)
+
+- Management tab: new list "Raids in the event planner". Officers tick which raids show when creating an event (type Raid). It applies to the whole guild and is synced like the officers' own columns. A raid already picked for an event stays in the list.
+
 ## 1.4.1 (2026-12-04)
 
 - Events: sign up with your role. On a dungeon or raid event, "Sign up as" Tank, Healer or Damage. The click signs you up in the calendar too when you have not yet.

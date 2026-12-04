@@ -1147,8 +1147,11 @@ local function Build(panel)
     if picking then
       f.WhenLabel:SetPoint("TOPLEFT", f.Picker, "BOTTOMLEFT", -FORM_LABEL, -14)
       local rows, row = {}, nil
+      -- (raids the officers left out on the Management tab do not show, unless picked already)
+      local F = ns.GameFields
       for _, dungeon in ipairs(Dungeons()) do
-        if dungeon.raid == (f.kind == "raid") then
+        local hidden = dungeon.raid and F and F.RaidHidden(dungeon.key) and not (f.dungeon and f.dungeon.key == dungeon.key)
+        if dungeon.raid == (f.kind == "raid") and not hidden then
           if not row or #row == 3 then
             row = {}
             rows[#rows + 1] = row
