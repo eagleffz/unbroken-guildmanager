@@ -93,6 +93,12 @@ function Profile.RealName(name)
 end
 
 -- The profile record of the player (for "set by")
+function Profile.Record(name)
+  local all = All()
+  return all[MainKey(name)] or all[ns.Names.Key(name)]
+end
+
+-- (the player's own)
 function Profile.Mine()
   return All()[MainKey(ns.PlayerName())]
 end

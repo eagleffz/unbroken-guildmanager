@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.7.2 (2026-12-04)
+
+- Officers edit other players' profiles: in the "My chars" tab a "Player:" box (name, Enter or "Show"; "Me" goes back), or "Edit profile ..." in a member's right-click menu. Discord, real name, main spec and main & alts are then set for that player; the hint line says whose profile it is. The account and options buttons stay with your own.
+
 ## 1.7.1 (2026-12-04)
 
 - Recipes: food, potions and elixirs are grouped by the stat they give (Strength, Agility, Stamina, Intellect, Spirit, Attack Power, Spell Damage, Healing, Mana per 5 sec., combined like "Stamina + Spirit"; "No stat buff" last), read from the item's use text in the client's language. The groups fold up like the slots, and the menu next to the filter picks one stat ("Stat: ...").

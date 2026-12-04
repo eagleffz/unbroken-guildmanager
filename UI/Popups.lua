@@ -152,6 +152,10 @@ function UI.MemberMenu(m, anchor)
   if ns.GameTwinks and ns.GameTwinks.MaySet(m.name, "solo") then
     items[#items + 1] = { text = L.TWINK_MENU, onClick = function() UI.Twinks.Open(m.name) end }
   end
+  -- the profile (Discord, real name, main spec, alts): officers for anyone
+  if ns.Roster.IsOfficer(ns.PlayerName()) == true and not ns.Names.Same(m.name, ns.PlayerName()) then
+    items[#items + 1] = { text = L.PROFILE_EDIT_MENU, onClick = function() UI.ShowProfile(m.name) end }
+  end
   -- raid ready (officers)
   if ns.GameProfile and ns.GameProfile.MaySetReady() then
     for _, item in ipairs(ns.GameProfile.ReadyMenuItems(m.name)) do items[#items + 1] = item end
@@ -191,6 +195,9 @@ function UI.HookMemberMenu()
     -- main & alts (officers: anyone's, everyone else: their own characters)
     if ns.GameTwinks and ns.GameTwinks.MaySet(m.name, "solo") then
       root:CreateButton(ns.L.TWINK_MENU, function() UI.Twinks.Open(m.name) end)
+    end
+    if ns.Roster.IsOfficer(ns.PlayerName()) == true and not ns.Names.Same(m.name, ns.PlayerName()) then
+      root:CreateButton(ns.L.PROFILE_EDIT_MENU, function() UI.ShowProfile(m.name) end)
     end
     -- raid ready (officers)
     if ns.GameProfile and ns.GameProfile.MaySetReady() then

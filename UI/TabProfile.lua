@@ -47,7 +47,32 @@ local function Build(panel)
   local view = {}
 
   local page = W.Page(panel)
+  -- whose profile: the player's own; officers pick anyone's (UI.ShowProfile, the member menu)
+  local function Who() return view.target or ns.PlayerName() end
+  local function Other() return view.target ~= nil and not ns.Names.Same(view.target, ns.PlayerName()) end
+  local function Officer() return ns.GameDKP.demo or ns.Roster.IsOfficer(ns.PlayerName()) == true end
+  local function Pick(name)
+    name = ns.Names.Trim and ns.Names.Trim(name or "") or (name or "")
+    local m = name ~= "" and ns.Roster.Find(name)
+    if name ~= "" and not m then
+      ns.Print(L.TWINK_ERR_MEMBER)
+      return
+    end
+    view.target = (m and not ns.Names.Same(m.name, ns.PlayerName())) and m.name or nil
+    view.Pick:SetText(view.target or "")
+    view.Pick:ClearFocus()
+    view.twinksShown = nil
+    view:OnShow()
+    view:Refresh()
+  end
+  view.PickMe = page:Right(W.Button(page.Bar, L.TWINK_ME, function() Pick("") end, 60, { small = true }))
+  view.PickShow = page:Right(W.Button(page.Bar, L.TWINK_SHOW, function() Pick(view.Pick:GetText()) end, 70, { small = true }), 4)
+  view.Pick = page:Right(W.EditBox(page.Bar, 140), 8)
+  view.Pick:SetScript("OnEnterPressed", function(self) Pick(self:GetText()) end)
+  view.PickLabel = page:Right(W.Text(page.Bar, "GameFontHighlightSmall", L.PROFILE_PICK), 10)
+  W.Tooltip(view.Pick, L.PROFILE_PICK, L.PROFILE_PICK_TIP)
   view.Hint = page:Fill(W.Text(page.Bar, "GameFontDisableSmall", L.PROFILE_HINT))
+  view.Pick_ = Pick
   local body = page.Body
 
   -- the player's own details: Discord, main spec, real name ----------------------------------------
@@ -66,10 +91,10 @@ local function Build(panel)
   view.Discord:SetPoint("TOPLEFT", label, "BOTTOMLEFT", 6, -6)
   view.Discord:HookScript("OnTextChanged", function(_, user) if user then view:RefreshDiscord() end end)
   local function Save()
-    local ok, why = P.SetDiscord(view.Discord:GetText())
+    local ok, why = P.SetDiscord(view.Discord:GetText(), Who())
     view.Discord:ClearFocus()
     if ok then
-      local name = P.Discord(ns.PlayerName())
+      local name = P.Discord(Who())
       ns.Print(name and L.PROFILE_DISCORD_SAVED:format(name) or L.PROFILE_DISCORD_CLEARED)
     else
       ns.Print(L["TWINK_ERR_" .. tostring(why):upper()] or tostring(why))
@@ -94,21 +119,25 @@ local function Build(panel)
   local specInfo = Wrapped(discord, "GameFontHighlightSmall", L.PROFILE_SPEC_INFO)
   specInfo:SetPoint("TOPLEFT", specTitle, "BOTTOMLEFT", 0, -6)
   local function MyClass()
+    if Other() then
+      local m = ns.Roster.Find(Who())
+      return m and m.classFile
+    end
     local _, classFile = UnitClass("player")
     return classFile
   end
   view.Spec = W.MenuButton(discord, L.PROFILE_SPEC_NONE, function()
-    local mine = P.Spec(ns.PlayerName())
+    local mine = P.Spec(Who())
     local items = { { text = L.PROFILE_SPEC, isTitle = true } }
     for _, choice in ipairs(P.SpecChoices(MyClass())) do
       items[#items + 1] = { text = choice.label, checked = mine == choice.value, onClick = function()
-        local ok, why = P.SetSpec(choice.value)
+        local ok, why = P.SetSpec(choice.value, Who())
         if ok then ns.Print(L.PROFILE_SPEC_SAVED:format(choice.label)) else ns.Print(L["TWINK_ERR_" .. tostring(why):upper()] or tostring(why)) end
         view:RefreshSpec()
       end }
     end
     items[#items + 1] = { text = L.PROFILE_SPEC_AUTO, checked = mine == nil, onClick = function()
-      P.SetSpec("")
+      P.SetSpec("", Who())
       view:RefreshSpec()
     end }
     return items
@@ -116,7 +145,7 @@ local function Build(panel)
   view.Spec:SetPoint("TOPLEFT", specInfo, "BOTTOMLEFT", -2, -8)
 
   function view:RefreshSpec()
-    local mine = P.Spec(ns.PlayerName())
+    local mine = P.Spec(Who())
     local text = L.PROFILE_SPEC_AUTO
     for _, choice in ipairs(P.SpecChoices(MyClass())) do
       if choice.value == mine then text = choice.label end
@@ -133,10 +162,10 @@ local function Build(panel)
   view.RealName:SetMaxLetters(P.MAX_REALNAME)
   view.RealName:SetPoint("TOPLEFT", realInfo, "BOTTOMLEFT", 6, -8)
   local function SaveReal()
-    local ok, why = P.SetRealName(view.RealName:GetText())
+    local ok, why = P.SetRealName(view.RealName:GetText(), Who())
     view.RealName:ClearFocus()
     if ok then
-      local name = P.RealName(ns.PlayerName())
+      local name = P.RealName(Who())
       ns.Print(name and L.PROFILE_REALNAME_SAVED:format(name) or L.PROFILE_REALNAME_CLEARED)
     else
       ns.Print(L["TWINK_ERR_" .. tostring(why):upper()] or tostring(why))
@@ -149,19 +178,21 @@ local function Build(panel)
   view.SaveReal:SetPoint("LEFT", view.RealName, "RIGHT", 8, 0)
 
   function view:RefreshReal(force)
-    local stored = P.RealName(ns.PlayerName()) or ""
+    local stored = P.RealName(Who()) or ""
     if force or not self.RealName:HasFocus() then self.RealName:SetText(stored) end
     self.SaveReal:SetEnabled((P.CleanRealName(self.RealName:GetText()) or "") ~= stored)
   end
 
   -- more: the characters on this account, the own options
   local moreTitle = W.Text(discord, "GameFontNormal", L.PROFILE_MORE)
+  view.MoreTitle = moreTitle
   moreTitle:SetPoint("TOPLEFT", view.RealName, "BOTTOMLEFT", -4, -24)
   local chars = W.Button(discord, L.PROFILE_ACCOUNT, function() UI.ShowOptions("members") end, 200, { small = true })
   chars:SetPoint("TOPLEFT", moreTitle, "BOTTOMLEFT", -2, -8)
   W.Tooltip(chars, L.PROFILE_ACCOUNT, L.OPTIONS_PLAYERS_TIP)
   local options = W.Button(discord, L.PROFILE_OPTIONS, function() UI.ShowOptions() end, 200, { small = true })
   options:SetPoint("TOPLEFT", chars, "BOTTOMLEFT", 0, -6)
+  view.Chars, view.Options = chars, options
 
   -- main & alts --------------------------------------------------------------------------------------
   local twinks = Section(body, L.FAMILY)
@@ -172,38 +203,51 @@ local function Build(panel)
 
   -- the field as stored (not while the player types, unless force)
   function view:RefreshDiscord(force)
-    local stored = P.Discord(ns.PlayerName()) or ""
+    local stored = P.Discord(Who()) or ""
     if force or not self.Discord:HasFocus() and not self.typing then self.Discord:SetText(stored) end
     local typed = P.CleanDiscord(self.Discord:GetText()) or ""
     self.Save:SetEnabled(typed ~= stored)
     self.Clear:SetEnabled(stored ~= "")
     local lines = {}
-    local mainKey = P.MainKey(ns.PlayerName())
+    local mainKey = P.MainKey(Who())
     local main = ns.Roster.Find(mainKey)
-    if main and main.key ~= ns.Names.Key(ns.PlayerName()) then
+    if main and main.key ~= ns.Names.Key(Who()) then
       lines[#lines + 1] = L.PROFILE_DISCORD_MAIN:format(Colored(main.name))
     else
       lines[#lines + 1] = L.PROFILE_DISCORD_ALL
     end
-    local rec = P.Mine()
+    local rec = P.Record(Who())
     if rec and rec.d ~= "" then lines[#lines + 1] = L.TWINK_SET_BY:format(Colored(rec.by), DateText(rec.ts)) end
     self.DiscordState:SetText(table.concat(lines, "\n"))
   end
 
+  -- whose profile shows: the picker for officers, the hint, the own-only buttons
+  function view:RefreshWho()
+    if self.target and not Officer() then self.target = nil end
+    local officer = Officer()
+    for _, part in ipairs({ self.PickLabel, self.Pick, self.PickShow, self.PickMe }) do part:SetShown(officer) end
+    self.PickMe:SetEnabled(Other())
+    if not self.Pick:HasFocus() then self.Pick:SetText(self.target or "") end
+    self.Hint:SetText(Other() and ("|cffff9933" .. L.PROFILE_HINT_OTHER:format(Colored(Who())) .. "|r") or L.PROFILE_HINT)
+    for _, part in ipairs({ self.MoreTitle, self.Chars, self.Options }) do part:SetShown(not Other()) end
+  end
+
   function view:Refresh()
     if not panel:IsVisible() then return end
+    self:RefreshWho()
     self:RefreshDiscord()
     self:RefreshSpec()
     self:RefreshReal()
     if not self.twinksShown then
       self.twinksShown = true
-      self.Twinks:Select(ns.PlayerName())
+      self.Twinks:Select(Who())
     else
       self.Twinks:Refresh()
     end
   end
 
   function view:OnShow()
+    self:RefreshWho()
     self:RefreshDiscord(true)
     self:RefreshSpec()
     self:RefreshReal(true)
@@ -218,3 +262,11 @@ end
 
 -- every player
 UI.RegisterTab("profile", 10.4, "TAB_PROFILE", Build)
+
+-- Opens the profile tab on another player's profile (officers; others get their own)
+function UI.ShowProfile(name)
+  if UI.IsShown and not UI.IsShown() and UI.Show then UI.Show() end
+  if UI.SelectTab then UI.SelectTab("profile") end
+  local view = UI.TabView and UI.TabView("profile")
+  if view and view.Pick_ then view.Pick_(name) end
+end
