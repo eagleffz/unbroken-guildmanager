@@ -209,6 +209,62 @@ local function SortRows(rows, key, desc)
   end)
 end
 
+-- Recipes by slot: what the made item is worn as (head, hands, feet ...), then the rest by item type.
+-- { order, label } for a recipe row; the order keeps the slots as in the character window.
+local SLOT_GROUPS = {
+  INVTYPE_HEAD = { 1, "INVTYPE_HEAD" }, INVTYPE_NECK = { 2, "INVTYPE_NECK" }, INVTYPE_SHOULDER = { 3, "INVTYPE_SHOULDER" },
+  INVTYPE_CLOAK = { 4, "INVTYPE_CLOAK" }, INVTYPE_CHEST = { 5, "INVTYPE_CHEST" }, INVTYPE_ROBE = { 5, "INVTYPE_CHEST" },
+  INVTYPE_BODY = { 6, "INVTYPE_BODY" }, INVTYPE_TABARD = { 6, "INVTYPE_BODY" }, INVTYPE_WRIST = { 7, "INVTYPE_WRIST" },
+  INVTYPE_HAND = { 8, "INVTYPE_HAND" }, INVTYPE_WAIST = { 9, "INVTYPE_WAIST" }, INVTYPE_LEGS = { 10, "INVTYPE_LEGS" },
+  INVTYPE_FEET = { 11, "INVTYPE_FEET" }, INVTYPE_FINGER = { 12, "INVTYPE_FINGER" }, INVTYPE_TRINKET = { 13, "INVTYPE_TRINKET" },
+  INVTYPE_WEAPON = { 14, "WEAPON" }, INVTYPE_2HWEAPON = { 14, "WEAPON" }, INVTYPE_WEAPONMAINHAND = { 14, "WEAPON" },
+  INVTYPE_WEAPONOFFHAND = { 14, "WEAPON" }, INVTYPE_SHIELD = { 15, "INVTYPE_SHIELD" }, INVTYPE_HOLDABLE = { 15, "INVTYPE_HOLDABLE" },
+  INVTYPE_RANGED = { 16, "INVTYPE_RANGED" }, INVTYPE_RANGEDRIGHT = { 16, "INVTYPE_RANGED" }, INVTYPE_THROWN = { 16, "INVTYPE_RANGED" },
+  INVTYPE_AMMO = { 17, "INVTYPE_AMMO" }, INVTYPE_BAG = { 18, "INVTYPE_BAG" }, INVTYPE_QUIVER = { 18, "INVTYPE_BAG" },
+}
+local function GlobalText(key, fallback)
+  local text = rawget(_G, key)
+  return type(text) == "string" and text ~= "" and text or fallback
+end
+local function SlotGroup(row)
+  local id = row.d and row.d.i
+  if type(id) ~= "number" then return 100, ns.L.RDB_GROUP_OTHER end
+  local instant = (C_Item and rawget(C_Item, "GetItemInfoInstant")) or rawget(_G, "GetItemInfoInstant")
+  local ok, _, itemType, _, equipLoc = false, nil, nil, nil, nil
+  if instant then ok, _, itemType, _, equipLoc = pcall(instant, id) end
+  if not ok then return 100, ns.L.RDB_GROUP_OTHER end
+  local slot = type(equipLoc) == "string" and SLOT_GROUPS[equipLoc]
+  if slot then return slot[1], GlobalText(slot[2], slot[2]) end
+  if type(itemType) == "string" and itemType ~= "" then return 50, itemType end
+  return 100, ns.L.RDB_GROUP_OTHER
+end
+
+-- The rows with a heading before each slot (kept in their order within it); none with a single group
+local function Grouped(rows)
+  local groups, byLabel = {}, {}
+  for _, row in ipairs(rows) do
+    local order, label = SlotGroup(row)
+    local group = byLabel[label]
+    if not group then
+      group = { order = order, label = label, rows = {}, first = #groups }
+      byLabel[label] = group
+      groups[#groups + 1] = group
+    end
+    group.rows[#group.rows + 1] = row
+  end
+  if #groups < 2 then return rows end
+  table.sort(groups, function(a, b)
+    if a.order ~= b.order then return a.order < b.order end
+    return a.label < b.label
+  end)
+  local out = {}
+  for _, group in ipairs(groups) do
+    out[#out + 1] = { header = group.label, count = #group.rows }
+    for _, row in ipairs(group.rows) do out[#out + 1] = row end
+  end
+  return out
+end
+
 local function RecipeTooltip(owner, row, anchor)
   local L = ns.L
   local e, d = row.e, row.d
@@ -650,6 +706,18 @@ local function Build(panel)
       end
     end)
   end, function(row, item)
+    -- a slot heading: its name and count, nothing to click
+    local isHeader = item.header ~= nil
+    for _, part in ipairs({ row.Icon, row.Skill, row.Crafters }) do part:SetShown(not isHeader) end
+    if isHeader then
+      row.item = nil
+      row.Selected:Hide()
+      row.Badge:Hide()
+      row.Dot:Hide()
+      for _, icon in ipairs(row.Reagents) do icon:Hide(); icon.Count:Hide() end
+      row.Name:SetText("|cffffd100" .. item.header .. "|r  " .. MUTED .. item.count .. "|r")
+      return
+    end
     row.item = item
     if row.wide ~= view.wide then PlaceRecipeRow(row, view.wide) end
     local e, d = item.e, item.d
@@ -1264,7 +1332,7 @@ local function Build(panel)
     SortRows(rows, self.sort, self.desc)
     ProfessionHeader(group, L.RDB_COUNT_ONLINE:format(known, online))
     local selected = PickRecipe(rows)
-    self.DB:SetItems(rows)
+    self.DB:SetItems(Grouped(rows))
     if known == 0 and not anyMissing then
       self.Empty:SetText(L.RDB_NONE)
     elseif self.show == "missing" and #rows == 0 then

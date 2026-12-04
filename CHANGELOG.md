@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.3 (2026-12-04)
+
+- Professions: the recipes of a profession are grouped by slot, in the order of the character window (head, neck, shoulders, back, chest, wrists, hands, waist, legs, feet, rings, trinkets, weapons, off hand, ranged, bags). After the slots come the other item types, then recipes without an item. Each group has a heading with its count, and the chosen sort applies within each group. The search over all professions stays one list.
+- The guild window is now on the HIGH layer, like the DKP windows. Frames of other addons (unit frames, meters) no longer show through it, at the guild banker and with J.
+
 ## 1.4.2 (2026-12-04)
 
 - Management tab: new list "Raids in the event planner". Officers tick which raids show when creating an event (type Raid). It applies to the whole guild and is synced like the officers' own columns. A raid already picked for an event stays in the list.

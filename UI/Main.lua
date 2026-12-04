@@ -818,6 +818,13 @@ local function Embed()
   end
   if frame:GetParent() ~= host then frame:SetParent(host) end
   frame:SetIgnoreParentAlpha(true)
+  -- Blizzard's window (and with it UnbrokenGM's and the controls borrowed from it) up to HIGH: on MEDIUM the
+  -- frames of other addons (unit frames, meters) showed through the window. Its children follow it.
+  local strata = host:GetFrameStrata()
+  if strata ~= "HIGH" and strata ~= "DIALOG" and strata ~= "FULLSCREEN" and strata ~= "FULLSCREEN_DIALOG"
+    and not InCombatLockdown() then
+    pcall(host.SetFrameStrata, host, "HIGH")
+  end
   frame:SetFrameStrata(host:GetFrameStrata())
   frame:SetFrameLevel(host:GetFrameLevel() + LEVEL_ABOVE_HOST)
   host:SetAlpha(0)
@@ -937,7 +944,9 @@ function UI.ShowAtBank()
   bankMode = true
   if frame:GetParent() ~= UIParent then frame:SetParent(UIParent) end
   frame:SetIgnoreParentAlpha(false)
-  frame:SetFrameStrata("MEDIUM")
+  -- (HIGH: nothing of other addons shows through; the DKP windows and the dashboard, HIGH and toplevel,
+  -- come to the front when clicked)
+  frame:SetFrameStrata("HIGH")
   frame:SetFrameLevel(5)
   UpdateTitle()
   frame:Show()
