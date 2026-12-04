@@ -68,9 +68,15 @@ local HANDLERS = {
     ns.GameStats.UpdateOwn()
   end,
   PLAYER_LEVEL_UP = function(level) ns.GameDing.OnLevelUp(level) end,
-  GET_ITEM_INFO_RECEIVED = function(itemID, success) ns.GameGear.OnItemInfo(itemID, success, "GET_ITEM_INFO_RECEIVED") end,
+  GET_ITEM_INFO_RECEIVED = function(itemID, success)
+    ns.GameGear.OnItemInfo(itemID, success, "GET_ITEM_INFO_RECEIVED")
+    ns.GameNews.OnItemInfo(itemID, success)
+  end,
   -- the answer to C_Item.RequestLoadItemDataByID: it fires no GET_ITEM_INFO_RECEIVED
-  ITEM_DATA_LOAD_RESULT = function(itemID, success) ns.GameGear.OnItemInfo(itemID, success, "ITEM_DATA_LOAD_RESULT") end,
+  ITEM_DATA_LOAD_RESULT = function(itemID, success)
+    ns.GameGear.OnItemInfo(itemID, success, "ITEM_DATA_LOAD_RESULT")
+    ns.GameNews.OnItemInfo(itemID, success)
+  end,
   PLAYER_TARGET_CHANGED = function()
     ns.GameStats.TryUnit("target")
     ns.GameBlacklist.OnUnit("target", "seen")
@@ -126,6 +132,10 @@ local HANDLERS = {
   CHAT_MSG_SAY = function(text, sender, ...) ns.TradeSkill.OnChatMessage(text, sender, select(10, ...)) end,
   CHAT_MSG_PARTY = function(text, sender, ...) ns.TradeSkill.OnChatMessage(text, sender, select(10, ...)) end,
   CHAT_MSG_ADDON = function(...) ns.Sync.OnAddonMessage(...) end,
+  -- the guild news (Game/News.lua): loot of guild members, legacy challenges completed while playing
+  CHAT_MSG_LOOT = function(text) ns.GameNews.OnLoot(text) end,
+  UI_ERROR_MESSAGE = function(errorType, message) ns.OnUiError(errorType, message) end,
+  ACHIEVEMENT_EARNED = function(id) ns.GameNews.OnAchievement(id) end,
   -- "Interface action failed because of an AddOn": which addon and which function (shown by /ugm sync)
   ADDON_ACTION_BLOCKED = function(addon, func) ns.Sync.OnBlocked("blocked", addon, func) end,
   ADDON_ACTION_FORBIDDEN = function(addon, func) ns.Sync.OnBlocked("forbidden", addon, func) end,

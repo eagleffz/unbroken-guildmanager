@@ -20,6 +20,7 @@ end
 local function Announce(m)
   if announced[m.key] then return end
   announced[m.key] = true
+  ns.SafeCall(ns.GameNews.OnLevel, m) -- the guild news (Game/News.lua), whatever the banner setting
   if ns.Settings().ding60 ~= false and ns.UI and ns.UI.ShowDing then ns.UI.ShowDing(m) end
 end
 

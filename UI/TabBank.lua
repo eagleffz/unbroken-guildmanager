@@ -326,8 +326,9 @@ local function Chart(parent)
           local stem = true
           if y + 12 > height then
             stem = false
-            if top - bottom >= 22 and sx - 6 - textWidth >= 0 then
-              left, y = sx - 6 - textWidth, top - 17 -- in the corner the rise leaves free
+            if top - bottom >= 22 + row * 14 and sx - 6 - textWidth >= 0 then
+              -- in the corner the rise leaves free, a row lower where two steps stand close together
+              left, y = sx - 6 - textWidth, top - 17 - row * 14
             else
               y = math.max(2, bottom - 22 - row * 14)
             end

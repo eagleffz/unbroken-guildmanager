@@ -226,7 +226,7 @@ function Chat.StreamLoadOlder(clubId, streamId)
   if NothingOlder(key, mark) then return false end
   pending[key] = ns.Now()
   asked[key] = { mark = mark, ts = ns.Now() }
-  ns.Try(C_Club.RequestMoreMessagesBefore, clubId, streamId, oldest, oldest and CLUB_MORE or CLUB_LINES)
+  ns.Ask("RequestMoreMessagesBefore", C_Club.RequestMoreMessagesBefore, clubId, streamId, oldest, oldest and CLUB_MORE or CLUB_LINES)
   return true
 end
 

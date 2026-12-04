@@ -5,6 +5,7 @@
 --
 --   local board = UI.Board(parent, { load = function() return saved layout or nil end,
 --     save = function(layout or nil) end, default = function() return layout end,
+--     standard = function() return layout or nil end (optional: between the own layout and the default),
 --     onChange = function() fill the boxes that show end,
 --     grow = function(px) make the window taller (lower for a negative px) end })
 --   board.Content                      parent of every box
@@ -72,8 +73,14 @@ function UI.Board(parent, opts)
     box.opts = {}
   end
 
+  -- the own layout, else the one of a standard above the default (opts.standard, the guild's on the Hall
+  -- of Fame) when it keeps any box, else the default
   function board:Layout()
-    return G.Clean(opts.load(), Least) or G.Copy(opts.default())
+    local own = G.Clean(opts.load(), Least)
+    if own then return own end
+    local standard = opts.standard and G.Clean(opts.standard(), Least)
+    if standard and #standard > 0 then return standard end
+    return G.Copy(opts.default())
   end
 
   -- width and height of a cell: the rows share the tab's height. Whether they got too low for that
@@ -789,18 +796,26 @@ function UI.Board(parent, opts)
   end)
 
   -- "Customize" in the title bar while the page shows, and the presets while customizing (W.EditTools).
-  -- presets: { { name, layout or nil for the default, what else it does (a function) or nil } }
+  -- presets: { { name, layout or nil for the default, what else it does (a function) or nil, keep = true
+  -- to only do that and leave the layout as it is, checked = true for the one that shows } }, or a function
+  -- giving them when the menu opens. { name, title = true } is a heading, { name, info = true } a grey line.
   function board:Controls(page, presets)
     self.Tools = W.EditTools(page, function()
       board:SetEditing(not board.editing)
       opts.onChange()
     end, presets and function()
       local items = {}
-      for _, preset in ipairs(presets) do
-        items[#items + 1] = { text = preset[1], onClick = function()
-          if preset[3] then preset[3]() end
-          board:Preset(preset[2])
-        end }
+      for _, preset in ipairs(type(presets) == "function" and presets() or presets) do
+        if preset.title then
+          items[#items + 1] = { text = preset[1], isTitle = true }
+        elseif preset.info then
+          items[#items + 1] = { text = preset[1], disabled = true }
+        else
+          items[#items + 1] = { text = preset[1], checked = preset.checked, onClick = function()
+            if preset[3] then preset[3]() end
+            if not preset.keep then board:Preset(preset[2]) end
+          end }
+        end
       end
       return items
     end or nil, L.BOARD_EDIT_TIP)

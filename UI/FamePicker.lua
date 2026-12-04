@@ -2,7 +2,9 @@
 -- customized, a click on a tile opens this small list right under it (UI/TabFame.lua). A click on an
 -- entry puts it in the tile's place; the buttons above the list move the tile or take it away. Opened
 -- from the + of the box, a click adds at the end.
--- What a page shows is the player's own: settings.fameTiles[page.key] and settings.fameCards[page.key].
+-- What a page shows is the player's own: settings.fameTiles[page.key] and settings.fameCards[page.key],
+-- else the guild standard's (Core/FameStandard.lua, UI.Fame.Chosen). A change saves the whole row as the
+-- player's own.
 local _, ns = ...
 local W = ns.Widgets
 local UI = ns.UI
@@ -36,8 +38,7 @@ local function Index()
 end
 
 local function Saved(setting, page)
-  local saved = ns.Settings()[setting]
-  return type(saved) == "table" and saved[page.key] or nil
+  return UI.Fame.Chosen(setting, page.key)
 end
 
 -- the two rows a page has: what it shows now (ids), what it could show, how an id reads
@@ -98,7 +99,7 @@ local function Save(page, kind, list)
   if view and view.Refresh then ns.SafeCall(view.Refresh, view) end -- the tab shows it at once
 end
 
--- The page's tiles and title cards as UnbrokenGM ships them
+-- The page's tiles and title cards as the guild standard sets them, else as UnbrokenGM ships them
 function P.Restore(pageKey)
   local settings = ns.Settings()
   for _, kind in pairs(KINDS) do
@@ -107,6 +108,21 @@ function P.Restore(pageKey)
       if next(settings[kind.setting]) == nil then settings[kind.setting] = nil end
     end
   end
+end
+
+-- The page's tiles and title cards as UnbrokenGM ships them, saved as the player's own (while the guild has a
+-- standard, the only way back to them)
+function P.Shipped(pageKey)
+  local page = PageOf(pageKey)
+  local settings = ns.Settings()
+  local tiles, cards = {}, {}
+  for i, id in ipairs(page.headline) do tiles[i] = id end
+  for i, fame in ipairs(page.titles) do
+    if i <= S.MAX_CARDS then cards[i] = fame.key end
+  end
+  if type(settings.fameTiles) ~= "table" then settings.fameTiles = {} end
+  if type(settings.fameCards) ~= "table" then settings.fameCards = {} end
+  settings.fameTiles[page.key], settings.fameCards[page.key] = tiles, cards
 end
 
 -- What can go into the place that is open: everything the row does not show yet that matches the

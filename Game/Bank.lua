@@ -161,7 +161,7 @@ function GameBank.AskAgain()
   local delay = 0
   local function Later(index)
     C_Timer.After(delay, function()
-      if open then ns.Try(queryLog, index) end
+      if open then ns.Ask("QueryGuildBankLog", queryLog, index) end
     end)
     delay = delay + QUERY_GAP
   end
@@ -174,16 +174,16 @@ end
 local function Ask()
   local steps = {}
   local queryLog, queryTab, queryText = G("QueryGuildBankLog"), G("QueryGuildBankTab"), G("QueryGuildBankText")
-  steps[#steps + 1] = function() ns.Try(queryLog, MaxTabs() + 1) end
+  steps[#steps + 1] = function() ns.Ask("QueryGuildBankLog", queryLog, MaxTabs() + 1) end
   local tabInfo = G("GetGuildBankTabInfo")
   asked = {}
   for tab = 1, NumTabs() do
     local _, _, view = ns.Try(tabInfo, tab)
     if view then
       asked[tab] = true
-      steps[#steps + 1] = function() ns.Try(queryTab, tab) end
-      steps[#steps + 1] = function() ns.Try(queryLog, tab) end
-      steps[#steps + 1] = function() ns.Try(queryText, tab) end
+      steps[#steps + 1] = function() ns.Ask("QueryGuildBankTab", queryTab, tab) end
+      steps[#steps + 1] = function() ns.Ask("QueryGuildBankLog", queryLog, tab) end
+      steps[#steps + 1] = function() ns.Ask("QueryGuildBankText", queryText, tab) end
     end
   end
   for i, step in ipairs(steps) do
@@ -276,13 +276,13 @@ local function AskLogs(which)
   if not open then return end
   local queryLog = G("QueryGuildBankLog")
   if which == "money" then
-    ns.Try(queryLog, MaxTabs() + 1)
+    ns.Ask("QueryGuildBankLog", queryLog, MaxTabs() + 1)
     return
   end
   local delay = 0
   for tab in pairs(asked or {}) do
     C_Timer.After(delay, function()
-      if open then ns.Try(queryLog, tab) end
+      if open then ns.Ask("QueryGuildBankLog", queryLog, tab) end
     end)
     delay = delay + QUERY_GAP
   end

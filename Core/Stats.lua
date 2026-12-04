@@ -273,7 +273,7 @@ Stats.PAGES = {
 }
 
 -- The tiles and title cards of a page are the player's choice (settings.fameTiles[page.key]
--- and settings.fameCards[page.key], UI/FamePicker.lua)
+-- and settings.fameCards[page.key], UI/FamePicker.lua), else the guild standard's (Core/FameStandard.lua)
 Stats.MAX_TILES = 7
 Stats.MAX_CARDS = 8
 

@@ -6,6 +6,8 @@
 -- The boxes of a page stand on a board (UI/Board.lua): each page has its own layout
 -- (settings.fameLayout[page.key]), and every box can stand on every page. While customizing, a click
 -- on a single tile or title card changes that one, right where it stands (UI/FamePicker.lua).
+-- An officer can publish the Hall of Fame they see as the guild standard (Core/FameStandard.lua): it takes
+-- the place of what UnbrokenGM ships, part by part, wherever a member has nothing of their own.
 local _, ns = ...
 local W = ns.Widgets
 local UI = ns.UI
@@ -203,6 +205,47 @@ end
 -- shared with the character page (UI/CharacterPage.lua)
 UI.Fame = { DungeonIcon = DungeonIcon, DungeonTitle = DungeonTitle, DungeonKills = DungeonKills,
   StatName = StatName, Format = Format, Icon = Icon }
+
+-- What a page shows of one part (setting: "fameLayout", "fameTiles" or "fameCards"): the player's own,
+-- else the guild standard's; nil for what UnbrokenGM ships
+local PART_OF = { fameLayout = "l", fameTiles = "t", fameCards = "c" }
+function UI.Fame.Chosen(setting, pageKey)
+  local saved = ns.Settings()[setting]
+  if type(saved) == "table" and saved[pageKey] ~= nil then return saved[pageKey] end
+  return ns.FameStandard.Part(ns.GuildData(), pageKey, PART_OF[setting])
+end
+
+-- Every page as the player sees it now: { [pageKey] = { l = layout, t = tiles, c = title keys } } (what an
+-- officer publishes as the guild standard)
+function UI.Fame.Current()
+  local pages = {}
+  for _, page in ipairs(S.PAGES) do
+    local layout = UI.Fame.Chosen("fameLayout", page.key)
+    if type(layout) ~= "table" or #layout == 0 then layout = UI.FAME_LAYOUTS[page.key] end
+    local tiles, cards = {}, {}
+    for i, id in ipairs(S.Headline(page, UI.Fame.Chosen("fameTiles", page.key))) do tiles[i] = id end
+    for i, fame in ipairs(S.Titles(page, UI.Fame.Chosen("fameCards", page.key))) do
+      if i <= S.MAX_CARDS then cards[i] = fame.key end
+    end
+    pages[page.key] = { l = layout, t = tiles, c = cards }
+  end
+  return pages
+end
+
+-- Whether the guild has a standard for the Hall of Fame
+local function HasStandard()
+  local guild = ns.GuildData()
+  return ns.FameStandard.Active(guild and guild.fameStandard)
+end
+
+-- An officer publishes what they see as the guild standard, or removes it (remove = true)
+function UI.Fame.Publish(remove)
+  if not ns.Roster.IsOfficer(ns.PlayerName()) then return false end
+  local rec = ns.FameStandard.Build(ns.PlayerName(), ns.Now(), not remove and UI.Fame.Current() or nil)
+  if not ns.Sync.PublishFame(rec) then return false end
+  ns.Print(remove and ns.L.FAME_STANDARD_REMOVED or ns.L.FAME_STANDARD_SENT)
+  return true
+end
 -- Guild total of a tile's statistic over all time, as its tile shows it ("–" while nobody has it):
 -- the sum over the members; for "dungeons" the dungeons anybody cleared
 function UI.Fame.TileValue(id)
@@ -247,10 +290,9 @@ local function ShortDate(ts)
   return date(ns.L.DATE_SHORT, ts)
 end
 
--- The tiles of a page: the player's choice (UI/FamePicker.lua), else the page's default
+-- The tiles of a page: the player's choice (UI/FamePicker.lua), else the guild's, else the page's default
 local function Headline(page)
-  local chosen = ns.Settings().fameTiles
-  return S.Headline(page, type(chosen) == "table" and chosen[page.key] or nil)
+  return S.Headline(page, UI.Fame.Chosen("fameTiles", page.key))
 end
 
 local function Page(key)
@@ -333,20 +375,85 @@ local function Build(panel)
       settings.fameLayout[Page(view.page).key] = layout
       if next(settings.fameLayout) == nil then settings.fameLayout = nil end
     end,
+    standard = function() return ns.FameStandard.Part(ns.GuildData(), Page(view.page).key, "l") end,
     default = function() return UI.FAME_LAYOUTS[Page(view.page).key] end,
     onChange = function() view:Refresh() end,
     grow = function(delta) return UI.GrowWindow(delta) end,
   })
   view.board = grid
-  -- "Customize" in the title bar, as on every tab; its preset brings the page back to what UnbrokenGM
-  -- ships: boxes, tiles and title cards
-  grid:Controls(shell, { { L.OPTIONS_RESTORE, nil, function() UI.FamePicker.Restore(Page(view.page).key) end } })
+  -- "Customize" in the title bar, as on every tab. Its menu in two parts: "Reset this page" brings the
+  -- page back to the guild standard or to what UnbrokenGM ships (boxes, tiles and title cards; the check marks
+  -- what it shows while the player changed nothing on it), "For the whole guild" names who set the standard
+  -- and lets officers set or remove it, each after asking (it changes what everyone sees).
+  local function OwnOn(key)
+    local settings = ns.Settings()
+    for _, setting in pairs(ns.FameStandard.PARTS) do
+      if type(settings[setting]) == "table" and settings[setting][key] ~= nil then return true end
+    end
+    return false
+  end
+  function view.PresetList()
+    local key = Page(view.page).key
+    local guild = ns.GuildData()
+    local standard = HasStandard()
+    local untouched = not OwnOn(key)
+    local list = { { L.FAME_PRESET_PAGE, title = true } }
+    if standard then
+      list[#list + 1] = { L.FAME_STANDARD_RESTORE, nil, function() UI.FamePicker.Restore(key) end, checked = untouched }
+      list[#list + 1] = { L.FAME_STANDARD_SHIPPED, UI.FAME_LAYOUTS[key], function() UI.FamePicker.Shipped(key) end }
+    else
+      list[#list + 1] = { L.FAME_STANDARD_SHIPPED, nil, function() UI.FamePicker.Restore(key) end, checked = untouched }
+    end
+    local officer = ns.Roster.IsOfficer(ns.PlayerName())
+    if officer or standard then list[#list + 1] = { L.FAME_PRESET_GUILD, title = true } end
+    if officer then
+      list[#list + 1] = { L.FAME_STANDARD_SET, nil, function()
+        UI.Confirm(L.FAME_STANDARD_SET_CONFIRM, { run = function() UI.Fame.Publish(false) end }, L.FAME_STANDARD_SET_OK)
+      end, keep = true }
+      if standard then
+        list[#list + 1] = { L.FAME_STANDARD_REMOVE, nil, function()
+          UI.Confirm(L.FAME_STANDARD_REMOVE_CONFIRM, { run = function() UI.Fame.Publish(true) end },
+            L.FAME_STANDARD_REMOVE_OK, true)
+        end, keep = true }
+      end
+    end
+    if standard then
+      local rec = guild.fameStandard
+      list[#list + 1] = { L.FAME_STANDARD_BY:format(rec.by, ShortDate(rec.ts)), info = true }
+    end
+    return list
+  end
+  grid:Controls(shell, view.PresetList)
   view.AllButton = W.Button(toolbar, L.FAME_ALL_STATS, function()
     if view.mode == "detail" then view:ShowHome() else view:ShowDetail(view.detailStat or 107) end
   end, 170, { small = true })
   shell:Right(view.AllButton)
   shell:Right(view.Period)
   shell:Fill(view.Fresh)
+  -- in the place of that line while the guild has a newer standard than the player answered and they have
+  -- something of their own against it: adopt it, or keep the own (x)
+  local hint = ns.CreateFrame("Frame", nil, toolbar)
+  hint:SetPoint("LEFT", view.Fresh, "LEFT", 0, 0)
+  hint:SetPoint("RIGHT", view.Fresh, "RIGHT", 0, 0)
+  hint:SetHeight(W.BAR_H)
+  hint:Hide()
+  hint.Close = W.Button(hint, "x", function()
+    ns.FameStandard.Dismiss(ns.GuildData())
+    view:Refresh()
+  end, 24, { small = true, pad = 10 })
+  hint.Close:SetPoint("RIGHT", 0, 0)
+  hint.Adopt = W.Button(hint, L.FAME_STANDARD_ADOPT, function()
+    local guild = ns.GuildData()
+    if guild then ns.FameStandard.Adopt(guild, ns.Settings()) end
+    view:Refresh()
+  end, 110, { small = true })
+  hint.Adopt:SetPoint("RIGHT", hint.Close, "LEFT", -4, 0)
+  hint.Text = W.Text(hint, "GameFontNormalSmall")
+  hint.Text:SetPoint("LEFT", 0, 0)
+  hint.Text:SetPoint("RIGHT", hint.Adopt, "LEFT", -8, 0)
+  hint.Text:SetJustifyH("LEFT")
+  hint.Text:SetWordWrap(false)
+  view.StandardHint = hint
 
   -- home: totals, cards, page box -----------------------------------------------------------------
   local home = grid.Content
@@ -1066,8 +1173,7 @@ local function MemberTable(titleText, cols, fill)
 
   function view:RefreshCards(entries, page)
     local index = 0
-    local chosen = ns.Settings().fameCards
-    for _, fame in ipairs(S.Titles(page, type(chosen) == "table" and chosen[page.key] or nil)) do
+    for _, fame in ipairs(S.Titles(page, UI.Fame.Chosen("fameCards", page.key))) do
       if index < #self.Cards then
         -- A title nobody holds yet (no exalted reputation in the guild, no gold spent on talents) still
         -- has its card: the options count and show it, and a card that was picked there but missing
@@ -1426,6 +1532,13 @@ local function MemberTable(titleText, cols, fill)
     self.freshText = L.FAME_FRESH:format(#entries, #ns.Roster.Members(), counts.self + counts.relay, counts.seen)
     -- (while customizing, the same line as on every tab: what dragging, x and + do)
     self.Fresh:SetText(grid.editing and self.mode ~= "detail" and L.BOARD_HINT or self.freshText)
+    -- a newer guild standard: shows where the player has nothing of their own, else asks
+    local guild = ns.GuildData()
+    if guild then ns.FameStandard.Settle(guild, ns.Settings()) end
+    local ask = guild and not grid.editing and ns.FameStandard.Pending(guild, ns.Settings()) or false
+    if ask then self.StandardHint.Text:SetText(L.FAME_STANDARD_NEW:format(guild.fameStandard.by)) end
+    self.StandardHint:SetShown(ask)
+    self.Fresh:SetShown(not ask)
     local inDetail = self.mode == "detail"
     -- the boxes are arranged on the pages, not among all statistics
     if inDetail and grid.editing then grid:SetEditing(false) end

@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.7.0 (2026-12-04)
+
+- From Guildy 1.24.0 / 1.25.0 by Conoar (upstream):
+  - Guild news in the Info & Log tab: epic and legendary loot and mounts, legacy challenges, level 60 and the guild log's entries, by day, a raid evening's loot in one block; filters Loot, Legacy, Level 60, Guild. Guildmanager users record what they see and share it.
+  - Hall of Fame: officers set a guild standard (Customize, Preset menu, "Set my view as the standard"); members keep what they changed themselves.
+  - The Overview's comings and goings box shows the guild news too.
+  - Menus grow to fit their longest entry.
+  - Fixed: guild info is read out of combat only (protected in combat on Forever); two movements close together near the top of the bank chart no longer print on top of each other; the server's throttle message goes to the error handler when Guildmanager had just asked for something.
+
 ## 1.6.0 (2026-12-04)
 
 - Marketplace, after the one of GuildOS Unbroken: "Offering" and "Looking for", an item (shift-click, drag from the bags or type its name) or a service (just type it), with quantity, price and note.

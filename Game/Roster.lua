@@ -23,10 +23,9 @@ function Roster.Request(force, rosterOnly)
   if not force and now - lastRequest < 10 then return end
   lastRequest = now
   local request = (C_GuildInfo and C_GuildInfo.GuildRoster) or rawget(_G, "GuildRoster")
-  if request then pcall(request) end
+  ns.Ask("GuildRoster", request)
   if rosterOnly then return end
-  local queryLog = rawget(_G, "QueryGuildEventLog")
-  if queryLog then pcall(queryLog) end
+  ns.Ask("QueryGuildEventLog", rawget(_G, "QueryGuildEventLog"))
 end
 
 -- Online and offline lines in the chat ask for the roster (Game/Chat.lua). A guild of a thousand has
@@ -348,6 +347,20 @@ function Roster.Motd()
   local guild = ns.GuildData()
   if guild and pendingMotd then guild.motd, pendingMotd = pendingMotd, nil end
   return pendingMotd or (guild and type(guild.motd) == "string" and guild.motd) or ""
+end
+
+-- The guild information. C_GuildInfo.GetInfoText is protected in combat on Forever (ADDON_ACTION_BLOCKED
+-- even inside pcall, reported 2026-12-03 with the guild window open in a fight), so it is read out of combat
+-- only and the last text read is kept in UnbrokenGMDB for the moments in between.
+function Roster.InfoText()
+  local guild = ns.GuildData()
+  local cached = guild and type(guild.info) == "string" and guild.info or ""
+  if ns.Try(rawget(_G, "InCombatLockdown")) ~= false then return cached end
+  local get = (C_GuildInfo and C_GuildInfo.GetInfoText) or rawget(_G, "GetGuildInfoText")
+  local text = ns.Try(get)
+  if ns.AnySecret(text) or type(text) ~= "string" then return cached end
+  if guild then guild.info = text end
+  return text
 end
 
 -- The player's own roster entry

@@ -137,8 +137,10 @@ function UI.OverviewOnlineBox(parent)
   return box
 end
 
--- Box "Comings and goings": joins and departures of the last CHANGE_DAYS days from the event log of
--- the guild. :Fill() reads the log anew.
+-- Box "News": joins and departures of the last CHANGE_DAYS days from the event log of the guild, with the
+-- guild news of those days in between (loot, legacy challenges, level 60: Core/News.lua, the rows as in
+-- Info & Log). :Fill() reads the log anew.
+local NEWS_MARKS = { legacy = "|cffffd14d*|r ", level = "|cff66d9ff^|r " }
 function UI.OverviewChangesBox(parent)
   local L = ns.L
   local box = W.Box(parent)
@@ -158,10 +160,34 @@ function UI.OverviewChangesBox(parent)
     -- a member still in the guild: their activity score in the shared panel (UI/ScorePanel.lua)
     row:EnableMouse(true)
     row:SetScript("OnEnter", function(self)
-      if self.memberKey then UI.ScorePanel.Show(self, self.memberKey, "right") end
+      if self.link then
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        ns.Try(GameTooltip.SetHyperlink, GameTooltip, self.link)
+        GameTooltip:Show()
+      elseif self.memberKey then
+        UI.ScorePanel.Show(self, self.memberKey, "right")
+      end
     end)
-    row:SetScript("OnLeave", function() UI.ScorePanel.Hide() end)
+    row:SetScript("OnLeave", function()
+      UI.ScorePanel.Hide()
+      GameTooltip:Hide()
+    end)
   end, function(row, change)
+    row.link = nil
+    if change.e then
+      local e = change.e
+      local m = ns.Roster.Find(e.p)
+      row.memberKey = m and m.key or nil
+      row.link = UI.NewsLink({ e = e })
+      local mark = NEWS_MARKS[e.k]
+      if e.k == "loot" then
+        local icon = ns.GameNews.ItemIcon(e.i)
+        mark = icon and ("|T" .. icon .. ":14:14|t ") or ""
+      end
+      row.Text:SetText(mark .. UI.NewsRowText({ row = "entry", e = e }))
+      row.When:SetText(ns.Roster.LastOnlineText({ online = false, daysOffline = math.max(0, ns.Now() - e.at) / 86400 }))
+      return
+    end
     local m = ns.Roster.Find(change.name)
     row.memberKey = m and m.key or nil
     local name = m and W.ClassName(m.name, m.classFile) or change.name
@@ -190,10 +216,21 @@ function UI.OverviewChangesBox(parent)
       if not (m and type(out) == "table" and out[m.rankIndex]) then list[#list + 1] = change end
     end
     local joins, gone = 0, 0
+    local now = ns.Now()
     for _, change in ipairs(list) do
       if change.kind == "join" then joins = joins + 1 else gone = gone + 1 end
+      change.at = now - change.daysAgo * 86400
     end
+    for _, entry in ipairs(ns.News.Sorted(ns.GameNews.Fresh() or {})) do
+      if entry.at >= now - CHANGE_DAYS * 86400 then list[#list + 1] = { e = entry, at = entry.at } end
+    end
+    for n, item in ipairs(list) do item.order = n end
+    table.sort(list, function(a, b)
+      if a.at ~= b.at then return a.at > b.at end
+      return a.order < b.order
+    end)
     self.Summary:SetText(L.CHANGES_SUMMARY:format(joins, gone))
+    self.items = list
     self.List:SetItems(list)
     self.Empty:SetShown(#list == 0)
   end
@@ -624,8 +661,7 @@ local function Build(panel)
   end
 
   function view:OnShow()
-    local query = rawget(_G, "QueryGuildEventLog")
-    if query then pcall(query) end
+    ns.Ask("QueryGuildEventLog", rawget(_G, "QueryGuildEventLog"))
   end
 
   function view:OnResize() self:Refresh() end

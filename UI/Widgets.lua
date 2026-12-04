@@ -612,10 +612,20 @@ local function OpenGameMenu(anchor, items)
   return true
 end
 
+-- the width of a label as written, not cut to its row
+local function LabelWidth(label)
+  local fn = label.GetUnboundedStringWidth
+  local width = type(fn) == "function" and fn(label) or nil
+  if type(width) ~= "number" then width = label:GetStringWidth() end
+  return type(width) == "number" and width or 0
+end
+local MENU_MAX_WIDTH = 420
+
 function W.OpenMenu(anchor, items, width, rebuild)
   if ns.Pad.GameMenus() and OpenGameMenu(anchor, items) then return end
   if not menu then BuildMenu() end
   width = width or 220
+  local widest = 0 -- (the menu grows to its longest label: a label that broke onto a second line ran out of its row)
   for i, item in ipairs(items) do
     local button = menu.buttons[i]
     if not button then
@@ -639,6 +649,7 @@ function W.OpenMenu(anchor, items, width, rebuild)
       menu.buttons[i] = button
     end
     button.Label:SetText(item.text)
+    widest = math.max(widest, LabelWidth(button.Label))
     if item.isTitle then
       button.Label:SetTextColor(1, 0.82, 0)
     elseif item.disabled then
@@ -671,6 +682,8 @@ function W.OpenMenu(anchor, items, width, rebuild)
     button:Show()
   end
   for i = #items + 1, #menu.buttons do menu.buttons[i]:Hide() end
+  -- 6 + 6 inside the menu, 20 for the check, 4 right of the label, a little air
+  width = math.max(width, math.min(MENU_MAX_WIDTH, math.ceil(widest) + 42))
   menu:SetSize(width, #items * MENU_ROW + 12)
   -- as large as what it opens from (UnbrokenGM's window may have a size of its own, UI.SetScale)
   local own, base = anchor.GetEffectiveScale and anchor:GetEffectiveScale(), UIParent.GetEffectiveScale and UIParent:GetEffectiveScale()

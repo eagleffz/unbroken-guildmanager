@@ -1078,11 +1078,15 @@ end
 -- was most of the stutter a guild of 1000 reported (2026-11-16): those events redraw the tab at most
 -- once per SYNC_REFRESH seconds while they come from the addon channel (ns.Sync.receiving); the player's
 -- own reads (bank, recipe book) still show at once.
-local SYNC_EVENTS = { PROFS = true, STATS = true, FAMILY = true, BANK = true, USERS = true, BLACKLIST = true }
+local SYNC_EVENTS = { PROFS = true, STATS = true, FAMILY = true, BANK = true, USERS = true, BLACKLIST = true, NEWS = true,
+  FAME = true }
 UI.SYNC_REFRESH = 1
 local syncTimer
 local function Refresh(event, ...)
   if not UI.IsShown() or not current or not current.view or not current.view.Refresh then return end
+  -- (a drop in a raid redraws no other tab)
+  if event == "NEWS" and current.key ~= "info" and current.key ~= "overview" then return end
+  if event == "FAME" and current.key ~= "fame" then return end
   ns.Perf.Call("refresh", current.key, ns.SafeCall, current.view.Refresh, current.view, event, ...)
 end
 local function RefreshLater(event)
@@ -1102,7 +1106,7 @@ function UI.FlushRefresh()
   syncTimer = nil
   if pending then Refresh(pending.event) end
 end
-for _, event in ipairs({ "ROSTER", "PROFS", "CHAT", "INFO", "HARVEST", "STATS", "USERS", "FAMILY", "PROFILE", "GUILD", "COMMUNITY", "BANK", "BLACKLIST", "EVENTS", "NAMES" }) do
+for _, event in ipairs({ "ROSTER", "PROFS", "CHAT", "INFO", "HARVEST", "STATS", "USERS", "FAMILY", "PROFILE", "GUILD", "COMMUNITY", "BANK", "BLACKLIST", "NEWS", "EVENTS", "NAMES", "FAME" }) do
   if SYNC_EVENTS[event] then
     ns.On(event, function(...)
       if ns.Sync and ns.Sync.receiving then RefreshLater(event) else Refresh(event, ...) end

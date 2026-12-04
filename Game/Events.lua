@@ -152,7 +152,7 @@ function GE.Load(force)
   if not (C and C.OpenCalendar) then return end
   if not force and Clock() - lastLoad < GE.LOAD_GAP then return end
   lastLoad = Clock()
-  Call(C.OpenCalendar)
+  ns.Ask("OpenCalendar", C.OpenCalendar)
 end
 
 function GE.Detail(key)

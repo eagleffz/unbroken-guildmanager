@@ -1,6 +1,6 @@
 -- Info & log tab: message of the day and guild information (edited right here with permission, saved
--- in Blizzard's own edit box shown here, UI/Commands.lua), the guild event log, UnbrokenGM settings, and
--- buttons to the Ranks tab and Blizzard's window.
+-- in Blizzard's own edit box shown here, UI/Commands.lua), the guild news with the guild event log in it
+-- (Core/News.lua), UnbrokenGM settings, and buttons to the Ranks tab and Blizzard's window.
 local _, ns = ...
 local W = ns.Widgets
 local UI = ns.UI
@@ -28,7 +28,8 @@ local function EventLines()
       end
       local ago = ns.Census.DaysOffline(years, months, days, hours)
       local m = { online = false, daysOffline = ago }
-      lines[#lines + 1] = { kind = kind, text = text, when = ago and ns.Roster.LastOnlineText(m) or "" }
+      lines[#lines + 1] = { kind = kind, text = text, when = ago and ns.Roster.LastOnlineText(m) or "",
+        at = ago and math.floor(ns.Now() - ago * 86400) or 0 }
     end
   end
   return lines
@@ -45,7 +46,11 @@ local MARKS = {
   promote = { { 7, 2, -2, 0, D }, { 7, 2, 2, 0, -D } },
   demote = { { 7, 2, -2, 0, -D }, { 7, 2, 2, 0, D } },
   invite = { { 7, 2, 0, 2, -D }, { 7, 2, 0, -2, D } },
+  legacy = { { 7, 7, 0, 0, D } },                         -- a diamond
+  level = { { 7, 2, -2, 2, D }, { 7, 2, 2, 2, -D } },     -- a chevron up, higher than promote's
 }
+-- news kinds the guild log does not know: gold for legacy challenges, light blue for level 60
+local KIND_COLOR = { legacy = { 1, 0.82, 0.3 }, level = { 0.4, 0.85, 1 } }
 
 local function Mark(row)
   local mark = ns.CreateFrame("Frame", nil, row)
@@ -57,7 +62,7 @@ local function Mark(row)
     mark.Bars[i] = bar
   end
   function mark:SetKind(kind)
-    local shape, color = MARKS[kind], ns.GuildLog.Color(kind)
+    local shape, color = MARKS[kind], KIND_COLOR[kind] or ns.GuildLog.Color(kind)
     self:SetShown(shape ~= nil and color ~= nil)
     if not shape or not color then return end
     for i, bar in ipairs(self.Bars) do
@@ -74,6 +79,110 @@ local function Mark(row)
   end
   return mark
 end
+
+-- The news rows ----------------------------------------------------------------------------------------------
+
+local date = rawget(_G, "date") or os.date
+
+local QUALITY_HEX = { [0] = "9d9d9d", "ffffff", "1eff00", "0070dd", "a335ee", "ff8000", "e6cc80", "00ccff" }
+
+local function QualityHex(q)
+  local colors = rawget(_G, "ITEM_QUALITY_COLORS")
+  local color = colors and colors[q]
+  if type(color) == "table" and type(color.hex) == "string" then return color.hex:gsub("^|c", ""):sub(3, 8) end
+  return QUALITY_HEX[q] or "ffffff"
+end
+
+local function QualityColor(q)
+  local hex = QualityHex(q)
+  return tonumber(hex:sub(1, 2), 16) / 255, tonumber(hex:sub(3, 4), 16) / 255, tonumber(hex:sub(5, 6), 16) / 255
+end
+
+-- A member's name in class color, made up in pictures (Core/Anon.lua)
+local function NameText(name)
+  local m = ns.Roster.Find(name)
+  local r, g, b = W.ClassColor(m and m.classFile)
+  return ("|cff%02x%02x%02x%s|r"):format(r * 255, g * 255, b * 255, ns.Anon.Name(name))
+end
+
+local function ItemText(e)
+  local name = ns.GameNews.ItemName(e.i) or ("item:" .. e.i)
+  return "|cff" .. QualityHex(e.q) .. "[" .. name .. "]|r"
+end
+
+local function Time(at)
+  return date("%H:%M", at)
+end
+
+-- The day a time falls on in the player's own calendar
+local function DayOf(at)
+  return date("%Y%m%d", at)
+end
+
+local function DayText(at)
+  local now = ns.Now()
+  local day = DayOf(at)
+  if day == DayOf(now) then return ns.L.NEWS_TODAY end
+  if day == DayOf(now - 86400) then return ns.L.NEWS_YESTERDAY end
+  return date(ns.L.DATE_SHORT, at)
+end
+
+local function BlockText(row)
+  local L = ns.L
+  local counts = {}
+  if row.q4 > 0 then counts[#counts + 1] = L.NEWS_EPIC:format(row.q4) end
+  if row.q5 > 0 then counts[#counts + 1] = "|cffff8000" .. L.NEWS_LEGENDARY:format(row.q5) .. "|r" end
+  if row.mounts > 0 then counts[#counts + 1] = L.NEWS_MOUNTS:format(row.mounts) end
+  return ("|cffffd100%s|r  %s  |cff808080%s-%s|r"):format(row.z, table.concat(counts, ", "), Time(row.first), Time(row.last))
+end
+
+local function SeenText(names)
+  local L = ns.L
+  if #names == 0 then return "" end
+  local first = ns.Anon.Name(names[1])
+  local text = #names == 1 and L.NEWS_SEEN:format(first) or L.NEWS_SEEN_MORE:format(first, #names - 1)
+  return "|cff808080" .. text .. "|r"
+end
+
+-- The text of a feed row (News.Feed)
+local function RowText(row)
+  local L = ns.L
+  local e = row.e
+  if row.row == "day" then return "|cffffd100" .. DayText(row.at) .. "|r" end
+  if row.row == "block" then return BlockText(row) end
+  if row.row == "seen" then return SeenText(row.w) end
+  if row.row == "hint" then return "|cff808080" .. L.NEWS_HINT .. "|r" end
+  if row.row == "log" then return row.line.text end
+  if e.k == "loot" then
+    local text = L.NEWS_LOOTED:format(NameText(e.p), ItemText(e))
+    if row.row == "entry" and e.z then text = text .. "  |cff808080" .. e.z .. "|r" end
+    return text
+  end
+  if e.k == "legacy" then
+    return L.NEWS_LEGACY_DONE:format(NameText(e.p), "|cffffd100[" .. (ns.GameNews.ChallengeName(e.i) or e.i) .. "]|r")
+  end
+  return L.NEWS_LEVEL_REACHED:format(NameText(e.p), e.i)
+end
+
+local function WhenText(row)
+  if row.row == "log" then return row.line.when end
+  if row.e then return Time(row.e.at) end
+  return ""
+end
+
+-- What hovering a row shows: the item or the challenge
+local function LinkOf(row)
+  local e = row and row.e
+  if not e then return nil end
+  if e.k == "loot" then return "item:" .. e.i end
+  if e.k == "legacy" then
+    local link = ns.Try(rawget(_G, "GetAchievementLink"), e.i)
+    return type(link) == "string" and link or nil
+  end
+end
+
+-- (the Overview's news box shows the same rows, UI/TabOverview.lua)
+UI.NewsRowText, UI.NewsLink = RowText, LinkOf
 
 -- In-place editor for the MOTD or guild info box: Edit sets Blizzard's editor up, Save hands it the text
 local function Editor(view, box, kind, label)
@@ -274,30 +383,38 @@ local function Build(panel)
   page:Left(W.Button(page.Bar, L.GUILD_CONTROL, function() UI.SelectTab("ranks") end, 150, { small = true }))
   page:Left(W.Button(page.Bar, L.OPEN_BLIZZARD, function() UI.ShowBlizzard() end, 150, { small = true }))
 
-  -- event log
+  -- the guild news (Core/News.lua): loot, legacy challenges, level 60 and the guild log in one list
   local log = W.Box(panel)
   log:SetPoint("TOPLEFT", panel, "TOP", 4, 0)
   log:SetPoint("BOTTOMRIGHT", 0, 0)
-  local logTitle = W.Text(log, "GameFontNormal", L.EVENT_LOG)
-  logTitle:SetPoint("TOPLEFT", 10, -8)
+  view.Title = W.Text(log, "GameFontNormal", L.NEWS_TITLE)
+  view.Title:SetPoint("TOPLEFT", 10, -8)
   view.LogCount = W.Text(log, "GameFontDisableSmall")
   view.LogCount:SetPoint("TOPRIGHT", -10, -10)
   view.LogCount:SetJustifyH("RIGHT")
-  -- the filter: one group of entries alone (Core/GuildLog.lua), each button with its count
-  view.logFilter = "all"
-  local filterNames = { all = L.LOG_ALL, join = L.LOG_JOIN, left = L.LOG_LEFT, invite = L.LOG_INVITE, rank = L.LOG_RANK }
+  view.newsFilter = "all"
+  local filterNames = { all = L.NEWS_ALL, loot = L.NEWS_LOOT, legacy = L.NEWS_LEGACY, level = L.NEWS_LEVEL,
+    guild = L.NEWS_GUILD }
   view.filterNames = filterNames
   local filterOptions = {}
-  for i, group in ipairs(ns.GuildLog.GROUPS) do filterOptions[i] = { value = group, text = filterNames[group] } end
-  view.LogFilter = W.Segmented(log, filterOptions, function(value)
-    view.logFilter = value
-    view:RefreshLog()
-  end)
+  for i, filter in ipairs(ns.News.FILTERS) do filterOptions[i] = { value = filter, text = filterNames[filter] } end
+  view.LogFilter = W.Segmented(log, filterOptions, function(value) view:SetFilter(value) end)
   view.LogFilter:SetPoint("TOPLEFT", 8, -28)
   view.LogFilter:SetValue("all")
-  view.LogEmpty = W.Text(log, "GameFontDisableSmall", L.LOG_NONE)
+  -- under "Gilde" the guild log's own kinds, as the log had them (Core/GuildLog.lua)
+  view.logKind = "all"
+  local kindNames = { all = L.LOG_ALL, join = L.LOG_JOIN, left = L.LOG_LEFT, invite = L.LOG_INVITE, rank = L.LOG_RANK }
+  view.kindNames = kindNames
+  local kindOptions = {}
+  for i, group in ipairs(ns.GuildLog.GROUPS) do kindOptions[i] = { value = group, text = kindNames[group] } end
+  view.LogKinds = W.Segmented(log, kindOptions, function(value) view:SetLogKind(value) end)
+  view.LogKinds:SetPoint("TOPLEFT", 8, -54)
+  view.LogKinds:SetValue("all")
+  view.LogKinds:Hide()
+  view.LogEmpty = W.Text(log, "GameFontDisableSmall", L.NEWS_NONE)
   view.LogEmpty:SetPoint("TOPLEFT", 14, -62)
   view.LogEmpty:Hide()
+  view.RowText = RowText
   view.Log = W.ScrollList(log, 18, function(row)
     row.Tint = row:CreateTexture(nil, "BACKGROUND")
     row.Tint:SetAllPoints()
@@ -308,33 +425,62 @@ local function Build(panel)
     row.Edge:SetWidth(2)
     row.Edge:SetColorTexture(1, 1, 1, 1)
     row.Mark = Mark(row)
-    row.Mark:SetPoint("LEFT", 6, 0)
+    row.Icon = W.Icon(row, 14)
     row.Text = W.Text(row, "GameFontHighlightSmall")
-    row.Text:SetPoint("LEFT", 22, 0)
-    row.Text:SetPoint("RIGHT", -70, 0)
+    row.Text:SetPoint("RIGHT", -52, 0)
     row.Text:SetWordWrap(false)
     row.When = W.Text(row, "GameFontDisableSmall")
     row.When:SetPoint("RIGHT", -4, 0)
     row.When:SetJustifyH("RIGHT")
     row:EnableMouse(true)
     row:SetScript("OnEnter", function(self)
-      if self.Text:IsTruncated() then
+      local link = LinkOf(self.item)
+      if link then
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        ns.Try(GameTooltip.SetHyperlink, GameTooltip, link)
+        GameTooltip:Show()
+      elseif self.Text:IsTruncated() then
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetText(self.Text:GetText(), 1, 1, 1, 1, true)
         GameTooltip:Show()
       end
     end)
     row:SetScript("OnLeave", function() GameTooltip:Hide() end)
-  end, function(row, line)
-    row.Text:SetText(line.text)
-    row.When:SetText(line.when)
-    row.Mark:SetKind(line.kind)
-    -- a filtered list carries its color on the whole row, the full log only on the edge
-    local color = ns.GuildLog.Color(line.kind)
-    local filtered = view.logFilter ~= "all"
-    row.Edge:SetShown(color ~= nil and filtered)
-    row.Tint:SetShown(color ~= nil and filtered)
-    if color then
+  end, function(row, item)
+    row.item = item
+    local indent = item.row == "item" and 12 or 0
+    local e = item.e
+    local loot = e and e.k == "loot"
+    row.Text:ClearAllPoints()
+    row.Text:SetPoint("LEFT", (item.row == "day" or item.row == "block" or item.row == "seen" or item.row == "hint")
+      and 6 + indent or 24 + indent, 0)
+    row.Text:SetPoint("RIGHT", -52, 0)
+    row.Text:SetText(RowText(item))
+    row.When:SetText(WhenText(item))
+    -- the mark: an item icon with a quality edge for loot, a drawn mark for everything else
+    row.Icon:ClearAllPoints()
+    row.Icon:SetPoint("LEFT", 6 + indent, 0)
+    row.Icon.Border:ClearAllPoints()
+    row.Icon.Border:SetPoint("CENTER", row.Icon)
+    row.Icon:SetShown(loot)
+    row.Icon.Border:SetShown(loot)
+    if loot then
+      row.Icon:SetTexture(ns.GameNews.ItemIcon(e.i) or "Interface\\Icons\\INV_Misc_QuestionMark")
+      local r, g, b = QualityColor(e.q)
+      row.Icon.Border:SetColorTexture(r, g, b, 1)
+    end
+    local kind = item.row == "log" and item.line.kind or (e and not loot and e.k) or nil
+    row.Mark:ClearAllPoints()
+    row.Mark:SetPoint("LEFT", 6 + indent, 0)
+    row.Mark:SetKind(kind)
+    -- guild log lines carry their color on the edge in the "Gilde" filter, as the log did
+    local color = item.row == "log" and ns.GuildLog.Color(item.line.kind)
+    local filtered = view.newsFilter == "guild"
+    row.Edge:SetShown(color and filtered or false)
+    row.Tint:SetShown((color and filtered) or item.row == "block" or false)
+    if item.row == "block" then
+      row.Tint:SetVertexColor(1, 1, 1, 0.04)
+    elseif color then
       row.Edge:SetVertexColor(color[1], color[2], color[3], 0.85)
       row.Tint:SetVertexColor(color[1], color[2], color[3], 0.08)
     end
@@ -342,14 +488,15 @@ local function Build(panel)
   view.Log:SetPoint("TOPLEFT", 8, -56)
   view.Log:SetPoint("BOTTOMRIGHT", -28, 8)
 
-  function view:Refresh()
+  function view:Refresh(event)
+    -- news (a drop, an item's name) changes the list alone; the rest may be redrawn in combat for nothing
+    if event == "NEWS" then return self:RefreshLog() end
     local can = ns.Roster.Can()
     -- never C_GuildInfo.GetMOTD: protected on Forever (Game/Roster.lua)
     local motdText = ns.Anon.Motd(ns.Roster.Motd())
     self.Motd:SetText(motdText ~= "" and motdText or ("|cff999999" .. L.EMPTY .. "|r"))
     self.MotdEditor:Update(motdText, can.editMotd)
-    local get = (C_GuildInfo and C_GuildInfo.GetInfoText) or rawget(_G, "GetGuildInfoText")
-    local infoText = ns.Anon.Info(ns.Try(get) or "")
+    local infoText = ns.Anon.Info(ns.Roster.InfoText())
     self.Info:SetText(infoText ~= "" and infoText or ("|cff999999" .. L.EMPTY .. "|r"))
     self.InfoEditor:Update(infoText, can.editInfo)
     self:RefreshPlay()
@@ -357,22 +504,53 @@ local function Build(panel)
     self:RefreshLog()
   end
 
+  function view:SetFilter(value)
+    self.newsFilter = value
+    self:RefreshLog()
+  end
+
+  function view:SetLogKind(value)
+    self.logKind = value
+    self:RefreshLog()
+  end
+
   function view:RefreshLog()
-    local lines = self.logLines or {}
-    local counts = ns.GuildLog.Counts(lines)
-    for _, group in ipairs(ns.GuildLog.GROUPS) do
-      local name = self.filterNames[group]
-      self.LogFilter:SetLabel(group, group == "all" and name or string.format(L.LOG_FILTER_COUNT, name, counts[group]))
+    local book = ns.GameNews.Fresh() or {}
+    local entries, lines = ns.News.Sorted(book), self.logLines or EventLines()
+    local counts = ns.News.Counts(entries, lines)
+    for _, filter in ipairs(ns.News.FILTERS) do
+      local name = self.filterNames[filter]
+      self.LogFilter:SetLabel(filter, filter == "all" and name or string.format(L.LOG_FILTER_COUNT, name, counts[filter]))
     end
-    self.LogFilter:SetValue(self.logFilter)
-    local shown = ns.GuildLog.Filter(lines, self.logFilter)
-    if self.logFilter == "all" then
-      self.LogCount:SetText(string.format(L.LOG_ENTRIES, #lines))
-    else
-      self.LogCount:SetText(string.format(L.LOG_SHOWN, #shown, #lines))
+    self.LogFilter:SetValue(self.newsFilter)
+    local shared = ns.News.SharedBy(book)
+    self.LogCount:SetText(shared > 0 and string.format(L.NEWS_SHARED_BY, shared) or "")
+    -- the second row of filters, under "Gilde" only: the list moves down to make room for it
+    local guildOnly = self.newsFilter == "guild"
+    self.LogKinds:SetShown(guildOnly)
+    if guildOnly then
+      local kinds = ns.GuildLog.Counts(lines)
+      for _, group in ipairs(ns.GuildLog.GROUPS) do
+        local name = self.kindNames[group]
+        self.LogKinds:SetLabel(group, group == "all" and name or string.format(L.LOG_FILTER_COUNT, name, kinds[group]))
+      end
+      self.LogKinds:SetValue(self.logKind)
+      lines = ns.GuildLog.Filter(lines, self.logKind)
     end
-    self.LogEmpty:SetShown(#shown == 0)
-    self.Log:SetItems(shown)
+    local top = guildOnly and -82 or -56
+    self.Log:ClearAllPoints()
+    self.Log:SetPoint("TOPLEFT", 8, top)
+    self.Log:SetPoint("BOTTOMRIGHT", -28, 8)
+    self.LogEmpty:ClearAllPoints()
+    self.LogEmpty:SetPoint("TOPLEFT", 14, top - 6)
+    local rows = ns.News.Feed(entries, lines, self.newsFilter, DayOf)
+    -- without any news yet, one line says where it comes from (the guild log alone must not look broken)
+    if #entries == 0 and self.newsFilter ~= "guild" and (#rows > 0 or self.newsFilter == "all") then
+      table.insert(rows, 1, { row = "hint" })
+    end
+    self.feedRows = rows
+    self.LogEmpty:SetShown(#rows == 0)
+    self.Log:SetItems(rows)
   end
 
   function view:RefreshPlay()
@@ -398,11 +576,9 @@ local function Build(panel)
   end
 
   function view:OnShow()
-    local query = rawget(_G, "QueryGuildEventLog")
-    if query then pcall(query) end
+    ns.Ask("QueryGuildEventLog", rawget(_G, "QueryGuildEventLog"))
     self.staged = {}
-    local request = C_GuildInfo and C_GuildInfo.RequestPreferredPlaySettings
-    if request then ns.Try(request) end
+    ns.Ask("RequestPreferredPlaySettings", C_GuildInfo and C_GuildInfo.RequestPreferredPlaySettings)
   end
 
   return view

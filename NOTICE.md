@@ -49,3 +49,16 @@ New files `Game/SoftRes.lua` and `UI/SoftResWindow.lua`: soft reserves as a seco
 idea and the chat commands ("!sr") follow the addon **LootReserve** by **Anonomit**
 (https://github.com/Anonomit/LootReserve, MIT License); no code of it is used, the implementation is
 Unbroken Guildmanager's own.
+
+## 2026-12-04 · version 1.7.0
+
+Upstream changes of Guildy 1.24.0 and of 1.25.0 up to the bank chart fix (commit 52504b9) by Conoar taken
+over (renamed as above): the guild news in Info & Log, the Hall of Fame guild standard, menus as wide as
+their longest entry, guild info read out of combat only, the server's throttle message to the error
+handler, luacheck fixes. New files `Core/News.lua`, `Game/News.lua`, `Core/FameStandard.lua`,
+`Core/Asks.lua`; changed `Core/Init.lua`, `Core/Runtime.lua`, `Core/Stats.lua`, `Core/Upgrades.lua`,
+`Game/Bank.lua`, `Game/Chat.lua`, `Game/Ding.lua`, `Game/Events.lua`, `Game/Roster.lua`, `Game/Stats.lua`,
+`Game/Sync.lua`, `UI/Board.lua`, `UI/FamePicker.lua`, `UI/Main.lua`, `UI/TabBank.lua`, `UI/TabFame.lua`,
+`UI/TabInfo.lua`, `UI/TabOverview.lua`, `UI/Widgets.lua`, `Locales/*.lua`. Not taken over: the date order
+option, the Class column and the event sign-up order and roles of 1.25.0 (Unbroken Guildmanager has its
+own event roles).

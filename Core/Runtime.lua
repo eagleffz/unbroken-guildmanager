@@ -125,6 +125,32 @@ function ns.Try(fn, ...)
   return Passed(pcall(fn, ...))
 end
 
+-- A request to the server (roster, logs, calendar, inspect): noted with its time, so a throttle message
+-- right after it is reported as UnbrokenGM's (Core/Asks.lua, Core/Init.lua UI_ERROR_MESSAGE); then as ns.Try
+function ns.Ask(name, fn, ...)
+  if type(fn) ~= "function" then return nil end
+  ns.NoteAsk(name)
+  return Passed(pcall(fn, ...))
+end
+
+-- Notes a request the caller makes itself (where it needs pcall's own result)
+function ns.NoteAsk(name)
+  ns.asks = ns.asks or ns.Asks.New()
+  ns.Asks.Note(ns.asks, name, GetTime())
+end
+
+-- UI_ERROR_MESSAGE: the server's throttle message, reported to the error handler (BugGrabber shows it)
+-- when UnbrokenGM had just asked for something
+function ns.OnUiError(_, message)
+  if ns.AnySecret(message) or type(message) ~= "string" or not ns.asks then return end
+  local throttle = rawget(_G, "ERR_GENERIC_THROTTLE")
+  if type(throttle) ~= "string" or message ~= throttle then return end
+  local report = ns.Asks.Blame(ns.asks, GetTime(), message)
+  local getHandler = rawget(_G, "geterrorhandler")
+  local handler = report and getHandler and getHandler()
+  if handler then pcall(handler, report) end
+end
+
 -- Internal events: "ROSTER" (roster changed), "PROFS" (profession data changed), "CHAT" (new chat line),
 -- "NAMES" (another addon changed how names are shown, Core/API.lua)
 local listeners = {}

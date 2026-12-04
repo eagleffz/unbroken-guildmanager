@@ -373,6 +373,7 @@ function GameStats.TryUnit(unit)
   if unit == "mouseover" then MarkProbe(m.name) end
   QuietBlizzard()
   -- SetAchievementComparisonUnit returns nothing: only a failing call counts
+  ns.NoteAsk("SetAchievementComparisonUnit")
   if not pcall(set, unit) then
     WakeBlizzard()
     pending = nil
@@ -543,6 +544,7 @@ function GameStats.StartInspect(request, values)
   local job = { request = request, values = values, unit = unit }
   lateGear = nil -- a new inspect replaces the kept equipment
   inspecting = job
+  ns.NoteAsk("NotifyInspect")
   if not pcall(notify, unit) then
     inspecting = nil
     job.why, job.failed = "inspect failed", true
@@ -622,6 +624,7 @@ function GameStats.OnInspectReady(guid)
       local notify = rawget(_G, "NotifyInspect")
       if n == REINSPECT_AT and notify and not InCombatLockdown() and not BlizzardBusy() then
         Log(("%s: %d of %d items, inspecting once more"):format(job.request.name, links, ids))
+        ns.NoteAsk("NotifyInspect")
         pcall(notify, unit)
       end
     else

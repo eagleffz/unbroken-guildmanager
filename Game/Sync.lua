@@ -36,6 +36,12 @@
 --   checksum of times), with the first slice only; BL {e = {entry, ...}}: entries of the guild's blacklist,
 --   one change right away or the whole list (40 entries a message). Whoever sees a summary that knows less
 --   offers the whole list once per pair of fingerprints.
+--   SUM also carries n = {n, m, s} (Core/News.lua: entries, newest, a checksum of times and witnesses), with
+--   the first slice only; NEWS {e = {entry, ...}}: the guild's news, one new entry right away or the whole
+--   store (20 entries a message), offered the blacklist's way. Queued behind everything else.
+--   SUM also carries h = ts (Core/FameStandard.lua: when the guild standard of the Hall of Fame was published,
+--   0 for none), with the first slice only; FAME {h = record}: the whole standard, sent when an officer publishes
+--   or removes it and offered to a summary with an older h. Taken from an officer of the receiver's roster only.
 --   EVR  {k = key}: "I post the guild chat reminder of this event" (Game/Events.lua, Core/Events.lua: title@start);
 --   goes first in line, older UnbrokenGM versions have no handler and drop it.
 --   HI   {q = true}                         "I use UnbrokenGM" (q: please answer); every envelope since 0.3
@@ -128,6 +134,10 @@ local joinMessages = 0   -- JOIN messages seen on the channel
 local joinOffered = {}   -- nameKey of a member -> the state of my dates I offered on their summary
 local blacklistMessages = 0 -- BL messages seen on the channel
 local blacklistOffered = {} -- nameKey of a member -> "mine|theirs" fingerprints I offered the list on
+local newsMessages = 0      -- NEWS messages seen on the channel
+local newsOffered = {}      -- nameKey of a member -> "mine|theirs" fingerprints I offered the news on
+local fameMessages = 0      -- FAME messages seen on the channel
+local fameOffered = {}      -- nameKey of a member -> "mine|theirs" times I offered the Hall of Fame standard on
 local MAX_BYTES = 14000  -- a message of more parts than Protocol.MAX_PARTS is dropped by its receivers
 local PROF_PARTS = 50    -- a PROF of more parts goes out one profession a message (under what Enqueue takes)
 local warnedNewer = false
@@ -259,6 +269,11 @@ local function Enqueue(kind, payload, opts)
   -- the bank is one small message a member waits for: ahead of the statistics and professions in line
   -- (behind a message that is already on its way)
   local at = #queue + 1
+  -- news is worth less than anything else in line: a later message goes ahead of news not yet on its way
+  -- (after a login a whole store is twenty messages, gear and statistics must not wait behind it)
+  if kind ~= "NEWS" then
+    while at > 1 and queue[at - 1].kind == "NEWS" and queue[at - 1].next == 1 do at = at - 1 end
+  end
   -- an event reminder claim (EVR) is only worth anything within seconds: first of all
   if kind == "EVR" then
     at = 1
@@ -366,7 +381,8 @@ local SUMMARY_MAPS = { "d", "q", "s", "f", "c", "g", "k" }
 local function SendSummarySlice(full, i, n)
   if not IsInGuild() then return end
   local slice = n > 1 and { i, n } or nil
-  local data = { b = full.b, j = full.j, x = (not slice or i == 0) and full.x or nil, r = slice }
+  local data = { b = full.b, j = full.j, x = (not slice or i == 0) and full.x or nil,
+    n = (not slice or i == 0) and full.n or nil, h = (not slice or i == 0) and full.h or nil, r = slice }
   for _, field in ipairs(SUMMARY_MAPS) do data[field] = Proto.SliceMap(full[field], slice) end
   local payload = Proto.Encode("SUM", data, ns.Version())
   if Proto.PartCount(payload) > SUMMARY_PARTS and n < Proto.MAX_SLICES then
@@ -384,7 +400,8 @@ function Sync.SendSummary()
   local full = { d = P.Digest(guild), q = P.WireProfDigest(P.ProfDigest(guild)), s = ns.Stats.Digest(guild), f = ns.Family.Digest(guild),
     b = ns.Bank.Digest(guild.bank) or { at = 0, ts = 0, n = 0 }, j = ns.Tenure.Digest(guild.joined),
     c = ns.Cooldowns.Digest(guild.cooldowns, ns.Now()), g = ns.Gear.Digest(guild.gear, ns.Now()),
-    k = ns.Talents.Digest(guild.talents, ns.Now()), x = ns.Blacklist.Digest(guild.blacklist) }
+    k = ns.Talents.Digest(guild.talents, ns.Now()), x = ns.Blacklist.Digest(guild.blacklist),
+    n = ns.News.Digest(ns.GameNews.Fresh()), h = ns.FameStandard.Digest(guild) }
   local entries = 0
   for _, field in ipairs(SUMMARY_MAPS) do
     for _ in pairs(type(full[field]) == "table" and full[field] or {}) do entries = entries + 1 end
@@ -422,6 +439,75 @@ function Sync.ShareBlacklist(entries)
   if not guild then return end
   for _, list in ipairs(ns.Blacklist.Wire(guild.blacklist)) do Send("BL", { e = list }) end
 end
+
+-- The guild news: the given entries (new ones) or, without them, the whole store in messages of 20
+function Sync.ShareNews(entries)
+  if entries then
+    local items = {}
+    for i, entry in ipairs(entries) do items[i] = ns.News.Item(entry) end
+    Send("NEWS", { e = items })
+    return
+  end
+  local book = ns.GameNews.Fresh()
+  if not book then return end
+  -- what is still in line is left out once someone else's news came (they answered the same summary)
+  local before = newsMessages
+  local function still() return newsMessages == before end
+  for _, list in ipairs(ns.News.Wire(book)) do Send("NEWS", { e = list }, { still = still }) end
+end
+
+local function OnNews(data)
+  local guild = ns.GuildData()
+  if not guild or (ns.Anon and ns.Anon.on) or type(data) ~= "table" then return end
+  newsMessages = newsMessages + 1
+  if ns.News.Apply(ns.News.Book(guild), data.e, ns.Now()) then ns.Fire("NEWS") end
+end
+
+-- The guild standard of the Hall of Fame as this client knows it (one message, it is small)
+function Sync.ShareFame()
+  local guild = ns.GuildData()
+  if not guild or type(guild.fameStandard) ~= "table" then return end
+  Send("FAME", { h = guild.fameStandard })
+end
+
+-- An officer published (or removed: a record without pages) the guild standard: it counts here at once
+-- and goes out to the guild
+function Sync.PublishFame(rec)
+  local guild = ns.GuildData()
+  if not guild or type(rec) ~= "table" then return false end
+  guild.fameStandard = rec
+  guild.fameSeen = rec.ts -- (what the player sees is what they published)
+  ns.Fire("FAME")
+  Sync.ShareFame()
+  return true
+end
+
+-- Before the roster is there nobody counts as officer: standards wait for it (at most 10)
+local fameWaiting = {}
+
+local function ApplyFame(rec)
+  local guild = ns.GuildData()
+  if not guild then return end
+  if ns.FameStandard.Apply(guild, rec, ns.Now(), ns.Roster.IsOfficer) then ns.Fire("FAME") end
+end
+
+local function OnFame(data)
+  local guild = ns.GuildData()
+  if not guild or (ns.Anon and ns.Anon.on) or type(data) ~= "table" then return end
+  fameMessages = fameMessages + 1
+  if #ns.Roster.Members() == 0 then
+    if #fameWaiting < 10 then fameWaiting[#fameWaiting + 1] = data.h end
+    return
+  end
+  ApplyFame(data.h)
+end
+
+ns.On("ROSTER", function()
+  if #fameWaiting == 0 or #ns.Roster.Members() == 0 then return end
+  local waiting = fameWaiting
+  fameWaiting = {}
+  for _, rec in ipairs(waiting) do ns.SafeCall(ApplyFame, rec) end
+end)
 
 -- Claims the guild chat reminder of an event (Game/Events.lua)
 function Sync.SendClaim(key)
@@ -688,6 +774,34 @@ local function OnSummary(data, sender)
       C_Timer.After(7 + math.random() * 8, function()
         if blacklistMessages > before then return end -- someone else sent theirs meanwhile
         Sync.ShareBlacklist()
+      end)
+    end
+  end
+  -- the news the same way (a UnbrokenGM before them sends no n and could not use them)
+  if whole and type(data.n) == "table" then
+    local myNews = ns.News.Digest(ns.GameNews.Fresh())
+    local pair = myNews.n .. "/" .. myNews.m .. "/" .. myNews.s .. "|" .. tostring(data.n.n) .. "/" .. tostring(data.n.m)
+      .. "/" .. tostring(data.n.s)
+    if ns.News.Differs(myNews, data.n) and ns.News.Ahead(myNews, data.n) and newsOffered[senderKey] ~= pair then
+      newsOffered[senderKey] = pair
+      local before = newsMessages
+      C_Timer.After(12 + math.random() * 8, function()
+        if newsMessages > before then return end -- someone else sent theirs meanwhile
+        Sync.ShareNews()
+      end)
+    end
+  end
+  -- the guild standard of the Hall of Fame: offered to a summary that names an older one (a UnbrokenGM before it
+  -- sends no h and could not use it), once per pair of times
+  if whole and type(data.h) == "number" then
+    local myFame = ns.FameStandard.Digest(guild)
+    local pair = myFame .. "|" .. data.h
+    if myFame > data.h and fameOffered[senderKey] ~= pair then
+      fameOffered[senderKey] = pair
+      local before = fameMessages
+      C_Timer.After(9 + math.random() * 8, function()
+        if fameMessages > before then return end -- someone else sent theirs meanwhile
+        Sync.ShareFame()
       end)
     end
   end
@@ -993,7 +1107,8 @@ local function OnHello(data)
 end
 
 local HANDLERS = { SUM = OnSummary, PROF = OnProfessions, STAT = OnStats, FAM = OnFamily, BANK = OnBank, JOIN = OnJoined, CD = OnCooldowns,
-  GEAR = OnGear, HI = OnHello, BL = OnBlacklist, EVR = OnClaim }
+  GEAR = OnGear, HI = OnHello, BL = OnBlacklist, EVR = OnClaim, NEWS = OnNews,
+  FAME = OnFame }
 
 -- CHAT_MSG_ADDON: prefix, text, channel, sender
 function Sync.OnAddonMessage(prefix, text, channel, sender)

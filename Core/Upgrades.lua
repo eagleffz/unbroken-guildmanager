@@ -279,6 +279,7 @@ local function Pattern(fmt)
   patterns[fmt] = { pattern, order }
   return pattern, order
 end
+Upgrades.Pattern = Pattern -- (also reads loot lines, Core/News.lua)
 
 -- Whether line was written with fmt, and its first two arguments by their number (the formats read here
 -- have at most two). No tables: every line of every tooltip read goes through here.
