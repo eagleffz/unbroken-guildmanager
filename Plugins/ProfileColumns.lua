@@ -27,6 +27,22 @@ API.RegisterMemberColumn("ProfileColumns", {
   end,
 })
 
+-- Real name: what the player entered on the "My profile" tab (one for all their characters)
+API.RegisterMemberColumn("ProfileColumns", {
+  key = "realname",
+  title = L.COL_REALNAME,
+  width = 100,
+  optional = false,
+  tip = L.COL_REALNAME_TIP,
+  text = function(m)
+    return ns.GameProfile and ns.GameProfile.RealName(m.name) or ""
+  end,
+  sort = function(m)
+    local name = ns.GameProfile and ns.GameProfile.RealName(m.name)
+    return name and name:lower() or "\255"
+  end,
+})
+
 -- The alts of every main: { [mainKey] = count }, worked out with the mains
 local counted, counts
 local function AltCount(mains, key)

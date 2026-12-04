@@ -1,9 +1,9 @@
--- The player profile: what each player tells the guild about themselves. For now the Discord name.
+-- The player profile: what each player tells the guild about themselves: the Discord name and the real name.
 --   Stored with the DKP data (guild.dkp.profiles = { [mainKey] = Profile }), kept on a full wipe; one per
---   player, under the main of their family (Game/Twinks.lua). Profile = { d = Discord name ("" cleared),
+--   player, under the main of their family (Game/Twinks.lua). Profile = { d = Discord name ("" cleared), rn = real name (nil/"" none),
 --   ts, by }. Shared on the DKP channel (Game/DKP.lua):
 --     DSUM carries pf = { t = newest ts, n = count }
---     DPRF {l = { {k = mainKey, d, ts, by}, ... }}
+--     DPRF {l = { {k = mainKey, d, rn, ts, by}, ... }}
 -- Who may set it: the player (any character of their family, by what the guild knows of it), officers
 -- (to take a name out).
 local _, ns = ...
@@ -12,6 +12,7 @@ local Profile = {}
 ns.GameProfile = Profile
 
 Profile.MAX_DISCORD = 40
+Profile.MAX_REALNAME = 40
 local BATCH = 15
 
 local function Store(data)
@@ -30,13 +31,27 @@ function Profile.CleanDiscord(text)
   return text
 end
 
+-- A real name as it may be stored: like a Discord name, at most MAX_REALNAME bytes, no broken last character
+function Profile.CleanRealName(text)
+  if type(text) ~= "string" then return nil end
+  text = text:gsub("[|%c]", " "):match("^%s*(.-)%s*$")
+  if #text > Profile.MAX_REALNAME then
+    text = text:sub(1, Profile.MAX_REALNAME):gsub("[\192-\255][\128-\191]*$", function(tail)
+      local need = (tail:byte(1) >= 240 and 4) or (tail:byte(1) >= 224 and 3) or 2
+      return #tail == need and tail or ""
+    end)
+  end
+  return text
+end
+
 local function Validate(raw, now)
   if type(raw) ~= "table" or type(raw.k) ~= "string" or raw.k == "" or #raw.k > 60 then return nil end
   if type(raw.ts) ~= "number" or raw.ts <= 0 or raw.ts ~= math.floor(raw.ts) or raw.ts > now + 86400 then return nil end
   if type(raw.by) ~= "string" or raw.by == "" or #raw.by > 60 then return nil end
   local d = Profile.CleanDiscord(raw.d)
   if not d then return nil end
-  return raw.k, { d = d, ts = raw.ts, by = raw.by }
+  local rn = raw.rn ~= nil and Profile.CleanRealName(raw.rn) or nil
+  return raw.k, { d = d, rn = rn ~= "" and rn or nil, ts = raw.ts, by = raw.by }
 end
 
 local function Newer(a, b)
@@ -69,6 +84,14 @@ function Profile.Discord(name)
   return rec and rec.d ~= "" and rec.d or nil
 end
 
+-- The real name of a character's player, nil when none is known
+function Profile.RealName(name)
+  if not name then return nil end
+  local all = All()
+  local rec = all[MainKey(name)] or all[ns.Names.Key(name)]
+  return rec and rec.rn and rec.rn ~= "" and rec.rn or nil
+end
+
 -- The profile record of the player (for "set by")
 function Profile.Mine()
   return All()[MainKey(ns.PlayerName())]
@@ -84,11 +107,30 @@ function Profile.SetDiscord(text, forName)
   local author = ns.PlayerName()
   if not MaySet(author, key) then return false, "rights" end
   local old = all[key]
-  local rec = { d = Profile.CleanDiscord(text or "") or "", by = author,
+  local rec = { d = Profile.CleanDiscord(text or "") or "", rn = old and old.rn or nil, by = author,
     ts = math.max(ns.Now(), (old and old.ts or 0) + 1) }
   all[key] = rec
   ns.Fire("PROFILE")
-  ns.GameDKP.Send("DPRF", { l = { { k = key, d = rec.d, ts = rec.ts, by = rec.by } } }, "GUILD")
+  ns.GameDKP.Send("DPRF", { l = { { k = key, d = rec.d, rn = rec.rn, ts = rec.ts, by = rec.by } } }, "GUILD")
+  return true
+end
+
+-- Sets the player's real name ("" or nil clears it); the Discord name stays. Returns true, or false and why.
+function Profile.SetRealName(text, forName)
+  local all = Store(ns.GameDKP.Data())
+  if not all then return false, "member" end
+  local name = forName or ns.PlayerName()
+  local key = MainKey(name)
+  local author = ns.PlayerName()
+  if not MaySet(author, key) then return false, "rights" end
+  local old = all[key]
+  local rn = Profile.CleanRealName(text or "") or ""
+  local rec = { d = old and old.d or "", rn = rn ~= "" and rn or nil, by = author,
+    ts = math.max(ns.Now(), (old and old.ts or 0) + 1) }
+  all[key] = rec
+  ns.Fire("PROFILE")
+  -- (rn "" on the wire: taken out)
+  ns.GameDKP.Send("DPRF", { l = { { k = key, d = rec.d, rn = rec.rn or "", ts = rec.ts, by = rec.by } } }, "GUILD")
   return true
 end
 
@@ -129,7 +171,7 @@ table.insert(ns.GameDKP.summaryReaders, function(d, _, data)
     local batch = {}
     for key, rec in pairs(now) do
       if type(rec) == "table" and (rec.ts > tt or mt == tt) then
-        batch[#batch + 1] = { k = key, d = rec.d, ts = rec.ts, by = rec.by }
+        batch[#batch + 1] = { k = key, d = rec.d, rn = rec.rn, ts = rec.ts, by = rec.by }
         if #batch == BATCH then
           ns.GameDKP.Send("DPRF", { l = batch }, "GUILD")
           batch = {}

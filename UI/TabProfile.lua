@@ -122,9 +122,39 @@ local function Build(panel)
     self.Spec:SetText(text)
   end
 
+  -- the real name: one for all the player's characters, a column of the member list
+  local realTitle = W.Text(discord, "GameFontNormal", L.PROFILE_REALNAME)
+  realTitle:SetPoint("TOPLEFT", view.Spec, "BOTTOMLEFT", 2, -20)
+  local realInfo = Wrapped(discord, "GameFontHighlightSmall", L.PROFILE_REALNAME_INFO)
+  realInfo:SetPoint("TOPLEFT", realTitle, "BOTTOMLEFT", 0, -6)
+  view.RealName = W.EditBox(discord, 200)
+  view.RealName:SetMaxLetters(P.MAX_REALNAME)
+  view.RealName:SetPoint("TOPLEFT", realInfo, "BOTTOMLEFT", 6, -8)
+  local function SaveReal()
+    local ok, why = P.SetRealName(view.RealName:GetText())
+    view.RealName:ClearFocus()
+    if ok then
+      local name = P.RealName(ns.PlayerName())
+      ns.Print(name and L.PROFILE_REALNAME_SAVED:format(name) or L.PROFILE_REALNAME_CLEARED)
+    else
+      ns.Print(L["TWINK_ERR_" .. tostring(why):upper()] or tostring(why))
+    end
+    view:RefreshReal(true)
+  end
+  view.RealName:SetScript("OnEnterPressed", SaveReal)
+  view.RealName:HookScript("OnTextChanged", function(_, user) if user then view:RefreshReal() end end)
+  view.SaveReal = W.Button(discord, L.DKP_SAVE, SaveReal, 90, { small = true })
+  view.SaveReal:SetPoint("LEFT", view.RealName, "RIGHT", 8, 0)
+
+  function view:RefreshReal(force)
+    local stored = P.RealName(ns.PlayerName()) or ""
+    if force or not self.RealName:HasFocus() then self.RealName:SetText(stored) end
+    self.SaveReal:SetEnabled((P.CleanRealName(self.RealName:GetText()) or "") ~= stored)
+  end
+
   -- more: the characters on this account, the own options
   local moreTitle = W.Text(discord, "GameFontNormal", L.PROFILE_MORE)
-  moreTitle:SetPoint("TOPLEFT", view.Spec, "BOTTOMLEFT", 2, -24)
+  moreTitle:SetPoint("TOPLEFT", view.RealName, "BOTTOMLEFT", -4, -24)
   local chars = W.Button(discord, L.PROFILE_ACCOUNT, function() UI.ShowOptions("members") end, 200, { small = true })
   chars:SetPoint("TOPLEFT", moreTitle, "BOTTOMLEFT", -2, -8)
   W.Tooltip(chars, L.PROFILE_ACCOUNT, L.OPTIONS_PLAYERS_TIP)
@@ -162,6 +192,7 @@ local function Build(panel)
     if not panel:IsVisible() then return end
     self:RefreshDiscord()
     self:RefreshSpec()
+    self:RefreshReal()
     if not self.twinksShown then
       self.twinksShown = true
       self.Twinks:Select(ns.PlayerName())
@@ -173,6 +204,7 @@ local function Build(panel)
   function view:OnShow()
     self:RefreshDiscord(true)
     self:RefreshSpec()
+    self:RefreshReal(true)
   end
 
   for _, event in ipairs({ "PROFILE", "TWINKS", "FAMILY" }) do

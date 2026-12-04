@@ -140,6 +140,9 @@ local function AddExtColumns()
       local at = #COLUMNS + 1
       if ext.key == "ext_enchants" then
         for i, def in ipairs(COLUMNS) do if def.key == "ilvl" then at = i + 1 end end
+      elseif ext.key == "ext_realname" then
+        -- (the player's real name right beside the character's)
+        for i, def in ipairs(COLUMNS) do if def.key == "name" then at = i + 1 end end
       end
       table.insert(COLUMNS, at, { key = ext.key, width = ext.width, desc = ext.desc })
       UI.MEMBER_COLUMNS[#UI.MEMBER_COLUMNS + 1] = ext.key

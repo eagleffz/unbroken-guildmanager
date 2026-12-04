@@ -194,8 +194,23 @@ local function Build(panel)
     view.Fields[i] = { edit = edit, check = check }
     anchor = label
   end
+  -- saves every name at once (Enter and leaving a box save it too)
+  view.FieldsSave = W.Button(fields, L.DKP_SAVE, function()
+    local changed, failed = 0, nil
+    for i, row in ipairs(view.Fields) do
+      row.edit:ClearFocus()
+      local text = row.edit:GetText() or ""
+      if text ~= (F.Title(i) or "") then
+        local ok, why = F.SetTitle(i, text)
+        if ok then changed = changed + 1 else failed = why end
+      end
+    end
+    if failed then Say(failed) else ns.Print(changed > 0 and L.FIELDS_SAVED or L.FIELDS_UNCHANGED) end
+    view:Refresh()
+  end, 100, { small = true })
+  view.FieldsSave:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 60, -14)
   local fieldsHint = W.Text(fields, "GameFontDisableSmall", L.FIELDS_HINT)
-  fieldsHint:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -16)
+  fieldsHint:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -48)
   fieldsHint:SetPoint("RIGHT", -12, 0)
   fieldsHint:SetJustifyH("LEFT")
   fieldsHint:SetWordWrap(true)

@@ -391,6 +391,14 @@ local function Build()
   frame.SyncButton:SetPoint("RIGHT", frame.OptionsButton, "LEFT", -2, 0)
   frame.SyncButton:SetFrameLevel(frame.OptionsButton:GetFrameLevel())
 
+  -- the player dashboard (UI/Dashboard.lua), left of the sync button
+  frame.DashButton = W.IconButton(frame, "Interface\\Icons\\INV_Misc_Book_09", 22, function() UI.Dashboard.Toggle() end,
+    ns.L.DASH_TITLE, ns.L.DASH_BUTTON_TIP)
+  frame.DashButton:SetSize(28, 22)
+  frame.DashButton.Icon:SetSize(15, 15)
+  frame.DashButton:SetPoint("RIGHT", frame.SyncButton, "LEFT", -2, 0)
+  frame.DashButton:SetFrameLevel(frame.OptionsButton:GetFrameLevel())
+
   -- guild emblem in the portrait (Blizzard's own drawing; the grey helmet when the guild has none)
   frame.Emblem = UI.GuildEmblem(frame, 60)
   frame.Emblem:SetPoint("TOPLEFT", -5, 8)

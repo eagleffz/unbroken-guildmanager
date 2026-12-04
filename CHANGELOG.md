@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.4.0 (2026-12-04)
+
+- Player dashboard: everything important for the next raid on one page. It opens after the login (switch it off with "Show after login" at the bottom), from the new book button in the title bar of the guild window, and with /ugm dash.
+  - The character with main spec, rank and the raid-ready mark.
+  - Four tiles: DKP in the current pool, place in the pool, raid attendance over the last 4 weeks (from the logged DKP raids), enchants x/y.
+  - Missing enchants by slot, and which enchanters are online.
+  - The next raids from the calendar with your answer, and the raid groups you are planned in, with your role.
+  - Your items, with price or how you got them (hover for the item).
+  - The officers' messages.
+- Officers' message board: officers write messages to the whole guild ("New" on the dashboard, up to 300 characters). Right-click a message to take it down. Synced to the guild (DBRD) and kept on a DKP wipe. A new message shows as a line in the chat.
+- Member list: new column "Real name", right beside the character name. Every player enters their own on the "My profile" tab, one for all their characters.
+- Management tab: a "Save" button under the officers' own column names.
+- Fix: the ready check icons (raid ready) in the member list, the character page and the menus now show (the texture path was broken).
+
 ## 1.3.7 (2026-12-04)
 
 - DKP of the raid group: the running bids and rolls no longer show in the list. The "Items" column now shows only items received.
