@@ -1,5 +1,6 @@
 -- The player dashboard: what matters for the next raid on one page, shown after the login (unless
--- switched off: settings.dashOnStart == false), from the button in the title bar and with /ugm dash.
+-- switched off: settings.dashOnStart == false) and with /ugm dash; and as the first tab of the main window
+-- (the book in the title bar), there with six tiles and six sections (next dungeons & events, DKP history).
 --   the character (main spec, rank, raid-ready) - DKP, place in the pool, raid attendance, enchants -
 --   the missing enchants and who enchants online - the next raids and the own raid group - the own items -
 --   the officers' message board (Game/OfficerBoard.lua; officers write them in the Management tab, and take them down there or here)
@@ -18,9 +19,11 @@ local ATTEND_DAYS = 28
 local SLOT_ORDER = { 1, 2, 15, 5, 9, 10, 7, 8, 16, 17 }
 local SLOT_GLOBAL = { [1] = "HEADSLOT", [2] = "NECKSLOT", [15] = "BACKSLOT", [5] = "CHESTSLOT", [9] = "WRISTSLOT",
   [10] = "HANDSSLOT", [7] = "LEGSSLOT", [8] = "FEETSLOT", [16] = "MAINHANDSLOT", [17] = "SECONDARYHANDSLOT" }
-local SECTION_LINES = 4
+local SECTION_LINES = 4 -- lines a section of the window shows
+local TAB_LINES = 12    -- the most a section of the tab shows (by its height)
 
-local frame
+local popup, tabView -- the window of its own, the tab of the main window
+local frame, lines     -- the one being filled now (D.Refresh), the lines its sections show
 
 local function Short(name) return (tostring(name):match("^[^-]+")) end
 local function Hex(classFile) return W.ClassHex and W.ClassHex(classFile) or "ffffffff" end -- (with the alpha: "ff" .. rrggbb)
@@ -114,7 +117,7 @@ end
 
 -- building ------------------------------------------------------------------------------------------
 
-local function Section(parent, title, x, y, w, h)
+local function Section(parent, title, x, y, w, h, count)
   local box = W.Box(parent, 0.09, 0.45)
   box:SetPoint("TOPLEFT", x, y)
   box:SetSize(w, h)
@@ -123,7 +126,7 @@ local function Section(parent, title, x, y, w, h)
   box.Note = W.Text(box, "GameFontDisableSmall")
   box.Note:SetPoint("TOPRIGHT", -10, -9)
   box.lines = {}
-  for i = 1, SECTION_LINES do
+  for i = 1, count or SECTION_LINES do
     local line = ns.CreateFrame("Button", nil, box)
     line:SetPoint("TOPLEFT", 10, -26 - (i - 1) * 17)
     line:SetPoint("RIGHT", -10, 0)
@@ -193,84 +196,161 @@ local function Tile(parent, x, y, w, h, label)
   return box
 end
 
+-- the character: class icon, name, the line under it, raid-ready
+local function Header(host)
+  host.ClassIcon = host:CreateTexture(nil, "ARTWORK")
+  host.ClassIcon:SetSize(38, 38)
+  host.ClassIcon:SetPoint("TOPLEFT", PAD, -PAD)
+  host.Name = W.Text(host, "GameFontNormalLarge")
+  host.Name:SetPoint("TOPLEFT", host.ClassIcon, "TOPRIGHT", 10, -2)
+  host.Sub = W.Text(host, "GameFontDisableSmall")
+  host.Sub:SetPoint("TOPLEFT", host.Name, "BOTTOMLEFT", 0, -4)
+  host.Ready = W.Text(host, "GameFontNormal")
+end
+
+-- the foot: show after the login, and the ways on (right to left from `right`)
+local function Foot(host, right)
+  local L = ns.L
+  local check = ns.Skin.Apply("Checkbox", ns.CreateFrame("CheckButton", nil, host, "UICheckButtonTemplate"))
+  check:SetSize(22, 22)
+  check:SetPoint("BOTTOMLEFT", PAD - 2, 10)
+  check:SetScript("OnClick", function(self) ns.Settings().dashOnStart = self:GetChecked() and true or false end)
+  host.OnStart = check
+  local label = W.Text(host, "GameFontDisableSmall", L.DASH_ON_START)
+  label:SetPoint("LEFT", check, "RIGHT", 2, 0)
+  host.Groups = W.Button(host, L.RG_TITLE, function() UI.RaidGroups.Show() end, 90, { small = true, maxWidth = 130 })
+  if right then
+    host.Groups:SetPoint("RIGHT", right, "LEFT", -6, 0)
+  else
+    host.Groups:SetPoint("BOTTOMRIGHT", -PAD, 10)
+  end
+  host.Standings = W.Button(host, L.ST_SHOW_BUTTON, function() UI.DKPStandings.Toggle() end, 90, { small = true, maxWidth = 130 })
+  host.Standings:SetPoint("RIGHT", host.Groups, "LEFT", -6, 0)
+end
+
+-- the window of its own (after the login, /ugm dash): four tiles, four sections
 local function Build()
   local L = ns.L
-  frame = W.Box(UIParent, 0.06, 0.9)
-  frame:SetFrameStrata("HIGH")
-  frame:SetToplevel(true)
-  frame:SetSize(WIDTH, HEIGHT)
-  frame:SetClampedToScreen(true)
-  frame:EnableMouse(true)
-  frame:SetMovable(true)
-  frame:RegisterForDrag("LeftButton")
-  frame:SetScript("OnDragStart", frame.StartMoving)
-  frame:SetScript("OnDragStop", function(self)
+  popup = W.Box(UIParent, 0.06, 0.9)
+  local f = popup
+  f:SetFrameStrata("HIGH")
+  f:SetToplevel(true)
+  f:SetSize(WIDTH, HEIGHT)
+  f:SetClampedToScreen(true)
+  f:EnableMouse(true)
+  f:SetMovable(true)
+  f:RegisterForDrag("LeftButton")
+  f:SetScript("OnDragStart", f.StartMoving)
+  f:SetScript("OnDragStop", function(self)
     self:StopMovingOrSizing()
     local point, _, relPoint, x, y = self:GetPoint(1)
     ns.Settings().dashPoint = { point, relPoint, x, y }
   end)
   local saved = ns.Settings().dashPoint
   if type(saved) == "table" and saved[1] then
-    frame:SetPoint(saved[1], UIParent, saved[2], saved[3], saved[4])
+    f:SetPoint(saved[1], UIParent, saved[2], saved[3], saved[4])
   else
-    frame:SetPoint("CENTER", 0, 60)
+    f:SetPoint("CENTER", 0, 60)
   end
-  local close = ns.CreateFrame("Button", nil, frame, "UIPanelCloseButton")
+  local close = ns.CreateFrame("Button", nil, f, "UIPanelCloseButton")
   close:SetPoint("TOPRIGHT", 2, 2)
-  _G.UnbrokenGMDashboard = frame
+  _G.UnbrokenGMDashboard = f
   tinsert(UISpecialFrames, "UnbrokenGMDashboard")
 
-  -- the character
-  frame.ClassIcon = frame:CreateTexture(nil, "ARTWORK")
-  frame.ClassIcon:SetSize(38, 38)
-  frame.ClassIcon:SetPoint("TOPLEFT", PAD, -PAD)
-  frame.Name = W.Text(frame, "GameFontNormalLarge")
-  frame.Name:SetPoint("TOPLEFT", frame.ClassIcon, "TOPRIGHT", 10, -2)
-  frame.Sub = W.Text(frame, "GameFontDisableSmall")
-  frame.Sub:SetPoint("TOPLEFT", frame.Name, "BOTTOMLEFT", 0, -4)
-  frame.Ready = W.Text(frame, "GameFontNormal")
-  frame.Ready:SetPoint("TOPRIGHT", -36, -18)
-
-  -- the tiles
+  Header(f)
+  f.Ready:SetPoint("TOPRIGHT", -36, -18)
   local inner = WIDTH - 2 * PAD
   local tw = math.floor((inner - 3 * GAP) / 4)
   local ty = -60
-  frame.TileDKP = Tile(frame, PAD, ty, tw, 58, L.DASH_DKP)
-  frame.TilePlace = Tile(frame, PAD + (tw + GAP), ty, tw, 58, L.DASH_PLACE)
-  frame.TileRaids = Tile(frame, PAD + 2 * (tw + GAP), ty, tw, 58, L.DASH_ATTEND)
-  frame.TileEnchants = Tile(frame, PAD + 3 * (tw + GAP), ty, tw, 58, L.DASH_ENCHANTS)
-
-  -- the sections, two by two
+  f.TileDKP = Tile(f, PAD, ty, tw, 58, L.DASH_DKP)
+  f.TilePlace = Tile(f, PAD + (tw + GAP), ty, tw, 58, L.DASH_PLACE)
+  f.TileRaids = Tile(f, PAD + 2 * (tw + GAP), ty, tw, 58, L.DASH_ATTEND)
+  f.TileEnchants = Tile(f, PAD + 3 * (tw + GAP), ty, tw, 58, L.DASH_ENCHANTS)
   local sw = math.floor((inner - GAP) / 2)
   local sh = 104
   local y1, y2 = ty - 58 - GAP, ty - 58 - GAP - sh - GAP
-  frame.Enchants = Section(frame, L.DASH_MISSING, PAD, y1, sw, sh)
-  frame.Raids = Section(frame, L.DASH_NEXT_RAIDS, PAD + sw + GAP, y1, sw, sh)
-  frame.Items = Section(frame, L.DASH_ITEMS, PAD, y2, sw, sh)
-  frame.Board = Section(frame, L.BOARD_TITLE, PAD + sw + GAP, y2, sw, sh)
-  frame.Board.Note:Hide()
+  f.Enchants = Section(f, L.DASH_MISSING, PAD, y1, sw, sh)
+  f.Raids = Section(f, L.DASH_NEXT_RAIDS, PAD + sw + GAP, y1, sw, sh)
+  f.Items = Section(f, L.DASH_ITEMS, PAD, y2, sw, sh)
+  f.Board = Section(f, L.BOARD_TITLE, PAD + sw + GAP, y2, sw, sh)
+  f.Board.Note:Hide()
+  f.lines = SECTION_LINES
 
-  -- the foot: show after the login, and the ways on
-  local check = ns.Skin.Apply("Checkbox", ns.CreateFrame("CheckButton", nil, frame, "UICheckButtonTemplate"))
-  check:SetSize(22, 22)
-  check:SetPoint("BOTTOMLEFT", PAD - 2, 10)
-  check:SetScript("OnClick", function(self) ns.Settings().dashOnStart = self:GetChecked() and true or false end)
-  frame.OnStart = check
-  local label = W.Text(frame, "GameFontDisableSmall", L.DASH_ON_START)
-  label:SetPoint("LEFT", check, "RIGHT", 2, 0)
-  frame.CloseButton = W.Button(frame, L.DASH_CLOSE, function() frame:Hide() end, 80, { small = true })
-  frame.CloseButton:SetPoint("BOTTOMRIGHT", -PAD, 10)
-  frame.Groups = W.Button(frame, L.RG_TITLE, function() UI.RaidGroups.Show() end, 90, { small = true, maxWidth = 130 })
-  frame.Groups:SetPoint("RIGHT", frame.CloseButton, "LEFT", -6, 0)
-  frame.Standings = W.Button(frame, L.ST_SHOW_BUTTON, function() UI.DKPStandings.Toggle() end, 90, { small = true, maxWidth = 130 })
-  frame.Standings:SetPoint("RIGHT", frame.Groups, "LEFT", -6, 0)
+  f.CloseButton = W.Button(f, L.DASH_CLOSE, function() f:Hide() end, 80, { small = true })
+  f.CloseButton:SetPoint("BOTTOMRIGHT", -PAD, 10)
+  Foot(f, f.CloseButton)
 
-  frame:SetScript("OnShow", function(self)
+  f:SetScript("OnShow", function(self)
     self:Raise()
     D.Refresh()
     ns.GameBoard.MarkSeen()
   end)
-  frame:Hide()
+  f:Hide()
+end
+
+-- the tab of the main window: six tiles, six sections, laid out by the window's size
+local TAB_TILES = { "TileDKP", "TilePlace", "TileRaids", "TileEnchants", "TileNext", "TileOnline" }
+local TAB_SECTIONS = { "Enchants", "Raids", "Events", "Items", "Ledger", "Board" }
+
+local function LayoutTab(v)
+  local w, h = v:GetWidth(), v:GetHeight()
+  if not w or w < 200 or not h or h < 200 then return end
+  local inner = w - 2 * PAD
+  local tw = math.floor((inner - (#TAB_TILES - 1) * GAP) / #TAB_TILES)
+  local ty = -60
+  for i, key in ipairs(TAB_TILES) do
+    local tile = v[key]
+    tile:ClearAllPoints()
+    tile:SetPoint("TOPLEFT", PAD + (i - 1) * (tw + GAP), ty)
+    tile:SetSize(tw, 58)
+  end
+  local top = ty - 58 - GAP
+  local sw = math.floor((inner - 2 * GAP) / 3)
+  local sh = math.floor((h + top - 44 - GAP) / 2)
+  for i, key in ipairs(TAB_SECTIONS) do
+    local box = v[key]
+    local col, row = (i - 1) % 3, math.floor((i - 1) / 3)
+    box:ClearAllPoints()
+    box:SetPoint("TOPLEFT", PAD + col * (sw + GAP), top - row * (sh + GAP))
+    box:SetSize(sw, sh)
+  end
+  v.lines = math.max(3, math.min(TAB_LINES, math.floor((sh - 30) / 17)))
+end
+
+local function BuildTab(panel)
+  local L = ns.L
+  local v = ns.CreateFrame("Frame", nil, panel)
+  v:SetPoint("TOPLEFT", 0, -2)
+  v:SetPoint("BOTTOMRIGHT", 0, 0)
+  tabView = v
+  Header(v)
+  v.Ready:SetPoint("TOPRIGHT", -PAD, -18)
+  v.TileDKP = Tile(v, 0, 0, 10, 58, L.DASH_DKP)
+  v.TilePlace = Tile(v, 0, 0, 10, 58, L.DASH_PLACE)
+  v.TileRaids = Tile(v, 0, 0, 10, 58, L.DASH_ATTEND)
+  v.TileEnchants = Tile(v, 0, 0, 10, 58, L.DASH_ENCHANTS)
+  v.TileNext = Tile(v, 0, 0, 10, 58, L.DASH_NEXT_RAID)
+  v.TileOnline = Tile(v, 0, 0, 10, 58, L.DASH_ONLINE)
+  v.Enchants = Section(v, L.DASH_MISSING, 0, 0, 10, 10, TAB_LINES)
+  v.Raids = Section(v, L.DASH_NEXT_RAIDS, 0, 0, 10, 10, TAB_LINES)
+  v.Events = Section(v, L.DASH_NEXT_EVENTS, 0, 0, 10, 10, TAB_LINES)
+  v.Items = Section(v, L.DASH_ITEMS, 0, 0, 10, 10, TAB_LINES)
+  v.Ledger = Section(v, L.DASH_LEDGER, 0, 0, 10, 10, TAB_LINES)
+  v.Board = Section(v, L.BOARD_TITLE, 0, 0, 10, 10, TAB_LINES)
+  v.Board.Note:Hide()
+  v.lines = SECTION_LINES
+  Foot(v)
+  v:SetScript("OnSizeChanged", function(self)
+    LayoutTab(self)
+    D.Refresh()
+  end)
+  v:SetScript("OnShow", function(self)
+    LayoutTab(self)
+    D.Refresh()
+    ns.GameBoard.MarkSeen()
+  end)
+  LayoutTab(v)
+  return { Refresh = function() D.Refresh() end }
 end
 
 -- filling ---------------------------------------------------------------------------------------------
@@ -361,7 +441,7 @@ local function FillEnchants(me)
       -- two slots a line, the rest in the tooltip of the last
       local per = 2
       for i = 1, #names, per do
-        if #rows == SECTION_LINES - 1 then
+        if #rows == lines - 1 then
           rows[#rows + 1] = { "|cffff5a4a" .. L.DASH_ENCH_MORE:format(#names - i + 1) .. "|r",
             tip = { L.DASH_MISSING, table.concat(names, ", ") } }
           break
@@ -372,7 +452,7 @@ local function FillEnchants(me)
   end
   local enchanters = Enchanters(me)
   local who = #enchanters > 0 and table.concat(enchanters, ", ", 1, math.min(3, #enchanters)) or Gray(L.DASH_NOBODY)
-  rows[math.min(#rows + 1, SECTION_LINES)] = { Gray(L.DASH_ENCHANTERS) .. " " .. who,
+  rows[math.min(#rows + 1, lines)] = { Gray(L.DASH_ENCHANTERS) .. " " .. who,
     tip = #enchanters > 0 and { L.DASH_ENCHANTERS, table.concat(enchanters, ", ") } or nil }
   frame.Enchants:Fill(rows)
   frame.Enchants.Note:SetText("")
@@ -389,7 +469,7 @@ local function FillRaids(me)
   for _, item in ipairs(ok and list or {}) do
     if item.kind == "raid" then raids[#raids + 1] = item end
   end
-  for i = 1, math.min(#raids, 2) do
+  for i = 1, math.min(#raids, math.max(2, lines - 2)) do
     local item = raids[i]
     local shown = item.stamp + GE.Shift()
     local _, _, _, h, mi = E.Civil(shown)
@@ -404,7 +484,7 @@ local function FillRaids(me)
   -- the raid groups the player is planned in
   local groups = ns.GameRaidGroups and ns.GameRaidGroups.Mine() or {}
   for _, group in ipairs(groups) do
-    if #rows >= SECTION_LINES then break end
+    if #rows >= lines then break end
     local role
     for _, entry in ipairs(group.members or {}) do
       if ns.Names.Same(entry.n, me.name) then role = L["RG_ROLE_" .. tostring(entry.r or "dps"):upper()] end
@@ -413,7 +493,7 @@ local function FillRaids(me)
     rows[#rows + 1] = { Gray(L.DASH_GROUP) .. " " .. (group.name or "?") .. (raidName and Gray(" (" .. raidName .. ")") or ""), role or "",
       onClick = function() UI.RaidGroups.Show() end }
   end
-  if #groups == 0 and #rows < SECTION_LINES then rows[#rows + 1] = { Gray(L.DASH_GROUP) .. " " .. Gray(L.DASH_NO_GROUP) } end
+  if #groups == 0 and #rows < lines then rows[#rows + 1] = { Gray(L.DASH_GROUP) .. " " .. Gray(L.DASH_NO_GROUP) } end
   frame.Raids:Fill(rows)
   frame.Raids.Note:SetText("")
 end
@@ -429,7 +509,7 @@ local function FillItems(me)
       spent = spent + (e.a or 0)
     end
   end
-  for i = 1, math.min(#loot, SECTION_LINES) do
+  for i = 1, math.min(#loot, lines) do
     local e = loot[i]
     local how = (e.h == "de" and L.DKP_REASON_DE) or (e.h == "rnd" and L.DKP_REASON_RANDOM) or (e.h == "self" and L.DKP_REASON_SELF)
     rows[#rows + 1] = { e.i or "?", how and Gray(how) or Gray("-" .. (e.a or 0) .. " DKP"), link = e.i, tip = e.i and {} or nil }
@@ -440,19 +520,20 @@ local function FillItems(me)
 end
 
 local function FillBoard()
+  local box = frame.Board
   local L = ns.L
   local B = ns.GameBoard
   local officer = B.MayPost()
   local rows = {}
   for _, msg in ipairs(B.List()) do
-    if #rows == SECTION_LINES then break end
+    if #rows == lines then break end
     local author = ns.GameDKP.Member(msg.by)
     local when = date(L.DASH_DATE, msg.first)
     rows[#rows + 1] = { Colored(msg.by, author and author.classFile) .. ": " .. msg.text, Gray(when),
       tip = { Short(msg.by) .. "  " .. date(L.DASH_DATE_LONG, msg.first), msg.text, officer and L.BOARD_REMOVE_HINT or nil },
       onClick = function(_, button)
         if button == "RightButton" and officer then
-          W.OpenMenu(frame.Board, {
+          W.OpenMenu(box, {
             { text = L.BOARD_TITLE, isTitle = true },
             { text = "|cffff5a4a" .. L.BOARD_REMOVE .. "|r", onClick = function()
               local shown = #msg.text > 60 and (msg.text:sub(1, 57) .. "...") or msg.text
@@ -467,27 +548,145 @@ local function FillBoard()
   frame.Board:Fill(rows)
 end
 
-function D.Refresh()
-  if not frame or not frame:IsShown() then return end
-  local me = Me()
-  for _, fill in ipairs({ FillHeader, FillTiles, FillEnchants, FillRaids, FillItems }) do
-    local ok, err = pcall(fill, me)
-    if not ok and ns.Debug then ns.Debug("dashboard: " .. tostring(err)) end
+-- when an event is, as the calendar shows it; the player's answer, colored
+local function EventWhen(item)
+  local GE, E = ns.GameEvents, ns.Events
+  local shown = item.stamp + GE.Shift()
+  local _, _, _, h, mi = E.Civil(shown)
+  return E.ShortDate(shown, GE.DayNames(), GetLocale() == "enUS") .. " " .. E.Clock(h, mi)
+end
+local function EventAnswer(item)
+  if not item.answerable then return "" end
+  return "|cff" .. (ANSWER_COLOR[item.answer or "open"] or "ffd100") .. ns.GameEvents.StatusLabel(item.status) .. "|r"
+end
+local function ToEvents() if UI.SelectTab and UI.IsShown and UI.IsShown() then UI.SelectTab("events") end end
+
+-- the tab's two extra tiles: the next raid, who is online
+local function FillMore()
+  if not frame.TileNext then return end
+  local L = ns.L
+  local ok, list = pcall(ns.GameEvents.List)
+  local nextRaid
+  for _, item in ipairs(ok and list or {}) do
+    if item.kind == "raid" then nextRaid = item break end
   end
-  pcall(FillBoard)
-  frame.OnStart:SetChecked(ns.Settings().dashOnStart ~= false)
+  local t = frame.TileNext
+  if nextRaid then
+    t.Value:SetText(EventWhen(nextRaid))
+    local answer = EventAnswer(nextRaid)
+    t.Sub:SetText(answer ~= "" and answer or (nextRaid.name or nextRaid.title))
+    t.tip = { nextRaid.name or nextRaid.title, L.DASH_RAIDS_HINT }
+  else
+    t.Value:SetText("–")
+    t.Sub:SetText(L.DASH_NO_RAIDS)
+    t.tip = nil
+  end
+
+  local online, total, officers = 0, 0, 0
+  for _, m in ipairs(ns.Roster.Members() or {}) do
+    total = total + 1
+    if m.online then
+      online = online + 1
+      if ns.Roster.IsOfficer(m.name) then officers = officers + 1 end
+    end
+  end
+  frame.TileOnline.Value:SetText(online .. Gray(" / " .. total))
+  frame.TileOnline.Sub:SetText(L.DASH_ONLINE_SUB:format(officers))
+  frame.TileOnline.tip = { L.DASH_ONLINE, L.DASH_ONLINE_TIP }
+end
+
+-- the next dungeons and other events (not the raids), with the player's answer
+local function FillEvents()
+  if not frame.Events then return end
+  local L = ns.L
+  local rows = {}
+  local ok, list = pcall(ns.GameEvents.List)
+  for _, item in ipairs(ok and list or {}) do
+    if #rows >= lines then break end
+    if item.kind ~= "raid" then
+      local when = EventWhen(item)
+      local kind = L["EV_TYPE_" .. tostring(item.kind):upper()] or ""
+      rows[#rows + 1] = { Gray(when) .. "  " .. (item.name or item.title), EventAnswer(item),
+        tip = { item.name or item.title, when .. "  ·  " .. kind, L.DASH_RAIDS_HINT }, onClick = ToEvents }
+    end
+  end
+  if #rows == 0 then rows[1] = { Gray(L.DASH_NO_EVENTS) } end
+  frame.Events:Fill(rows)
+  frame.Events.Note:SetText("")
+end
+
+-- the player's newest DKP changes: raids and bosses, adjustments, items; decay and resets of the pool
+local function FillLedger(me)
+  if not frame.Ledger then return end
+  local L, G = ns.L, ns.GameDKP
+  local data = G.Data()
+  local rows, list = {}, {}
+  local pool = G.Pool()
+  if data then
+    local _, undone = G.Standings()
+    for _, e in pairs(data.entries or {}) do
+      if not undone[e.id] then
+        if (e.k == "award" or e.k == "adjust" or e.k == "loot") and type(e.n) == "table" then
+          for _, n in ipairs(e.n) do
+            if ns.Names.Same(n, me.name) then list[#list + 1] = e break end
+          end
+        elseif (e.k == "decay" or e.k == "reset") and (e.g == nil or e.g == pool or e.g == "*") then
+          list[#list + 1] = e
+        end
+      end
+    end
+  end
+  table.sort(list, function(a, b) return (a.ts or 0) > (b.ts or 0) end)
+  for i = 1, math.min(#list, lines) do
+    local e = list[i]
+    local right
+    if e.k == "loot" then
+      right = "|cffff5a4a-" .. (e.a or 0) .. "|r"
+    elseif e.k == "award" or e.k == "adjust" then
+      local a = e.a or 0
+      right = (a >= 0 and "|cff4ce64c+" or "|cffff5a4a") .. a .. "|r"
+    else
+      right = Gray(e.k == "decay" and ("-" .. (e.p or 0) .. "%") or "0")
+    end
+    local what = e.k == "loot" and (e.i or e.r or "?") or (e.r or "?")
+    rows[#rows + 1] = { Gray(date(L.DASH_DATE, e.ts or 0)) .. "  " .. what, right,
+      link = e.k == "loot" and e.i or nil,
+      tip = { what, date(L.DASH_DATE_LONG, e.ts or 0) .. "  ·  " .. G.PoolName(e.g or "") } }
+  end
+  if #rows == 0 then rows[1] = { Gray(L.DASH_NO_LEDGER) } end
+  frame.Ledger:Fill(rows)
+  frame.Ledger.Note:SetText(G.PoolName(pool))
+end
+
+function D.Refresh()
+  local me
+  for _, v in ipairs({ popup or false, tabView or false }) do
+    if v and v:IsVisible() then
+      me = me or Me()
+      frame, lines = v, v.lines or SECTION_LINES
+      for _, fill in ipairs({ FillHeader, FillTiles, FillMore, FillEnchants, FillRaids, FillEvents, FillItems,
+        FillLedger, FillBoard }) do
+        local ok, err = pcall(fill, me)
+        if not ok and ns.Debug then ns.Debug("dashboard: " .. tostring(err)) end
+      end
+      v.OnStart:SetChecked(ns.Settings().dashOnStart ~= false)
+    end
+  end
 end
 
 function D.Show()
-  if not frame then Build() end
-  frame:Show()
+  if not popup then Build() end
+  popup:Show()
 end
 
 function D.Toggle()
-  if frame and frame:IsShown() then frame:Hide() else D.Show() end
+  if popup and popup:IsShown() then popup:Hide() else D.Show() end
 end
 
-for _, event in ipairs({ "DKP", "BOARD", "PROFILE", "EVENTS", "PROFS" }) do
+-- the tab of the main window, the first one
+UI.RegisterTab("dashboard", 0.5, "DASH_TITLE", BuildTab)
+
+for _, event in ipairs({ "DKP", "BOARD", "PROFILE", "EVENTS", "PROFS", "ROSTER" }) do
   ns.On(event, function() D.Refresh() end)
 end
 

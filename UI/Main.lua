@@ -392,7 +392,7 @@ local function Build()
   frame.SyncButton:SetFrameLevel(frame.OptionsButton:GetFrameLevel())
 
   -- the player dashboard (UI/Dashboard.lua), left of the sync button
-  frame.DashButton = W.IconButton(frame, "Interface\\Icons\\INV_Misc_Book_09", 22, function() UI.Dashboard.Toggle() end,
+  frame.DashButton = W.IconButton(frame, "Interface\\Icons\\INV_Misc_Book_09", 22, function() UI.SelectTab("dashboard") end,
     ns.L.DASH_TITLE, ns.L.DASH_BUTTON_TIP)
   frame.DashButton:SetSize(28, 22)
   frame.DashButton.Icon:SetSize(15, 15)

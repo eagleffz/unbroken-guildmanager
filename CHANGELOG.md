@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.8 (2026-12-04)
+
+- Dashboard as the first tab of the main window (the book in the title bar opens it). It fills the window and grows with it:
+  - six tiles: DKP, place in the pool, raid attendance, enchants, the next raid (when, your answer), guild online (and officers online);
+  - six sections: missing enchants, next raids and your raid group, next dungeons & events (new), your items, your DKP history (new: raids, bosses, adjustments, items, decay), the officers' messages.
+- The small dashboard window stays: after the login (if switched on) and with /ugm dash.
+
 ## 1.4.7 (2026-12-04)
 
 - Events: Upper Blackrock Spire is in the dungeon list again (not under raids), marked "10 players (raid)" instead of the level range. Signing up still asks for 2 tanks, 2 healers and 6 damage dealers.
