@@ -250,6 +250,53 @@ local function EnchantSlot(row)
   end
   return nil
 end
+-- Food, potions and elixirs: grouped by the stat they give ("Well Fed: +10 Agility and Spirit"), read from
+-- the description of the item's use spell (the client's language; English and German words as fallback).
+-- Orders from 200 on mark stat groups (the menu then says "stat" instead of "slot").
+local STATS = {
+  { 1, "SPELL_STAT1_NAME", { "strength", "stärke" } },
+  { 2, "SPELL_STAT2_NAME", { "agility", "beweglichkeit" } },
+  { 3, "SPELL_STAT3_NAME", { "stamina", "ausdauer" } },
+  { 4, "SPELL_STAT4_NAME", { "intellect", "intelligenz" } },
+  { 5, "SPELL_STAT5_NAME", { "spirit", "willenskraft" } },
+  { 6, "RDB_STAT_AP", { "attack power", "angriffskraft" } },
+  { 7, "RDB_STAT_SPELL", { "spell damage", "damage done by", "zauberschaden", "schaden, den" } },
+  { 8, "RDB_STAT_HEAL", { "healing done", "healing spells", "heilzauber", "heilung durch" } },
+  { 9, "RDB_STAT_MANA", { "mana every 5", "mana per 5", "mana alle 5" } },
+}
+local function SpellText(id)
+  local GetItemSpell = (C_Item and rawget(C_Item, "GetItemSpell")) or rawget(_G, "GetItemSpell")
+  if not GetItemSpell then return nil end
+  local ok, _, spellID = pcall(GetItemSpell, id)
+  if not ok or type(spellID) ~= "number" then return nil end
+  local describe = (C_Spell and rawget(C_Spell, "GetSpellDescription")) or rawget(_G, "GetSpellDescription")
+  local okD, text = pcall(describe, spellID)
+  if okD and type(text) == "string" and text ~= "" then return text:lower() end
+  -- not loaded yet: asked for, the group comes at the next refresh
+  local request = C_Spell and rawget(C_Spell, "RequestLoadSpellData")
+  if request then pcall(request, spellID) end
+  return false
+end
+-- order, label of the stat group of consumable id; nil for none; false while its text is not loaded
+local function StatGroup(id)
+  local text = SpellText(id)
+  if text == nil or text == false then return text end
+  local found, names, first = {}, {}, nil
+  for _, stat in ipairs(STATS) do
+    local words = { unpack(stat[3]) }
+    local name = rawget(_G, stat[2])
+    if type(name) == "string" and name ~= "" then words[#words + 1] = name:lower() else name = ns.L[stat[2]] end
+    for _, word in ipairs(words) do
+      if text:find(word, 1, true) and not found[stat[1]] then
+        found[stat[1]] = true
+        names[#names + 1] = name or stat[3][1]
+        first = first or stat[1]
+      end
+    end
+  end
+  if not first then return 290, ns.L.RDB_STAT_NONE end
+  return 200 + first * 10 + #names, table.concat(names, " + ")
+end
 local function SlotGroupOf(row)
   local id = row.d and row.d.i
   if type(id) ~= "number" then
@@ -258,16 +305,32 @@ local function SlotGroupOf(row)
     return 100, ns.L.RDB_GROUP_OTHER
   end
   local instant = (C_Item and rawget(C_Item, "GetItemInfoInstant")) or rawget(_G, "GetItemInfoInstant")
-  local ok, _, itemType, _, equipLoc = false, nil, nil, nil, nil
-  if instant then ok, _, itemType, _, equipLoc = pcall(instant, id) end
+  local ok, itemType, equipLoc, classID = false, nil, nil, nil
+  if instant then
+    local result = { pcall(instant, id) }
+    ok, itemType, equipLoc, classID = result[1], result[3], result[5], result[7]
+  end
   if not ok then return 100, ns.L.RDB_GROUP_OTHER end
   local slot = type(equipLoc) == "string" and SLOT_GROUPS[equipLoc]
   if slot then return slot[1], GlobalText(slot[2], slot[2]) end
+  -- food, potions, elixirs: by stat (false: the text is not loaded yet, asked again next time)
+  if classID == 0 then
+    local order, label = StatGroup(id)
+    if order == false then
+      pendingItems = true -- (the tab looks again a moment later)
+      return 290, ns.L.RDB_STAT_NONE, true
+    end
+    if order then return order, label end
+  end
   if type(itemType) == "string" and itemType ~= "" then return 50, itemType end
   return 100, ns.L.RDB_GROUP_OTHER
 end
 local function SlotGroup(row)
-  if not row.slotLabel then row.slotOrder, row.slotLabel = SlotGroupOf(row) end
+  if not row.slotLabel then
+    local order, label, again = SlotGroupOf(row)
+    if again then return order, label end
+    row.slotOrder, row.slotLabel = order, label
+  end
   return row.slotOrder, row.slotLabel
 end
 
@@ -590,7 +653,7 @@ local function Build(panel)
 
   -- the slot (the groups of the list): all, or one
   view.Slot = W.MenuButton(filterRow, L.RDB_SLOT_ALL, function()
-    local items = { { text = L.RDB_SLOT_ALL, checked = view.slot == nil, onClick = function()
+    local items = { { text = view.byStat and L.RDB_STAT_ALL or L.RDB_SLOT_ALL, checked = view.slot == nil, onClick = function()
       view.slot = nil
       view:Refresh()
     end } }
@@ -1435,7 +1498,10 @@ local function Build(panel)
     self.Slot:SetShown(#slots > 1)
     self.Slot:ClearAllPoints()
     self.Slot:SetPoint("LEFT", self.Category:IsShown() and self.Category or self.Filter, "RIGHT", 8, 0)
-    self.Slot:SetText(self.slot and L.RDB_SLOT:format(self.slot) or L.RDB_SLOT_ALL)
+    local byStat = false -- (food, potions: the groups are stats, not slots)
+    for _, g in ipairs(slots) do if g.order >= 200 then byStat = true end end
+    self.byStat = byStat
+    self.Slot:SetText(self.slot and (byStat and L.RDB_STAT or L.RDB_SLOT):format(self.slot) or (byStat and L.RDB_STAT_ALL or L.RDB_SLOT_ALL))
     if known == 0 and not anyMissing then
       self.Empty:SetText(L.RDB_NONE)
     elseif self.show == "missing" and #rows == 0 then

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.7.1 (2026-12-04)
+
+- Recipes: food, potions and elixirs are grouped by the stat they give (Strength, Agility, Stamina, Intellect, Spirit, Attack Power, Spell Damage, Healing, Mana per 5 sec., combined like "Stamina + Spirit"; "No stat buff" last), read from the item's use text in the client's language. The groups fold up like the slots, and the menu next to the filter picks one stat ("Stat: ...").
+
 ## 1.7.0 (2026-12-04)
 
 - From Guildy 1.24.0 / 1.25.0 by Conoar (upstream):
