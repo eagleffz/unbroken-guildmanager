@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.1 (2026-12-04)
+
+- Events: sign up with your role. On a dungeon or raid event, "Sign up as" Tank, Healer or Damage. The click signs you up in the calendar too when you have not yet.
+  - The role columns use the chosen role first, then what the talents say. Synced to the guild (DROL), gone 3 days after the event.
+  - The columns show how many the group needs: a dungeon 1 / 1 / 3, Upper Blackrock Spire 2 / 2 / 6 (10-man raid), a raid 4 / 10 / 26. Full is green, short is orange.
+- New event: the dungeon and raid picker shows three to a row and eight rows. Upper Blackrock Spire is now in the raid list.
+
 ## 1.4.0 (2026-12-04)
 
 - Player dashboard: everything important for the next raid on one page. It opens after the login (switch it off with "Show after login" at the bottom), from the new book button in the title bar of the guild window, and with /ugm dash.

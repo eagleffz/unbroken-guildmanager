@@ -104,8 +104,9 @@ local function Dungeons()
     if type(name) == "string" and name ~= "" and not name:match("^#") then
       local icon, cropped = nil, nil
       if UI.DungeonIcon then icon, cropped = UI.DungeonIcon(def) end
+      -- (Upper Blackrock Spire: a raid of ten on Forever, in the raid list)
       list[#list + 1] = { key = def.key, name = name, lower = ns.Names.Lower(name), min = def.min, max = def.max,
-        raid = def.raid == true, icon = icon, cropped = cropped }
+        raid = def.raid == true or def.key == "ubrs", icon = icon, cropped = cropped }
     end
   end
   if #list > 0 then dungeonList = list end
@@ -196,6 +197,30 @@ local function BuildDetail(view, box)
       local item = view:PickedItem()
       if item and self.choice ~= nil then GE.Answer(item, self.choice) end
     end, 110, { small = true })
+  end
+
+  -- the role to sign up with (Game/EventRoles.lua): a click picks it and signs up when not signed up yet
+  d.RoleLabel = W.Text(d, "GameFontNormalSmall", L.EV_SIGN_ROLE)
+  d.Roles = {}
+  for _, role in ipairs({ "tank", "heal", "dps" }) do
+    local button = W.Button(d, "", function()
+      local item = view:PickedItem()
+      if not item then return end
+      local ok, why = ns.GameEventRoles.Set(item.key, role)
+      if not ok then
+        ns.Print(L["TWINK_ERR_" .. tostring(why):upper()] or tostring(why))
+        return
+      end
+      if item.answer ~= "yes" then
+        for _, choice in ipairs(GE.Choices(item)) do
+          if choice == "yes" then GE.Answer(item, "yes") break end
+        end
+      end
+      view:RenderDetail()
+    end, 70, { small = true, maxWidth = 100 })
+    button.role = role
+    W.Tooltip(button, L.EV_SIGN_ROLE, L.EV_SIGN_ROLE_TIP)
+    d.Roles[role] = button
   end
 
   -- the count: "25 angemeldet  3 vorläufig  2 abgelehnt", the classes of the signed-up on the right
@@ -294,8 +319,22 @@ local function BuildDetail(view, box)
   return d
 end
 
--- The role of a member who answered (their talent spec as UnbrokenGM knows it, Core/Events.lua RoleOf)
-local function RoleOfInvite(invite)
+-- The group an event wants: { tank, heal, dps } (a dungeon 5, Upper Blackrock Spire 10, a raid 40), nil for
+-- the other kinds
+local function Needs(item)
+  if not item then return nil end
+  local dungeon = item.dungeon
+  if dungeon and dungeon.key == "ubrs" then return { tank = 2, heal = 2, dps = 6 } end
+  if (dungeon and not dungeon.raid) or item.kind == "dungeon" then return { tank = 1, heal = 1, dps = 3 } end
+  if (dungeon and dungeon.raid) or item.kind == "raid" then return { tank = 4, heal = 10, dps = 26 } end
+  return nil
+end
+
+-- The role of a member who answered: the one they signed up with (Game/EventRoles.lua), else their talent
+-- spec as UnbrokenGM knows it (Core/Events.lua RoleOf)
+local function RoleOfInvite(invite, eventKey)
+  local chosen = ns.GameEventRoles and ns.GameEventRoles.Get(eventKey, invite.name)
+  if chosen then return chosen end
   local m = ns.Roster and ns.Roster.Find and ns.Roster.Find(invite.name)
   local spec
   if m and ns.GameGear and ns.GameGear.SpecFor then
@@ -353,12 +392,17 @@ local function NameText(invite, dim, size)
 end
 
 -- A role column: its sign, name and count, then the names (damage in two lists); "+ n" when they do not fit
-local function FillColumn(col, list, lists)
+local function FillColumn(col, list, lists, need)
   local L = ns.L
   local labels = { tank = L.EV_ROLE_TANK, heal = L.EV_ROLE_HEAL, dps = L.EV_ROLE_DPS }
   local hex = ROLE_COLORS[col.role]
   col.Head:SetText(RoleMark(col.role, 20) .. Colored(hex, labels[col.role]))
-  col.Count:SetText(Colored(hex, tostring(#list)))
+  -- with a group size: "2 / 2" green when full, "1 / 2" orange when short
+  if need then
+    col.Count:SetText(Colored(#list >= need and "4ce64c" or "ff9933", tostring(#list)) .. "|cff9d9d9d / " .. need .. "|r")
+  else
+    col.Count:SetText(Colored(hex, tostring(#list)))
+  end
   local width = col:GetWidth()
   local height = col:GetHeight()
   if type(width) ~= "number" or width < 40 then width = 200 end
@@ -391,7 +435,7 @@ local function FillColumn(col, list, lists)
 end
 
 -- The signed-up by role and the rest of the answers; lays out the columns and the lines under them
-local function FillRoster(d, detail)
+local function FillRoster(d, detail, item)
   local L = ns.L
   local byRole = { tank = {}, heal = {}, dps = {}, none = {} }
   local byAnswer = { yes = 0, maybe = {}, standby = {}, no = {}, out = {}, open = {} }
@@ -399,7 +443,7 @@ local function FillRoster(d, detail)
   for _, invite in ipairs(detail.invites) do
     if invite.answer == "yes" then
       byAnswer.yes = byAnswer.yes + 1
-      local role = RoleOfInvite(invite) or "none"
+      local role = RoleOfInvite(invite, item and item.key) or "none"
       byRole[role][#byRole[role] + 1] = invite
       if invite.classFile then
         if not byClass[invite.classFile] then classOrder[#classOrder + 1] = invite.classFile end
@@ -484,7 +528,8 @@ local function FillRoster(d, detail)
     col:SetPoint("BOTTOMLEFT", d, "BOTTOMLEFT", x, bottom)
     col:SetWidth(w)
     col:Show()
-    FillColumn(col, byRole[entry[1]], entry[2])
+    local needs = Needs(item)
+    FillColumn(col, byRole[entry[1]], entry[2], needs and needs[entry[1]])
     x = x + w + COL_GAP
   end
 end
@@ -493,6 +538,7 @@ end
 
 local FORM_LABEL = 100
 local PICK_ROW = 24
+local PICK_ROWS = 8 -- rows of the dungeon picker (three to a row)
 local DATE_DAYS = 90 -- (also the fit of the Create button: "Erstellen" / "Speichern") -- how far ahead the date can be moved (Blizzard allows more; this keeps the arrows short)
 
 local function BuildForm(view, box)
@@ -531,11 +577,11 @@ local function BuildForm(view, box)
   end)
   f.Type:SetPoint("LEFT", typeLabel, "LEFT", FORM_LABEL, 0)
 
-  -- the dungeon or raid: two to a row, picture, name, level range
+  -- the dungeon or raid: three to a row, picture, name, level range
   f.Picker = W.Box(f)
   f.Picker:SetPoint("TOPLEFT", typeLabel, "BOTTOMLEFT", FORM_LABEL, -10)
   f.Picker:SetPoint("RIGHT", f, "RIGHT", 0, 0)
-  f.Picker:SetHeight(PICK_ROW * 5 + 10) -- five rows: the form still fits the smallest window
+  f.Picker:SetHeight(PICK_ROW * PICK_ROWS + 10)
   f.Picker:Hide()
   local function PickTile(row, side)
     local tile = ns.CreateFrame("Button", nil, row)
@@ -565,22 +611,22 @@ local function BuildForm(view, box)
     end)
     row[side] = tile
   end
-  local function Halves(row, width)
+  local SIDES = { "Left", "Middle", "Right" }
+  local function Thirds(row, width)
     if type(width) ~= "number" or width < 10 then return end
-    local half = math.floor(width / 2) - 2
-    row.Left:SetWidth(half)
-    row.Right:SetWidth(half)
+    local third = math.floor(width / 3) - 2
+    for _, side in ipairs(SIDES) do row[side]:SetWidth(third) end
   end
   f.PickList = W.ScrollList(f.Picker, PICK_ROW, function(row)
-    PickTile(row, "Left")
-    PickTile(row, "Right")
+    for _, side in ipairs(SIDES) do PickTile(row, side) end
     row.Left:SetPoint("LEFT", 0, 0)
+    row.Middle:SetPoint("CENTER", 0, 0)
     row.Right:SetPoint("RIGHT", 0, 0)
-    row:SetScript("OnSizeChanged", function(self, width) Halves(self, width) end)
+    row:SetScript("OnSizeChanged", function(self, width) Thirds(self, width) end)
   end, function(row, item)
-    Halves(row, row:GetWidth())
-    for _, side in ipairs({ "Left", "Right" }) do
-      local dungeon = item[side == "Left" and 1 or 2]
+    Thirds(row, row:GetWidth())
+    for i, side in ipairs(SIDES) do
+      local dungeon = item[i]
       local tile = row[side]
       tile.dungeon = dungeon
       tile:SetShown(dungeon ~= nil)
@@ -909,6 +955,29 @@ local function Build(panel)
       end
     end
 
+    -- the role buttons, after the answers: the chosen one marked (else the one the talents give)
+    local canRole = item.answerable and not item.started and not locked and Needs(item) ~= nil
+    d.RoleLabel:SetShown(canRole)
+    if canRole then
+      d.RoleLabel:ClearAllPoints()
+      d.RoleLabel:SetPoint("LEFT", previous or d.State, "RIGHT", 24, 0)
+      local chosen = ns.GameEventRoles.Get(item.key, ns.PlayerName())
+      local last = d.RoleLabel
+      for _, role in ipairs({ "tank", "heal", "dps" }) do
+        local button = d.Roles[role]
+        local labels = { tank = L.EV_ROLE_TANK, heal = L.EV_ROLE_HEAL, dps = L.EV_ROLE_DPS }
+        local text = RoleMark(role, 14) .. labels[role]
+        if chosen == role then text = "|cff4ce64c" .. RoleMark(role, 14) .. labels[role] .. "|r" end
+        button:SetText(text)
+        button:ClearAllPoints()
+        button:SetPoint("LEFT", last, "RIGHT", 6, 0)
+        button:Show()
+        last = button
+      end
+    else
+      for _, button in pairs(d.Roles) do button:Hide() end
+    end
+
     -- the count, the role columns and the lines under them; a message in their place while nothing is known
     local message
     if not item.answerable then
@@ -925,7 +994,7 @@ local function Build(panel)
     for _, part in ipairs({ d.Total, d.TotalLabel, d.TotalMaybe, d.TotalNo, d.Classes }) do part:SetShown(roster) end
     for _, col in pairs(d.Columns) do col:SetShown(roster) end
     if roster then
-      FillRoster(d, detail)
+      FillRoster(d, detail, item)
     else
       for _, line in ipairs(d.Rest) do line:Hide() end
     end
@@ -1077,18 +1146,16 @@ local function Build(panel)
     f.WhenLabel:ClearAllPoints()
     if picking then
       f.WhenLabel:SetPoint("TOPLEFT", f.Picker, "BOTTOMLEFT", -FORM_LABEL, -14)
-      local rows, pending = {}, nil
+      local rows, row = {}, nil
       for _, dungeon in ipairs(Dungeons()) do
         if dungeon.raid == (f.kind == "raid") then
-          if pending then
-            rows[#rows + 1] = { pending, dungeon }
-            pending = nil
-          else
-            pending = dungeon
+          if not row or #row == 3 then
+            row = {}
+            rows[#rows + 1] = row
           end
+          row[#row + 1] = dungeon
         end
       end
-      if pending then rows[#rows + 1] = { pending } end
       f.PickList:SetItems(rows)
     else
       f.WhenLabel:SetPoint("TOPLEFT", f.TypeLabel, "BOTTOMLEFT", 0, -20)
