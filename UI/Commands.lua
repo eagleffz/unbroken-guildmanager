@@ -527,6 +527,9 @@ function UI.Confirm(text, action, okText, danger)
     _G.UnbrokenGMConfirm = confirm
   end
   confirm.Text:SetText(text)
+  -- (as tall as the question needs: names and amounts can take a few lines)
+  local textHeight = confirm.Text:GetStringHeight() or 0
+  confirm:SetHeight(math.max(112, math.ceil(textHeight) + 76))
   confirm.Ok:SetText(okText or L.YES)
   local label = confirm.Ok:GetFontString()
   if label then

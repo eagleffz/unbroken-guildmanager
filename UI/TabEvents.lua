@@ -874,7 +874,10 @@ local function Build(panel)
       end
       if detail and detail.canEdit then
         if current.mod ~= "CREATOR" then
-          items[#items + 1] = { text = blizzard("REMOVE", L.EV_MENU_REMOVE), onClick = function() GE.RemoveInvite(item, current) end }
+          items[#items + 1] = { text = blizzard("REMOVE", L.EV_MENU_REMOVE), onClick = function()
+            UI.Confirm(L.EV_REMOVE_CONFIRM:format(W.ClassName(current.name, current.classFile), item.name),
+              { run = function() GE.RemoveInvite(item, current) end }, blizzard("REMOVE", L.EV_MENU_REMOVE), true)
+          end }
           local isMod = current.mod == "MODERATOR"
           items[#items + 1] = { text = isMod and blizzard("CALENDAR_INVITELIST_CLEARMODERATOR", L.EV_MENU_MOD_CLEAR)
             or blizzard("CALENDAR_INVITELIST_SETMODERATOR", L.EV_MENU_MOD_SET),

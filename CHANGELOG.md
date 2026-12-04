@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.4.5 (2026-12-04)
+
+- Safety questions before critical actions, with who and what is affected:
+  - DKP history: right-click "Undo" or "Count again" on an entry (names and amount in the question).
+  - Loot master: "Call off" a running auction (the bids and rolls are lost).
+  - Options: "Reset all adjustments".
+  - Dashboard: taking down an officers' message.
+  - Events: removing someone from an event.
+  - Members: promoting or demoting several members ("Manage" mode), like removing.
+  - The question box grows with its text.
+- Title bar: the dashboard button no longer lies under "Customize". The tab's own buttons now start left of it.
+
 ## 1.4.4 (2026-12-04)
 
 - Dashboard: character names in class colors show correctly again. Two letters of the color code ("ee...") came before the name, for example for enchanters online and in the officers' messages.

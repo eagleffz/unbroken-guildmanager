@@ -494,15 +494,27 @@ local function Build(panel)
       W.OpenMenu(self, {
         { text = L["DKP_KIND_" .. e.k:upper()], isTitle = true },
         { text = self.undone and L.DKP_REDO or L.DKP_UNDO, onClick = function()
-          -- an entry undone is brought back by taking back the undo
-          if self.undone then
-            local _, undone = GameDKP.Standings()
-            for id, other in pairs(GameDKP.Data().entries) do
-              if other.k == "undo" and other.u == e.id and not undone[id] then GameDKP.Undo(id) return end
-            end
-          else
-            GameDKP.Undo(e.id)
+          local redo = self.undone
+          -- asked first: the players' DKP change at once (who and how much in the question)
+          local names = {}
+          for i, name in ipairs(e.n or {}) do
+            if i > 6 then names[#names + 1] = L.BATCH_MORE:format(#e.n - 6) break end
+            local m = GameDKP.Member(name)
+            names[#names + 1] = W.ClassName(name, m and m.classFile)
           end
+          local what = (e.i or e.r or L["DKP_KIND_" .. e.k:upper()] or e.k) .. "  ·  " .. (e.a or 0) .. " DKP"
+          local text = (redo and L.DKP_REDO_CONFIRM or L.DKP_UNDO_CONFIRM):format(what, table.concat(names, ", "))
+          UI.Confirm(text, { run = function()
+            -- an entry undone is brought back by taking back the undo
+            if redo then
+              local _, undone = GameDKP.Standings()
+              for id, other in pairs(GameDKP.Data().entries) do
+                if other.k == "undo" and other.u == e.id and not undone[id] then GameDKP.Undo(id) return end
+              end
+            else
+              GameDKP.Undo(e.id)
+            end
+          end }, redo and L.DKP_REDO or L.DKP_UNDO, not redo)
         end },
       }, 180)
     end)

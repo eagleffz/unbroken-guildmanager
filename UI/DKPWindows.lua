@@ -383,7 +383,9 @@ local function BuildLootMaster()
     items[#items + 1] = { text = L.DKP_RESTART_BID, disabled = not running, onClick = function() G.Restart("bid") end }
     items[#items + 1] = { text = L.DKP_RESTART_ROLL, disabled = not running, onClick = function() G.Restart("roll") end }
     -- (the disenchanter: its button, right click picks; nobody: the big button closes the item once time is up)
-    items[#items + 1] = { text = "|cffff5a4a" .. L.DKP_CALL_OFF .. "|r", disabled = not running, onClick = function() G.Cancel() end }
+    items[#items + 1] = { text = "|cffff5a4a" .. L.DKP_CALL_OFF .. "|r", disabled = not running, onClick = function()
+      UI.Confirm(L.DKP_CALL_OFF_CONFIRM:format(s and s.link or "?"), { run = function() G.Cancel() end }, L.DKP_CALL_OFF, true)
+    end }
     return items
   end, 90, 120)
   lm.More:SetPoint("BOTTOMRIGHT", -12, 84)

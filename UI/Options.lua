@@ -198,6 +198,7 @@ local function BuildGeneral(panel)
 
   -- everything this window changes back to what UnbrokenGM ships (sharing is not a look: it stays)
   local reset = W.Button(panel, L.OPTIONS_RESET_ALL, function()
+   UI.Confirm(L.OPTIONS_RESET_CONFIRM, { run = function()
     local settings = ns.Settings()
     settings.memberStyle, settings.fameTiles, settings.fameCards, settings.fameLayout = nil, nil, nil, nil
     settings.memberOrder, settings.memberWidths = nil, nil
@@ -212,6 +213,7 @@ local function BuildGeneral(panel)
     RefreshTab("members")
     RefreshTab("chat")
     RefreshTab("fame", true)
+   end }, L.OPTIONS_RESET_ALL, true)
   end, 170, { small = true })
   reset:SetPoint("LEFT", blizzard, "RIGHT", 8, 0)
   W.Tooltip(reset, L.OPTIONS_RESET_ALL, L.OPTIONS_RESET_ALL_TIP)

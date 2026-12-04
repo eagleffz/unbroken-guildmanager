@@ -227,7 +227,8 @@ function W.EditTools(page, onToggle, presets, tip)
   local L = ns.L
   local tools = ns.CreateFrame("Frame", nil, page.Bar)
   tools:SetHeight(22)
-  local cog = ns.UI and ns.UI.frame and (ns.UI.frame.SyncButton or ns.UI.frame.OptionsButton)
+  -- (left of the leftmost title bar button: the dashboard's, else sync, else the cog)
+  local cog = ns.UI and ns.UI.frame and (ns.UI.frame.DashButton or ns.UI.frame.SyncButton or ns.UI.frame.OptionsButton)
   if cog then
     tools:SetPoint("RIGHT", cog, "LEFT", -6, 0)
     tools:SetFrameLevel(cog:GetFrameLevel() or 1) -- on the title bar's level, like the cog

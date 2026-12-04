@@ -503,7 +503,11 @@ local function FillBoard()
         if button == "RightButton" and officer then
           W.OpenMenu(frame.Board, {
             { text = L.BOARD_TITLE, isTitle = true },
-            { text = "|cffff5a4a" .. L.BOARD_REMOVE .. "|r", onClick = function() B.Remove(msg.id) end },
+            { text = "|cffff5a4a" .. L.BOARD_REMOVE .. "|r", onClick = function()
+              local shown = #msg.text > 60 and (msg.text:sub(1, 57) .. "...") or msg.text
+              UI.Confirm(L.BOARD_REMOVE_CONFIRM:format(Short(msg.by), shown), { run = function() B.Remove(msg.id) end },
+                L.BOARD_REMOVE, true)
+            end },
           }, 180)
         end
       end }

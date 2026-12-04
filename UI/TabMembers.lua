@@ -902,7 +902,7 @@ local function Build(panel)
     return keys
   end
 
-  -- removing asks once with the names; rank changes start right away (each step is its own click anyway)
+  -- removing and rank changes ask once with the names, then step through them (one click each)
   function view:StartBatch(kind)
     local keys = self:PickedKeys()
     if #keys == 0 then return end
@@ -911,14 +911,19 @@ local function Build(panel)
         if view.managing then view:SetManaging(false) elseif panel:IsVisible() then view:Refresh() end
       end)
     end
-    if kind ~= "remove" then return Run() end
+    -- asked once with the names first: removing, and the rank changes too
     local names = {}
     for i = 1, math.min(#keys, 10) do
       local m = ns.Roster.Find(keys[i])
-      names[#names + 1] = W.ClassName(m.name, m.classFile)
+      if m then names[#names + 1] = W.ClassName(m.name, m.classFile) end
     end
     local list = table.concat(names, ", ")
     if #keys > 10 then list = list .. " " .. L.BATCH_MORE:format(#keys - 10) end
+    if kind ~= "remove" then
+      local label = L["BATCH_" .. kind:upper()]
+      UI.Confirm(L.BATCH_RANK_CONFIRM:format(label, #keys, list), { run = Run }, label, kind == "demote")
+      return
+    end
     UI.Confirm(L.BATCH_REMOVE_CONFIRM:format(#keys, list), { run = Run }, L.REMOVE_BUTTON, true)
   end
 
