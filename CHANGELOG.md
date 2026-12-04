@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.7 (2026-12-04)
+
+- DKP of the raid group: the running bids and rolls no longer show in the list. The "Items" column now shows only items received.
+
 ## 1.3.6 (2026-12-04)
 
 - Loot master: the "More" menu has no disenchanter entries and no "Nobody" anymore. It keeps reroll, restart as bidding or rolling, and "Call off".

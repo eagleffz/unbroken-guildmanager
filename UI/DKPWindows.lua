@@ -1206,8 +1206,6 @@ local function BuildStandings()
         { text = ns.L.MENU_WHISPER, disabled = not ns.Roster.Find(name), onClick = function() UI.DKPWhisper(name) end },
       }, 200)
     end)
-    row.Now = W.Text(row, "GameFontNormalSmall")
-    row.Now:SetPoint("RIGHT", -2, 0)
     row.Mark = row:CreateTexture(nil, "BACKGROUND")
     row.Mark:SetAllPoints()
     row.Mark:SetColorTexture(W.GOLD[1], W.GOLD[2], W.GOLD[3], 0.22)
@@ -1220,7 +1218,6 @@ local function BuildStandings()
     row.Raid:SetText(item.gain > 0 and ("|cff40e040+" .. item.gain .. "|r") or item.gain < 0 and ("|cffff5a4a" .. item.gain .. "|r") or "")
     row.loot = item.loot
     row.Items:SetText(item.loot and #item.loot > 0 and ("|cffffd100" .. #item.loot .. "|r") or "")
-    row.Now:SetText(item.now or "")
     row.Mark:SetShown(item.me)
   end)
   st.List:SetPoint("TOPLEFT", 8, -62)
@@ -1244,23 +1241,10 @@ function ST.Refresh()
   local gains, loot = Since(start)
   local here = {}
   for _, name in ipairs(G.GroupMembers()) do here[ns.Names.Key(name)] = true end
-  -- the part in the item up now: a bid, a roll, a pass
-  local now = {}
-  local s, a = G.session, G.active
-  if s and not s.done then
-    for _, b in ipairs(s.bids) do now[ns.Names.Key(b.name)] = b.amount .. " DKP" end
-    for key, roll in pairs(s.rolls) do if roll.value then now[key] = L["DKP_" .. roll.kind:upper()] .. " " .. roll.value end end
-  elseif a and not a.result then
-    for _, b in ipairs(a.bids or {}) do
-      local key = ns.Names.Key(b.name)
-      if not now[key] then now[key] = b.amount .. " DKP" end
-    end
-    for key, roll in pairs(a.rolls) do if roll.value then now[key] = L["DKP_" .. (roll.kind or "ms"):upper()] .. " " .. roll.value end end
-  end
   local items = {}
   for _, name in ipairs(names) do
     local key = ns.Names.Key(name)
-    items[#items + 1] = { name = name, dkp = G.Balance(name), gain = gains[key] or 0, now = now[key], loot = loot[key],
+    items[#items + 1] = { name = name, dkp = G.Balance(name), gain = gains[key] or 0, loot = loot[key],
       here = here[key] or false, me = ns.Names.Same(name, ns.PlayerName()) }
   end
   table.sort(items, function(x, y)
