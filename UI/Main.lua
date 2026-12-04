@@ -761,8 +761,9 @@ local function LayoutTabs()
       if shown then
         button:ClearAllPoints()
         if previous then
-          -- Blizzard's tab art overlaps its neighbour by design; EllesmereUI's flat plates would cover each other
-          button:SetPoint("LEFT", previous, "RIGHT", ns.Skin.Active() and 2 or -14, 0)
+          -- Blizzard's tab art has slanted edges, so neighbours overlap a little (-14 covered the next name,
+          -- seen in game 2026-12-04); EllesmereUI's flat plates stand apart
+          button:SetPoint("LEFT", previous, "RIGHT", ns.Skin.Active() and 2 or -4, 0)
         else
           button:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 12, 2)
         end

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.8.1 (2026-12-04)
+
+- Tabs unten (ohne Skin, mit Blizzard-Optik): überlappen nur noch leicht statt 14 Pixel, und jeder Tab hat etwas Luft um seinen Namen – „Ruhmeshalle“ und „Info & Log“ liegen nicht mehr aufeinander.
+
 ## 1.8.0 (2026-12-04)
 
 - DKP-Regeln wieder einstellbar: neues Fenster „DKP-Regeln“ (DKP-Tab → „Einstellungen“ oder Verwaltung → „DKP-Regeln …“) mit DKP pro Boss, Bonus pünktlich / Raidende, Decay in Prozent, Mindestgebot, Gebotsschritt, Sekunden pro Auktion / Würfelrunde, DKP für erwürfelte Items, Loot-Qualität, Gebote über den Stand und der +1-Regel. Offiziere speichern für die ganze Gilde, alle anderen sehen die Werte; „Standardwerte“ füllt die Felder mit den Vorgaben.

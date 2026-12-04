@@ -733,7 +733,8 @@ function W.Tab(frame, index, text, onClick)
   tab:SetID(index)
   tab:SetText(text)
   tab:SetScript("OnClick", onClick)
-  if PanelTemplates_TabResize then pcall(PanelTemplates_TabResize, tab, 0) else tab:SetSize(110, 24) end
+  -- (padding 4: with none a long name like "Ruhmeshalle" ran to the edges of its tab)
+  if PanelTemplates_TabResize then pcall(PanelTemplates_TabResize, tab, 4) else tab:SetSize(110, 24) end
   return ns.Skin.Apply("Tab", tab)
 end
 
