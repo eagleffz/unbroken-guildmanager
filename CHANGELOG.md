@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.15.0 (2026-12-05)
+
+- Neu: Berufe und Marktplatz sind über das Rechtsklick-Menü verbunden.
+  - Berufe → Rezept rechtsklicken: „Im Marktplatz bestellen“ öffnet „Suche“ mit dem Gegenstand schon eingetragen; nur noch die Menge eingeben und abschicken (wird zum Handwerksauftrag).
+  - Berufe → Hersteller eines Rezepts rechtsklicken: dasselbe, die Notiz sagt „Gern von <Name>“.
+  - Marktplatz → Eintrag rechtsklicken, dessen Gegenstand jemand in der Gilde herstellen kann: „In Berufen zeigen“ sucht das Rezept im Berufe-Tab und zeigt, wer es kann (bei geöffnetem Gildenfenster).
+
 ## 1.14.3 (2026-12-05)
 
 - Behoben: Berufe von Mitgliedern verschwanden. Bei jedem Einlesen der Mitgliederliste wurden die gespeicherten Daten (Berufe, Rezepte, Abklingzeiten, Ausrüstung, Talente) aller gelöscht, die in dieser Lesung fehlten. Lieferte das Spiel die Liste nur halb (kurz nach dem Login, Offline-Mitglieder ausgeblendet, ein Name noch nicht bereit), traf das viele auf einmal; zurück kamen die Daten erst, wenn das Addon des Mitglieds sie neu schickte. Jetzt wird nur nach einer vollständigen Liste aufgeräumt, und wer fehlt, behält seine Daten noch 14 Tage.

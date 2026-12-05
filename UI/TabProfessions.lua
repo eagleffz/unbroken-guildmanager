@@ -492,12 +492,29 @@ local function Build(panel)
     retries = 0, wide = true }
 
   -- Menu for a member's profession: whisper, invite, their recipes in the members view
-  local function ProfessionMenu(anchor, m, skillLine, fromRecipes)
+  -- the item a recipe row makes (its detail), nil when unknown or not an item
+  local function MadeItem(row)
+    local d = row and (row.d or ns.TradeSkill.RecipeDetail(row.e.spellID, row.e.skillLine))
+    return type(d) == "table" and tonumber(d.i) or nil
+  end
+
+  -- "Order in the marketplace": the item in the marketplace's "Looking for", ready to send
+  local function OrderEntry(row, crafter)
+    local itemID = MadeItem(row)
+    if not (itemID and ns.UI.Market and ns.UI.Market.Order) then return nil end
+    return { text = "|cffff9933" .. L.MK_ORDER_ITEM .. "|r", onClick = function()
+      ns.UI.Market.Order(itemID, row.name, crafter and L.MK_ORDER_FROM:format(ns.DisplayName(crafter.name) or crafter.name) or nil)
+    end }
+  end
+
+  local function ProfessionMenu(anchor, m, skillLine, fromRecipes, row)
     local items = {
       { text = W.ClassName(m.name, m.classFile) .. ns.L.SEP .. ns.TradeSkill.Name(skillLine), isTitle = true },
       { text = L.WHISPER, disabled = not m.online, onClick = function() UI.Whisper(m.fullName) end },
       { text = L.GROUP_INVITE, disabled = not m.online, onClick = function() ns.Roster.GroupInvite(m) end },
     }
+    local order = row and OrderEntry(row, m)
+    if order then items[#items + 1] = order end
     if fromRecipes then
       items[#items + 1] = { text = L.RDB_SHOW_BOOK, onClick = function()
         view.mode, view.skill, view.memberKey, view.recipeQuery = "members", skillLine, m.key, ""
@@ -511,6 +528,8 @@ local function Build(panel)
   -- every crafter of a recipe, a click whispers them
   local function CraftersMenu(anchor, row)
     local items = { { text = row.name, isTitle = true } }
+    local order = OrderEntry(row)
+    if order then items[#items + 1] = order end
     for _, c in ipairs(row.e.crafters) do
       local m = c.member
       items[#items + 1] = {
@@ -519,7 +538,7 @@ local function Build(panel)
         onClick = function() UI.Whisper(m.fullName) end,
       }
     end
-    if #items == 1 then items[2] = { text = L.RDB_NOBODY, disabled = true } end
+    if #row.e.crafters == 0 then items[#items + 1] = { text = L.RDB_NOBODY, disabled = true } end
     W.OpenMenu(anchor, items, 220)
   end
 
@@ -546,6 +565,11 @@ local function Build(panel)
     end)
   end
   view.Search = search
+  -- UI.ShowInProfessions: the recipe search over every profession, filled from elsewhere (the marketplace)
+  UI.ProfessionsSearch = function(text)
+    search:SetText(text or "")
+    search:ClearFocus()
+  end
   view.Info = page:Fill(W.Text(page.Bar, "GameFontDisableSmall"))
 
   -- rail: one row per profession ------------------------------------------------------------------------
@@ -1161,7 +1185,7 @@ local function Build(panel)
       local c = self.crafter
       if not c then return end
       if button == "RightButton" then
-        ProfessionMenu(self, c.member, detail.row and detail.row.e.skillLine or view.skill, true)
+        ProfessionMenu(self, c.member, detail.row and detail.row.e.skillLine or view.skill, true, detail.row)
       elseif c.member.online then
         UI.Whisper(c.member.fullName)
       end
@@ -1700,3 +1724,14 @@ local function Build(panel)
 end
 
 UI.RegisterTab("professions", 5, "TAB_PROFESSIONS", Build)
+
+-- The professions tab searching for text (an item the marketplace names): its recipe and who crafts it.
+-- The guild window opens only through J (UI.Show says so) — without it, nothing but that hint.
+function UI.ShowInProfessions(text)
+  if not UI.IsShown() then
+    ns.Print(ns.L.OPEN_WITH_J)
+    return
+  end
+  UI.SelectTab("professions")
+  if UI.ProfessionsSearch then UI.ProfessionsSearch(text) end
+end

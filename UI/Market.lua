@@ -249,6 +249,13 @@ end
 function MK.Menu(o, anchor)
   local items = { { text = MK.Label(o), isTitle = true } }
   for _, action in ipairs(MK.Actions(o)) do items[#items + 1] = { text = action[1], onClick = action[2] } end
+  -- an item a guild recipe makes: its recipe and crafters in the professions tab
+  local it = type(o.it) == "number" and o.it or nil
+  if it and GO().Craftable(it) and UI.ShowInProfessions then
+    items[#items + 1] = { text = ns.L.MK_IN_PROFESSIONS, onClick = function()
+      UI.ShowInProfessions(GetItemInfo(it) or o.txt or "")
+    end }
+  end
   W.OpenMenu(anchor or UI.CursorAnchor(), items, 220)
 end
 
@@ -578,6 +585,20 @@ local function BuildSeek(inst, f)
   f.Qty:SetScript("OnTabPressed", function() f.Note:SetFocus() end)
   f.Note:SetScript("OnTabPressed", function() f.What:SetFocus() end)
 
+  -- an item ordered from elsewhere (the professions tab's menus, MK.Order): ready to send, quantity next
+  function f:Prefill(id, text, note)
+    picked = { id = id, text = text }
+    f.What.quiet = true
+    f.What:SetText(text)
+    f.What.quiet = nil
+    f.Drop:Hide()
+    f.Skill:SetChecked(false)
+    f.Note:SetText(note or "")
+    f.Qty:SetText("1")
+    f.Qty:SetFocus()
+    f.Qty:HighlightText()
+  end
+
   -- a shift-clicked item (bags, chat, tooltips) while this half shows
   function f:TakeItem(id, link)
     picked = nil
@@ -904,6 +925,17 @@ function MK.Show(sub)
     inst.subs[sub].What:SetFocus()
   end
   inst:Refresh()
+  return inst
+end
+
+-- Opens "Looking for" with an item filled in (the professions tab's right-click menus): the player sets
+-- the quantity and sends it; an item a guild recipe makes becomes a crafting order. note: optional.
+function MK.Order(itemID, name, note)
+  if type(itemID) ~= "number" then return end
+  local _, link = GetItemInfo(itemID)
+  local inst = MK.Show("seek")
+  local f = inst and inst.subs and inst.subs.seek
+  if f and f.Prefill then f:Prefill(itemID, link or name or ("item:" .. itemID), note) end
 end
 
 function MK.Toggle()
