@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.11.0 (2026-12-05)
+
+- **Goldbuch** (neuer Tab, nur für Offiziere): wer wann wie viel Gold in die Gildenbank eingezahlt hat.
+  - **Links:** die Summe pro Mitglied im Zeitraum (7 / 30 / 90 Tage / alles), mit Anzahl und letzter Einzahlung. „Twinks zum Main“ fasst alle Charaktere eines Spielers zusammen; der Tooltip zeigt die Aufteilung.
+  - **Rechts:** jede einzelne Einzahlung mit Datum, Uhrzeit, Mitglied und Betrag. Ein Klick links zeigt nur die Einzahlungen dieses Mitglieds.
+  - **Export als CSV** für eine Tabelle.
+  - **Lücken** sind markiert: Das Spiel nennt nur die neuesten 25 Goldbewegungen. Waren es zwischen zwei Besuchen an der Bank mehr, können dort Einzahlungen fehlen. Das Buch bleibt vollständig, wenn regelmäßig jemand mit Unbroken Guildmanager die Gildenbank öffnet; die Ablesungen werden mit der Gilde geteilt.
+
 ## 1.10.0 (2026-12-05)
 
 - **Marktplatz als eigener Tab** (nach dem Marktplatz aus GuildOS Unbroken), mit zwei Hälften:
