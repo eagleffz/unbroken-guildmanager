@@ -43,13 +43,86 @@ function M.IsSeek(o) return type(o.id) == "string" and o.id:sub(-2) == "-s" end
 function M.Live(o) return o.st == "open" and ns.Now() - (o.u or 0) <= M.KEEP end
 function M.Mine(o) return ns.Names.Same(o.by, ns.PlayerName()) end
 
+-- known services -------------------------------------------------------------------------------------
+-- Services the marketplace knows: they get an icon, come up in the suggestions (by any of their names),
+-- read in each player's own language, and whoever can do one hears of a request for it. A service
+-- travels as its text, so an entry is recognized by any of its names.
+M.SERVICES = {
+  { key = "lockpick", class = "ROGUE", icon = "Interface\\Icons\\Spell_Nature_MoonKey",
+    names = { "Lockpicking", "Schlossknacken", "Pick Lock", "Schloss knacken", "Lockbox", "Lockboxes",
+              "Schließkassette", "Schließkassetten", "Open lockboxes", "Schließkassetten öffnen" },
+    skill = { "Lockpicking", "Schlossknacken" } },
+}
+for _, s in ipairs(M.SERVICES) do
+  s.lower = {}
+  for i, n in ipairs(s.names) do s.lower[i] = n:lower() end
+end
+
+function M.ServiceName(s) return ns.L["MK_SVC_" .. s.key] end
+
+-- the known service an entry's text means, or nil
+function M.ServiceOf(text)
+  text = (type(text) == "string" and text or ""):match("^%s*(.-)%s*$"):lower()
+  if text == "" then return nil end
+  for _, s in ipairs(M.SERVICES) do
+    if text == M.ServiceName(s):lower() then return s end
+    for _, n in ipairs(s.lower) do if text == n then return s end end
+  end
+end
+
+-- services for the typed text (any of their names holds it): { {svc, name, icon}, ... }
+function M.SuggestServices(text)
+  text = (text or ""):match("^%s*(.-)%s*$"):lower()
+  local out = {}
+  if #text < 3 then return out end
+  for _, s in ipairs(M.SERVICES) do
+    local hit = M.ServiceName(s):lower():find(text, 1, true)
+    for _, n in ipairs(s.lower) do hit = hit or n:find(text, 1, true) end
+    if hit then out[#out + 1] = { svc = s, name = M.ServiceName(s), icon = s.icon } end
+  end
+  return out
+end
+
+-- whether the player's character can do a service (by class)
+function M.CanDo(s)
+  local _, class = UnitClass("player")
+  return not s.class or class == s.class
+end
+
+-- guild members who can do a service, online first
+function M.ServicePeople(s)
+  local out = {}
+  for _, m in ipairs(ns.Roster.Members()) do
+    if not s.class or m.classFile == s.class then out[#out + 1] = m end
+  end
+  table.sort(out, function(a, b)
+    if (a.online and true or false) ~= (b.online and true or false) then return a.online and true or false end
+    return a.name < b.name
+  end)
+  return out
+end
+
+-- a request of someone else for a service the player can do
+function M.SeekForMe(o)
+  if not M.IsSeek(o) or o.it or M.Mine(o) then return false end
+  local s = M.ServiceOf(o.txt)
+  return s ~= nil and M.CanDo(s)
+end
+
+-- what concerns the player: a request for something they carry or can do (not answered yet)
+function M.ForMe(o)
+  if not M.IsSeek(o) or M.Mine(o) or select(2, M.Answers(o)) then return false end
+  return M.Have(o) > 0 or M.SeekForMe(o)
+end
+
 -- "3x [Mithril Bar]" or the service in light blue
 function M.Label(o)
   if o.it then
     local _, link = GetItemInfo(o.it)
     return ((o.n or 1) > 1 and ((o.n) .. "x ") or "") .. (link or ("|cffffffff[" .. o.txt .. "]|r"))
   end
-  return "|cff80c0ff[" .. o.txt .. "]|r"
+  local s = M.ServiceOf(o.txt)
+  return "|cff80c0ff[" .. (s and M.ServiceName(s) or o.txt) .. "]|r"
 end
 function M.Link(o)
   if not o.it then return nil end
@@ -59,7 +132,8 @@ end
 function M.Icon(o)
   local GetIcon = (C_Item and C_Item.GetItemIconByID) or rawget(_G, "GetItemIcon")
   if o.it and GetIcon then return GetIcon(o.it) or "Interface\\Icons\\INV_Misc_QuestionMark" end
-  return "Interface\\Icons\\INV_Misc_Note_05"
+  local s = o.txt and M.ServiceOf(o.txt)
+  return s and s.icon or "Interface\\Icons\\INV_Misc_Note_05"
 end
 
 -- how many of a request's item the player carries (bags and bank)
@@ -164,11 +238,10 @@ function M.Create(text, n, price, note, itemID, seek)
   local it = itemID or tonumber(text:match("item:(%d+)"))
   local name = text:match("|h%[(.-)%]|h")
   if it and not name then name = GetItemInfo(it) end
-  if not it and text ~= "" and GetItemInfo then
-    -- a typed name of an item the client knows
-    local typedName, link = GetItemInfo(text)
-    local id = link and tonumber(link:match("item:(%d+)"))
-    if id then it, name = id, typedName end
+  if not it and text ~= "" and not M.ServiceOf(text) then
+    -- a typed name of an item (the suggestions' names, or one the client knows)
+    local id = ns.MarketItems and ns.MarketItems.Exact(text)
+    if id then it, name = id, GetItemInfo(id) or text end
   end
   name = Clean(name or text, M.TEXT_MAX)
   if not name then return nil, "empty" end
@@ -337,12 +410,18 @@ ns.GameDKP.SYNC.DMKT = function(d)
   if fresh and now - fresh.c < 600 and not ns.Names.Same(fresh.by, me) then
     local seek = M.IsSeek(fresh)
     local have = seek and M.Have(fresh) or 0
-    if ns.Settings().marketNotify ~= false or have > 0 then
+    local can = M.SeekForMe(fresh)
+    -- requests follow the "Looking for" half's switch, offers their own; one that concerns the player always
+    local notify
+    if seek then notify = ns.Settings().orderNotifyAll == true else notify = ns.Settings().marketNotify ~= false end
+    if notify or have > 0 or can then
       ns.Print((seek and L.MK_NEW_SEEK or L.MK_NEW_OFFER):format(fresh.by:match("^[^-]+"), M.Label(fresh))
         .. (fresh.pr and ("  |cffffd100" .. fresh.pr .. "|r") or "")
-        .. (have > 0 and ("  |cff40ff40" .. L.MK_YOU_HAVE:format(have) .. "|r") or ""))
+        .. (have > 0 and ("  |cff40ff40" .. L.MK_YOU_HAVE:format(have) .. "|r") or "")
+        .. (can and ("  |cff40ff40" .. L.MK_SVC_YOU_CAN .. "|r") or ""))
     end
-    if have > 0 and PlaySound then pcall(PlaySound, SOUNDKIT and SOUNDKIT.READY_CHECK or 8960, "Master") end
+    if (have > 0 or can) and PlaySound then pcall(PlaySound, SOUNDKIT and SOUNDKIT.READY_CHECK or 8960, "Master") end
+    if ns.UI.Market and ns.UI.Market.Popup then ns.UI.Market.Popup(fresh, false) end
   end
   if answered and now - answered.u < 600 then
     local o = offers[answered.o]

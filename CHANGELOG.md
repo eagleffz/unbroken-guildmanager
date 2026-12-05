@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.10.0 (2026-12-05)
+
+- **Marktplatz als eigener Tab** (nach dem Marktplatz aus GuildOS Unbroken), mit zwei Hälften:
+  - **Suche:** ein Formular für alles, was man braucht. Ein Item, das ein Rezept herstellt, wird ein **Handwerksauftrag** (Offen → Übernommen → Geliefert; Zurückgeben, Stornieren, „Meine Mats“). Mit „Fürs Skillen“ oder einer Materialgruppe (Stoff, Leder & Bälge, Erz & Barren, Steine, Kräuter, Verzauberungsmaterial) wird es ein **Skill-Aufruf**: Jeder kann etwas schicken und klickt „Geschickt“, so oft er will. Alles andere ist eine Suche nach einem Item oder Dienst („Hab ich“).
+  - **Biete:** wie bisher Items (aus der Tasche ziehen, Shift-Klick, eintippen) und Dienste, mit Preis.
+  - **Vorschläge beim Tippen:** alle Items des Spiels; was die Gilde herstellen kann, steht vorne, mit der Zahl der Handwerker.
+  - **Bekannte Dienste:** Schlossknacken. Schurken bekommen bei einer Suche danach eine Meldung mit Ton.
+  - Im Tooltip stehen die Handwerker der Gilde (online zuerst, mit Spezialisierung) und die Materialliste mit deinem Bestand.
+  - **Filter:** Alle · Für mich · Items · Dienste · Meine.
+  - **Popup** für neue Einträge, für jede Hälfte abschaltbar. Im Kampf wartet es, bis der Kampf vorbei ist.
+- Mit geschlossenem Gildenfenster öffnen /markt (auch /gco) und das Dashboard den Marktplatz in einem eigenen Fenster.
+- Aufträge und Aufrufe werden wie der Marktplatz über den DKP-Kanal mit der Gilde geteilt (nur Nutzer von Unbroken Guildmanager).
+
 ## 1.9.4 (2026-12-05)
 
 - Fehler behoben: Shift-Klick auf einen Namen im Gildenchat hat eine Blizzard-Fehlermeldung ausgelöst ("ADDON_ACTION_BLOCKED ... SendWho"). Das /who darf ein Addon nicht selbst senden. Jetzt kommt der Name in die offene Chatzeile; ist keine offen, öffnet sich eine Chatzeile mit "/who Name", die man mit Enter abschickt.
