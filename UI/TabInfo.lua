@@ -576,7 +576,7 @@ local function Build(panel)
   end
 
   function view:OnShow()
-    ns.Ask("QueryGuildEventLog", rawget(_G, "QueryGuildEventLog"))
+    ns.Roster.RequestEventLog()
     self.staged = {}
     ns.Ask("RequestPreferredPlaySettings", C_GuildInfo and C_GuildInfo.RequestPreferredPlaySettings)
   end

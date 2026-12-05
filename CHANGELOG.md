@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.9.2 (2026-12-05)
+
+- Aus Guildy übernommen (Fix vom 4.12.): Gildenliste höchstens alle 10 Sekunden, Gildenprotokoll höchstens alle 30 Sekunden abfragen, egal wie viele Teile des Addons fragen. Vorher konnte der Server „Du machst das zu schnell“ melden. Anfragen innerhalb der Pause gehen einmal an ihrem Ende raus.
+- Der Sync-Knopf in der Titelleiste fragt die Gildenliste jetzt über dieselbe Bremse ab.
+
 ## 1.9.2 (2026-12-04)
 
 - Zu den Waffen füllt die Rolle jetzt nach der Talent-Spec des gewählten Charakters vor (Schutz-Krieger: Tank, Heilig-Priester: Heiler, Schatten: Schaden; Twinks so, wie der Guildmanager sie zuletzt gesehen hat). Wählst du von Hand eine andere Rolle, gilt sie für diesen Charakter, solange er dieselbe Spec hat; nach einem Spec-Wechsel kommt wieder die Rolle der neuen Spec.

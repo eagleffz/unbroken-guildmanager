@@ -16,35 +16,59 @@ local lastRequest = 0
 local emptyRetries = 0 -- requests again after an empty roster while in a guild
 local EMPTY_RETRIES = 5
 
+-- The least time between two requests of the same kind, forced or not. Many parts ask (login, guild
+-- change, the ding poll, chat lines, Blizzard's list, the Info and Overview tabs), and a forced request
+-- went out at once: two rosters and an event log inside a few seconds got the server's "You're doing
+-- that too fast" (reported 2026-12-04). A request inside its gap goes out when the gap ends, once
+-- however often it was asked for, so nobody's request is lost.
+Roster.GAPS = { GuildRoster = 10, QueryGuildEventLog = 30 }
+local asked = {} -- request name -> GetTime() it last went out
+local waiting = {} -- request name -> true while it waits for its gap
+
+local function RequestFn(name)
+  if name == "GuildRoster" then return (C_GuildInfo and C_GuildInfo.GuildRoster) or rawget(_G, "GuildRoster") end
+  return rawget(_G, name)
+end
+
+-- late: the timer that waited out the gap (no second look at the clock: a timer may fire a hair early)
+local function Send(name, late)
+  if waiting[name] and not late then return end
+  local wait = (asked[name] or -math.huge) + Roster.GAPS[name] - GetTime()
+  if wait > 0 and not late then
+    waiting[name] = true
+    C_Timer.After(wait, function()
+      waiting[name] = nil
+      Send(name, true)
+    end)
+    return
+  end
+  local fn = RequestFn(name)
+  if type(fn) ~= "function" then return end
+  asked[name] = GetTime()
+  ns.Ask(name, fn)
+end
+
 -- rosterOnly leaves the guild event log alone (the regular request of Game/Ding.lua: the log's answer
--- would mean a second scan each time)
+-- would mean a second scan each time). Without force nothing is asked within 10 s of the last request.
 function Roster.Request(force, rosterOnly)
   local now = GetTime()
   if not force and now - lastRequest < 10 then return end
   lastRequest = now
-  local request = (C_GuildInfo and C_GuildInfo.GuildRoster) or rawget(_G, "GuildRoster")
-  ns.Ask("GuildRoster", request)
+  Send("GuildRoster")
   if rosterOnly then return end
-  ns.Ask("QueryGuildEventLog", rawget(_G, "QueryGuildEventLog"))
+  Send("QueryGuildEventLog")
+end
+
+-- The guild event log alone (the Info and Overview tabs when shown), through the same gap
+function Roster.RequestEventLog()
+  Send("QueryGuildEventLog")
 end
 
 -- Online and offline lines in the chat ask for the roster (Game/Chat.lua). A guild of a thousand has
--- them every few seconds, and each answer was a whole scan and redraw: at most one request per
--- REQUEST_GAP seconds, the last change still asked for at the end of it.
-local REQUEST_GAP = 5
-local soon
+-- them every few seconds, and each answer was a whole scan and redraw: the gaps above let one request
+-- out at most, the last change still asked for at the end of it.
 function Roster.RequestSoon()
-  if soon then return end
-  local wait = lastRequest + REQUEST_GAP - GetTime()
-  if wait <= 0 then
-    Roster.Request(true)
-    return
-  end
-  soon = true
-  C_Timer.After(wait, function()
-    soon = nil
-    Roster.Request(true)
-  end)
+  Roster.Request(true)
 end
 
 local function ReadEventLog()

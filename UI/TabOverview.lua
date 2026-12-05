@@ -661,7 +661,7 @@ local function Build(panel)
   end
 
   function view:OnShow()
-    ns.Ask("QueryGuildEventLog", rawget(_G, "QueryGuildEventLog"))
+    ns.Roster.RequestEventLog()
   end
 
   function view:OnResize() self:Refresh() end

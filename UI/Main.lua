@@ -383,8 +383,8 @@ local function Build()
     UI.lastSyncNow = GetTime()
     if ns.Sync and ns.Sync.SendSummary then ns.SafeCall(ns.Sync.SendSummary) end
     if ns.GameDKP and ns.GameDKP.SendSummary then ns.SafeCall(ns.GameDKP.SendSummary, true) end
-    local ask = (C_GuildInfo and C_GuildInfo.GuildRoster) or rawget(_G, "GuildRoster")
-    if ask then pcall(ask) end
+    -- (through the roster's gap like every other request: two rosters within seconds got "too fast")
+    ns.Roster.Request(true, true)
     ns.Print(ns.L.SYNC_NOW_DONE)
   end, ns.L.SYNC_NOW, ns.L.SYNC_NOW_TIP)
   frame.SyncButton:SetSize(28, 22)
