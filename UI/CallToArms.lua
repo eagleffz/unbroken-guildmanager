@@ -507,17 +507,19 @@ local function ShowCall(call)
   if play then pcall(play, SOUNDKIT and SOUNDKIT.RAID_WARNING or 8959, "Master") end
 end
 
--- A call came in: shown now, or after the one on screen (now: the player asked for it, from the tab)
+-- A call came in: shown now, or after the one on screen, or (in combat) once the fight is over
+-- (now: the player asked for it, from the tab)
 function View.Popup(call, now)
-  if not now and pop and pop:IsShown() and pop.call then
-    queue[#queue + 1] = call.id
+  if not now and (InCombatLockdown() or (pop and pop:IsShown() and pop.call)) then
+    if not tContains(queue, call.id) then queue[#queue + 1] = call.id end
     return
   end
   ShowCall(call)
 end
 
--- The next call still running and not answered
+-- The next call still running and not answered (none in combat: they wait for its end)
 function View.Next()
+  if InCombatLockdown() or (pop and pop:IsShown() and pop.call) then return end
   while queue[1] do
     local id = table.remove(queue, 1)
     local call = ns.GameCTA.incoming[id]
@@ -536,3 +538,8 @@ end
 function View.Closed(id)
   if pop and pop:IsShown() and pop.call and pop.call.id == id then View.ClosePopup() end
 end
+
+-- the fight is over: the calls that came during it
+local combat = ns.CreateFrame("Frame")
+combat:RegisterEvent("PLAYER_REGEN_ENABLED")
+combat:SetScript("OnEvent", function() C_Timer.After(1, View.Next) end)
