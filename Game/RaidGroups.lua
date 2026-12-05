@@ -4,7 +4,7 @@
 --          DGRP {g = {Group, ...}}   groups (new and changed ones right away, newer ones on a summary)
 --          DRAID {r = Raids}         the raid list, the newest wins
 -- Groups and the raid list are taken from officers only.
-local _, ns = ...
+local ADDON_NAME, ns = ...
 local RG = ns.RaidGroups
 
 local GameRG = {}
@@ -238,8 +238,42 @@ local function ConvertToRaid()
   if convert then pcall(convert) end
 end
 
+-- When the game refuses InviteUnit from UnbrokenGM (ADDON_ACTION_FORBIDDEN, as WoW Forever did earlier), the
+-- rest go one per click through "/invite Name" in the chat box (Enter sends it): GameRG.InviteNext
+local chatQueue -- { names, next }
+
+local function InviteByChat()
+  if not chatQueue then return false end
+  local inGroup = InGroup()
+  while chatQueue.next <= #chatQueue.names do
+    local name = chatQueue.names[chatQueue.next]
+    chatQueue.next = chatQueue.next + 1
+    if not inGroup[ns.Names.Key(name)] then
+      local open = rawget(_G, "ChatFrame_OpenChat") or (ChatFrameUtil and ChatFrameUtil.OpenChat)
+      if open then pcall(open, "/invite " .. ns.Names.ToServer(name)) end
+      return true
+    end
+  end
+  chatQueue = nil
+  return false
+end
+
+-- How many of the chat queue are left (0 when there is none)
+function GameRG.ChatLeft()
+  return chatQueue and (#chatQueue.names - chatQueue.next + 1) or 0
+end
+
+-- The next name of the chat queue into the chat box; false when none is left
+function GameRG.InviteNext() return InviteByChat() end
+
 local function InviteMore()
   if not inviting then return end
+  if GameRG.inviteForbidden then
+    chatQueue = { names = inviting.names, next = inviting.next }
+    inviting = nil
+    InviteByChat()
+    return
+  end
   local raid = IsInRaid and IsInRaid()
   local inGroup = InGroup()
   if IsInGroup and IsInGroup() and not raid and UnitIsGroupLeader and UnitIsGroupLeader("player") then
@@ -280,9 +314,40 @@ function GameRG.Invite(id)
   return #names, offline
 end
 
+-- Invites a list of names, online and not in the group yet, as a raid (a group becomes a raid after the
+-- first invites). Returns how many are invited.
+function GameRG.InviteNames(list)
+  local me = ns.Names.Key(ns.PlayerName())
+  local names, seen = {}, {}
+  for _, name in ipairs(list or {}) do
+    local key = type(name) == "string" and name ~= "" and ns.Names.Key(name)
+    if key and key ~= me and not seen[key] then
+      seen[key] = true
+      names[#names + 1] = name
+    end
+  end
+  if #names == 0 then return 0 end
+  chatQueue = nil
+  inviting = { names = names, next = 1 }
+  InviteMore()
+  return #names
+end
+
 local frame = ns.CreateFrame("Frame")
 frame:RegisterEvent("GROUP_ROSTER_UPDATE")
-frame:SetScript("OnEvent", function()
+frame:RegisterEvent("ADDON_ACTION_FORBIDDEN")
+frame:SetScript("OnEvent", function(_, event, addon, func)
+  if event == "ADDON_ACTION_FORBIDDEN" then
+    if addon == ADDON_NAME and tostring(func):find("InviteUnit") and not GameRG.inviteForbidden then
+      GameRG.inviteForbidden = true
+      ns.Print(ns.L.EV_INVITE_BY_CHAT)
+      if inviting then
+        inviting.next = 1 -- the refused ones again (who is in the group already is left out)
+        C_Timer.After(0, function() ns.SafeCall(InviteMore) end)
+      end
+    end
+    return
+  end
   if inviting then C_Timer.After(0.5, function() ns.SafeCall(InviteMore) end) end
 end)
 

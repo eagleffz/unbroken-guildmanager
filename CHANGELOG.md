@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.14.0 (2026-12-05)
+
+- Neu: Im Event-Fenster gibt es ab 6 Anmeldungen den Button „Als Schlachtzug einladen“. Er lädt alle Angemeldeten ein, die online und noch nicht in deiner Gruppe sind; nach den ersten Einladungen wird die Gruppe zum Schlachtzug. Sichtbar, solange du in keiner Gruppe bist oder sie leitest bzw. Assistent bist. Lässt das Spiel Addons nicht einladen, schreibt jeder Klick auf „Nächsten einladen“ „/invite Name“ in die Chatzeile (Enter schickt es ab).
+- Neu: Im Offiziersbereich (Verwaltung) lassen sich die Tabs „Ränge“ und „Info & Log“ für die ganze Gilde ausblenden, unter „Blacklist & Tabs“.
+
 ## 1.13.1 (2026-12-05)
 
 - Zu den Waffen: In der Liste der Antworten stand statt des Namens nur „?“ (z. B. „+ ? 60 · Tank“). Jetzt steht dort der Charakter, der zusagt, in Klassenfarbe.

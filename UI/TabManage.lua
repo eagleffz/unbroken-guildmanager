@@ -202,7 +202,7 @@ local function Build(panel)
   W.Tooltip(view.CtaPause, L.CTA_MANAGE_TITLE, L.CTA_PAUSE_TIP)
 
   -- the blacklist (Game/Blacklist.lua): on or off for the whole guild
-  local blTitle = W.Text(data, "GameFontNormal", L.BL_MANAGE_TITLE)
+  local blTitle = W.Text(data, "GameFontNormal", L.TABS_MANAGE_TITLE)
   blTitle:SetPoint("TOPLEFT", view.CtaWho, "BOTTOMLEFT", 0, -14)
   view.Blacklist = ns.Skin.Apply("Checkbox", ns.CreateFrame("CheckButton", nil, data, "UICheckButtonTemplate"))
   view.Blacklist:SetSize(22, 22)
@@ -211,10 +211,23 @@ local function Build(panel)
   view.Blacklist.Label:SetPoint("LEFT", view.Blacklist, "RIGHT", 2, 0)
   view.Blacklist:SetScript("OnClick", function(self) SaveSetting("blacklist", self:GetChecked() and true or false) end)
   W.Tooltip(view.Blacklist, L.BL_MANAGE_TITLE, L.BL_MANAGE_ON_TIP)
+  -- the Ranks and Info & Log tabs: shown to the whole guild or not
+  local function TabCheck(key, label, tip, anchor, x)
+    local check = ns.Skin.Apply("Checkbox", ns.CreateFrame("CheckButton", nil, data, "UICheckButtonTemplate"))
+    check:SetSize(22, 22)
+    check:SetPoint("TOPLEFT", anchor, x and "TOPLEFT" or "BOTTOMLEFT", x or 0, x and 0 or -2)
+    check.Label = W.Text(data, "GameFontHighlightSmall", label)
+    check.Label:SetPoint("LEFT", check, "RIGHT", 2, 0)
+    check:SetScript("OnClick", function(self) SaveSetting(key, self:GetChecked() and true or false) end)
+    W.Tooltip(check, label, tip)
+    return check
+  end
+  view.TabRanks = TabCheck("tabRanks", L.TABS_MANAGE_RANKS, L.TABS_MANAGE_TIP, view.Blacklist)
+  view.TabInfo = TabCheck("tabInfo", L.TABS_MANAGE_INFO, L.TABS_MANAGE_TIP, view.TabRanks, 150)
 
   -- the full wipe
   local wipeTitle = W.Text(data, "GameFontNormal", L.WIPE_TITLE)
-  wipeTitle:SetPoint("TOPLEFT", view.Blacklist, "BOTTOMLEFT", 4, -14)
+  wipeTitle:SetPoint("TOPLEFT", view.TabRanks, "BOTTOMLEFT", 4, -14)
   wipeTitle:SetTextColor(1, 0.35, 0.29)
   view.WipeInfo = W.Text(data, "GameFontHighlightSmall", L.WIPE_INFO)
   view.WipeInfo:SetPoint("TOPLEFT", wipeTitle, "BOTTOMLEFT", 0, -6)
@@ -458,6 +471,10 @@ local function Build(panel)
     self.CtaChat:SetEnabled(can and config.cta)
     self.Blacklist:SetChecked(config.blacklist)
     self.Blacklist:SetEnabled(can)
+    self.TabRanks:SetChecked(config.tabRanks)
+    self.TabRanks:SetEnabled(can)
+    self.TabInfo:SetChecked(config.tabInfo)
+    self.TabInfo:SetEnabled(can)
 
     local ask = G.wipeAsk
     if ask then

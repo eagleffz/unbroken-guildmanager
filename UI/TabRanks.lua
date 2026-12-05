@@ -197,4 +197,7 @@ local function Build(panel)
   return view
 end
 
-UI.RegisterTab("ranks", 9, "TAB_RANKS", Build)
+UI.RegisterTab("ranks", 9, "TAB_RANKS", Build, nil, function()
+  local G = ns.GameDKP
+  return not (G and G.Config and G.Config().tabRanks == false)
+end)

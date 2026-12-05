@@ -47,6 +47,8 @@ DKP.DEFAULTS = {
   ctaPause = 5,     -- minutes between two calls of one player (0: no pause)
   ctaChat = true,   -- a call is also told in the guild chat (each player can leave it out for their calls)
   blacklist = true, -- the guild's blacklist (Game/Blacklist.lua): tab, warnings, tooltip line, menu entry
+  tabRanks = true,  -- the Ranks tab for everyone (officers switch it off in the management tab)
+  tabInfo = true,   -- the Info & Log tab for everyone
 }
 -- the choices of the text settings
 local CHOICES = { system = { dkp = true, sr = true }, ctaWho = { all = true, officers = true } }
