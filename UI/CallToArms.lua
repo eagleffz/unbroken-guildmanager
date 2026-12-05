@@ -340,7 +340,9 @@ local function Build(panel)
       row:SetShown(a ~= nil)
       if a then
         if a.yes then
-          local text = ("|cff66ff66+|r %s · %s"):format(CharText(a), RoleName(a.role))
+          -- (an answer keeps the character's name as char: Game/CallToArms.lua)
+          local text = ("|cff66ff66+|r %s · %s"):format(CharText({ name = a.char or a.from, classFile = a.classFile,
+            level = a.level }), RoleName(a.role))
           if a.twink then text = text .. "  |cff999999(" .. L.CTA_RELOG:format(ns.DisplayName(a.from) or a.from) .. ")|r" end
           row.Text:SetText(text)
           row.name = a.char

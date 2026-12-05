@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.13.1 (2026-12-05)
+
+- Zu den Waffen: In der Liste der Antworten stand statt des Namens nur „?“ (z. B. „+ ? 60 · Tank“). Jetzt steht dort der Charakter, der zusagt, in Klassenfarbe.
+
 ## 1.13.0 (2026-12-05)
 
 - **Zu den Waffen im Gildenchat:** Ein Aufruf kommt zusätzlich als Zeile in den Gildenchat (Dungeon, Levelbereich, wer noch fehlt, Notiz), damit ihn auch Mitglieder ohne das Addon sehen. Offiziere schalten das im Tab Verwaltung ein oder aus („Auch im Gildenchat“, Standard: an). Jeder Spieler kann es für seine eigenen Aufrufe mit dem Häkchen „Auch im Gildenchat ankündigen“ im Tab Zu den Waffen abschalten; die Wahl wird gemerkt.
