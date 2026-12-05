@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.17.0 (2026-12-05)
+
+- Neu: Tab „Schlüssel“ mit Raid-Einstimmungen und Dungeon-Schlüsseln aller Mitglieder: Geschmolzener Kern, Onyxia (Drachenfeueramulett), Pechschwingenhort, Naxxramas sowie Siegel des Aufstiegs, Quintessenz, Skelettschlüssel, Schlüssel zur Stadt, Schattenschmiedeschlüssel, Mondsichelschlüssel, Heiliger Hammer, Scharlachroter Schlüssel und Werkstattschlüssel.
+  - Jeder Charakter liest seine eigenen (erledigte Quests, Gegenstände in Taschen, Schlüsselbund und Bank) und teilt sie mit der Gilde. Was einmal gelesen wurde, bleibt (ein Schlüssel in der Bank geht nicht verloren).
+  - Filter Stufe 60 / Online / Alle und Namenssuche. Die Spaltenköpfe zeigen, wie viele es haben; ein Klick sortiert danach. „?“ heißt: von diesem Mitglied ist noch nichts bekannt.
+- Neu: Knopf mit dem Wappenrock oben rechts in der Titelleiste: wechselt zu Blizzards eigenem Gildenfenster. Der Reiter mit dem Unbroken-Wappen am Rand führt zurück.
+
 ## 1.16.1 (2026-12-05)
 
 - Call to arms: in Dungeons und Raids kommt standardmäßig kein Popup mehr. Aufrufe, die in der Zeit eintreffen, erscheinen nach dem Verlassen der Instanz, sofern sie noch laufen. Abschaltbar unter „Meine Chars“ → „Popups & Hinweise“ → „Nicht in Dungeons und Raids“.

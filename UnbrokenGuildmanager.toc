@@ -3,7 +3,7 @@
 ## Notes: Guild window for WoW Forever: chat, members, census, professions and recipes, DKP with loot master, raid groups and raid bar. A fork of Guildy (GPL-3.0).
 ## Notes-deDE: Gildenfenster für WoW Forever: Chat, Mitglieder, Übersicht, Berufe und Rezepte, DKP mit Lootmaster, Raidgruppen und Raid-Leiste. Ein Fork von Guildy (GPL-3.0).
 ## Author: Unbroken (fork of Guildy by Conoar)
-## Version: 1.16.1
+## Version: 1.17.0
 ## IconTexture: Interface\Icons\INV_Shirt_GuildTabard_01
 ## X-Website: https://github.com/eagleffz/unbroken-guildmanager
 ## X-License: GPL-3.0-or-later
@@ -72,6 +72,7 @@ Game\DKP.lua
 Game\RaidGroups.lua
 Game\Twinks.lua
 Game\Profile.lua
+Game\Attunes.lua
 Game\CustomFields.lua
 Game\OfficerBoard.lua
 Game\SoftRes.lua
@@ -131,6 +132,7 @@ UI\BankGold.lua
 UI\Twinks.lua
 UI\TabProfile.lua
 UI\Market.lua
+UI\TabAttunes.lua
 UI\Dashboard.lua
 UI\TabEvents.lua
 UI\BankWidgets.lua

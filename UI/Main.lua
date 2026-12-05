@@ -400,6 +400,16 @@ local function Build()
   frame.DashButton:SetPoint("RIGHT", frame.SyncButton, "LEFT", -2, 0)
   frame.DashButton:SetFrameLevel(frame.OptionsButton:GetFrameLevel())
 
+  -- Blizzard's own guild window, left of the dashboard button (UI.ShowBlizzard: the side tab with the
+  -- UnbrokenGM emblem on Blizzard's window leads back)
+  frame.BlizzButton = W.IconButton(frame, "Interface\\Icons\\INV_Shirt_GuildTabard_01", 22, function()
+    UI.ShowBlizzard()
+  end, ns.L.OPEN_BLIZZARD, ns.L.OPEN_BLIZZARD_TIP)
+  frame.BlizzButton:SetSize(28, 22)
+  frame.BlizzButton.Icon:SetSize(15, 15)
+  frame.BlizzButton:SetPoint("RIGHT", frame.DashButton, "LEFT", -2, 0)
+  frame.BlizzButton:SetFrameLevel(frame.OptionsButton:GetFrameLevel())
+
   -- guild emblem in the portrait (Blizzard's own drawing; the grey helmet when the guild has none)
   frame.Emblem = UI.GuildEmblem(frame, 60)
   frame.Emblem:SetPoint("TOPLEFT", -5, 8)

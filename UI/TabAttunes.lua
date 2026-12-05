@@ -1,0 +1,181 @@
+-- Keys and attunements: one row per member, one column per attunement or key (Game/Attunes.lua). A green
+-- tick: has it, a dash: does not, grey "?": nothing known (the member's UnbrokenGM has not told it yet).
+-- The column heads tell how many have it; a click on a head sorts by it (who has it first).
+local _, ns = ...
+
+local UI = ns.UI
+local W = ns.Widgets
+
+local ROW = 20
+local NAME_W = 190
+local COL_W = 34
+local TICK = "|TInterface\\RaidFrame\\ReadyCheck-Ready:14:14|t"
+local DASH = "|cff5a5a5a–|r"
+local UNKNOWN = "|cff5a5a5a?|r"
+
+local function Build(panel)
+  local L = ns.L
+  local A = ns.GameAttunes
+  local view = { show = "60", sortBy = nil }
+  local page = W.Page(panel)
+  local body = page.Body
+
+  view.Show = page:Left(W.Segmented(page.Bar, {
+    { value = "60", text = L.AT_SHOW_60 }, { value = "online", text = L.AT_SHOW_ONLINE }, { value = "all", text = L.AT_SHOW_ALL },
+  }, function(value)
+    view.show = value
+    view:Refresh()
+  end))
+  view.Show:SetValue(view.show)
+  view.Search = page:Left(W.EditBox(page.Bar, 160), 12)
+  view.Search.Hint = W.Text(view.Search, "GameFontDisableSmall", L.AT_SEARCH)
+  view.Search.Hint:SetPoint("LEFT", 2, 0)
+  view.Search:SetScript("OnTextChanged", function(self)
+    self.Hint:SetShown((self:GetText() or "") == "")
+    view:Refresh()
+  end)
+  view.Info = page:Fill(W.Text(page.Bar, "GameFontDisableSmall"))
+  view.Info:SetJustifyH("RIGHT")
+
+  local box = W.Box(body)
+  box:SetAllPoints()
+
+  -- the column heads: an icon per entry, a gap between attunements and keys
+  local heads = {}
+  local x = NAME_W + 10
+  local lastKind
+  local offsets = {}
+  for _, e in ipairs(A.LIST) do
+    if lastKind and lastKind ~= e.kind then x = x + 14 end
+    lastKind = e.kind
+    offsets[e.id] = x
+    local head = ns.CreateFrame("Button", nil, box)
+    head:SetSize(COL_W - 4, 24)
+    head:SetPoint("TOPLEFT", x, -20)
+    head.Icon = head:CreateTexture(nil, "ARTWORK")
+    head.Icon:SetSize(20, 20)
+    head.Icon:SetPoint("TOP", 0, 0)
+    head.Icon:SetTexture(A.Icon(e))
+    head.Count = W.Text(head, "GameFontDisableSmall")
+    head.Count:SetPoint("TOP", head.Icon, "BOTTOM", 0, -2)
+    head.e = e
+    head:SetScript("OnClick", function(self)
+      view.sortBy = view.sortBy ~= self.e.id and self.e.id or nil
+      view:Refresh()
+    end)
+    head:SetScript("OnEnter", function(self)
+      GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+      GameTooltip:SetText(A.Name(self.e.id))
+      GameTooltip:AddLine(self.e.kind == "att" and L.AT_KIND_ATT or L.AT_KIND_KEY, 0.7, 0.7, 0.7)
+      GameTooltip:AddLine(L.AT_HAVE_N:format(self.have or 0, self.known or 0), 1, 1, 1)
+      GameTooltip:AddLine(L.AT_SORT_TIP, 0.6, 0.6, 0.6, true)
+      GameTooltip:Show()
+    end)
+    head:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    heads[#heads + 1] = head
+    x = x + COL_W
+  end
+  local attLabel = W.Text(box, "GameFontNormalSmall", L.AT_ATTUNES)
+  attLabel:SetPoint("BOTTOMLEFT", heads[1], "TOPLEFT", 0, 2)
+  local nameHead = W.Text(box, "GameFontDisableSmall", L.AT_COL_NAME)
+  nameHead:SetPoint("TOPLEFT", 12, -34)
+
+  view.List = W.ScrollList(box, ROW, function(row)
+    row.Hl = row:CreateTexture(nil, "BACKGROUND")
+    row.Hl:SetAllPoints()
+    row.Hl:SetColorTexture(1, 1, 1, 0.04)
+    row.Name = W.Text(row, "GameFontHighlightSmall")
+    row.Name:SetPoint("LEFT", 4, 0)
+    row.Name:SetWidth(NAME_W - 8)
+    row.Name:SetJustifyH("LEFT")
+    row.Name:SetWordWrap(false)
+    row.Marks = {}
+    for _, e in ipairs(A.LIST) do
+      local mark = W.Text(row, "GameFontHighlightSmall")
+      mark:SetPoint("CENTER", row, "LEFT", offsets[e.id] - 8 + (COL_W - 4) / 2, 0)
+      row.Marks[e.id] = mark
+    end
+    row:EnableMouse(true)
+    row:SetScript("OnEnter", function(self)
+      local item = self.item
+      if not item then return end
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      GameTooltip:SetText(W.ClassName(item.m.name, item.m.classFile))
+      if not item.set then
+        GameTooltip:AddLine(L.AT_UNKNOWN_TIP, 1, 1, 1, true)
+      else
+        for _, e in ipairs(A.LIST) do
+          if item.set[e.id] then GameTooltip:AddLine("|T" .. A.Icon(e) .. ":14:14|t " .. A.Name(e.id), 1, 1, 1) end
+        end
+        if item.rec and item.rec.ts then GameTooltip:AddLine(L.AT_READ_AT:format(date("%d.%m.%Y", item.rec.ts)), 0.6, 0.6, 0.6) end
+      end
+      GameTooltip:Show()
+    end)
+    row:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  end, function(row, item)
+    row.item = item
+    row.Hl:SetShown(item.index % 2 == 0)
+    local m = item.m
+    row.Name:SetText(W.ClassName(m.name, m.classFile) .. "  |cff8f8268" .. (m.level or "") .. "|r"
+      .. (m.online and "" or "  |cff707070" .. L.AT_OFFLINE .. "|r"))
+    for _, e in ipairs(A.LIST) do
+      row.Marks[e.id]:SetText(not item.set and UNKNOWN or (item.set[e.id] and TICK or DASH))
+    end
+  end)
+  view.List:Place(8, -54, -8, 8)
+  -- the list rows are as wide as the box: the marks sit at the heads' x (offsets are from the box's left)
+  view.Empty = W.Text(box, "GameFontDisable", L.AT_EMPTY)
+  view.Empty:SetPoint("CENTER")
+
+  function view:Refresh()
+    if not panel:IsVisible() then return end
+    local query = ns.Names.Lower(self.Search:GetText() or "")
+    local items = {}
+    local have, known = {}, 0
+    for _, m in ipairs(ns.Roster.Members()) do
+      local fits = (self.show == "all") or (self.show == "60" and (m.level or 0) >= 60) or (self.show == "online" and m.online)
+      if fits and (query == "" or ns.Names.Lower(m.name):find(query, 1, true)) then
+        local set, rec = A.Of(m.name)
+        items[#items + 1] = { m = m, set = set, rec = rec }
+        if set then
+          known = known + 1
+          for id in pairs(set) do have[id] = (have[id] or 0) + 1 end
+        end
+      end
+    end
+    local sortBy = self.sortBy
+    local function Count(item)
+      local n = 0
+      for _ in pairs(item.set or {}) do n = n + 1 end
+      return n
+    end
+    table.sort(items, function(a, b)
+      if sortBy then
+        local x, y = a.set and a.set[sortBy] and 1 or 0, b.set and b.set[sortBy] and 1 or 0
+        if x ~= y then return x > y end
+      end
+      if (a.set ~= nil) ~= (b.set ~= nil) then return a.set ~= nil end
+      local ca, cb = Count(a), Count(b)
+      if ca ~= cb then return ca > cb end
+      return a.m.name < b.m.name
+    end)
+    for i, item in ipairs(items) do item.index = i end
+    for _, head in ipairs(heads) do
+      head.have, head.known = have[head.e.id] or 0, known
+      head.Count:SetText((sortBy == head.e.id and "|cffffd100" or "") .. (have[head.e.id] or 0) .. (sortBy == head.e.id and "|r" or ""))
+    end
+    self.Info:SetText(L.AT_INFO:format(known, #items))
+    self.Empty:SetShown(#items == 0)
+    self.List:SetItems(items)
+  end
+
+  function view:OnShow()
+    if A.ReadOwn then ns.SafeCall(A.ReadOwn) end
+    self:Refresh()
+  end
+
+  ns.On("ATTUNES", function() view:Refresh() end)
+  return view
+end
+
+UI.RegisterTab("attunes", 5.3, "TAB_ATTUNES", Build)
