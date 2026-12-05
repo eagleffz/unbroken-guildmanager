@@ -1029,18 +1029,39 @@ local function ShowPopup(o)
   pop:Raise()
 end
 
--- a new entry of someone else (Game/Market.lua, Game/Orders.lua); order: a crafting order or skilling call
-function MK.Popup(o)
+local function Wanted(o)
   local _, key = PopupFor(o)
-  if ns.Settings()[key] == false then return end
-  if InCombatLockdown() then popPending = o return end
+  return ns.Settings()[key] ~= false
+end
+
+-- a new entry of someone else (Game/Market.lua, Game/Orders.lua); order: a crafting order or skilling call.
+-- Never in combat: what comes during a fight waits for its end, all of it (the newest shown, "+N more").
+function MK.Popup(o)
+  if not Wanted(o) then return end
+  if InCombatLockdown() then
+    popPending = popPending or {}
+    popPending[#popPending + 1] = o
+    return
+  end
   ShowPopup(o)
 end
 
 local combat = ns.CreateFrame("Frame")
 combat:RegisterEvent("PLAYER_REGEN_ENABLED")
 combat:SetScript("OnEvent", function()
-  local o = popPending
+  local list = popPending
   popPending = nil
-  if o and ns.Now() - (o.u or o.c or 0) < 600 then ns.SafeCall(ShowPopup, o) end
+  C_Timer.After(1, function()
+    if InCombatLockdown() then
+      -- a new fight already: they wait again
+      popPending = popPending or {}
+      for _, o in ipairs(list or {}) do popPending[#popPending + 1] = o end
+      return
+    end
+    for _, o in ipairs(list or {}) do
+      -- still wanted, still running, switched on (a switch may have changed meanwhile)
+      local live = IsOrder(o) and GO().Live(o) or (not IsOrder(o) and GM().Live(o))
+      if live and Wanted(o) and ns.Now() - (o.u or o.c or 0) < 1800 then ns.SafeCall(ShowPopup, o) end
+    end
+  end)
 end)

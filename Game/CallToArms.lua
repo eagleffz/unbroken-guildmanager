@@ -127,8 +127,27 @@ function CTA.Start(dungeonKey, char, role, need, note)
     need = need, note = Clean(note, 80) or "", ends = GetTime() + CTA.RUN, answers = {} }
   G().Send("CTA", { id = id, d = d.key, mn = d.min, mx = d.max, c = char.name, cl = char.classFile, lv = char.level,
     r = CTA.mine.role, nd = need, n = CTA.mine.note, e = CTA.RUN }, "GUILD")
+  if CTA.ChatOn() then CTA.ChatLine(d, need, CTA.mine.note) end
   Changed()
   return true
+end
+
+-- Whether a call goes into the guild chat too: the officers allow it, the player did not leave it out
+function CTA.ChatAllowed() return Config().ctaChat == true end
+function CTA.ChatOn() return CTA.ChatAllowed() and ns.Settings().ctaChat ~= false end
+
+-- The line in the guild chat, for everyone (also those without UnbrokenGM): where, whom the group needs
+function CTA.ChatLine(d, need, note)
+  local L = ns.L
+  local parts = {}
+  if need.t > 0 then parts[#parts + 1] = need.t .. " " .. L.CTA_ROLE_TANK end
+  if need.h > 0 then parts[#parts + 1] = need.h .. " " .. L.CTA_ROLE_HEAL end
+  if need.d > 0 then parts[#parts + 1] = need.d .. " " .. L.CTA_ROLE_DPS end
+  local text = L.CTA_CHAT_LINE:format(d.name, d.min, d.max, table.concat(parts, ", "))
+  if note and note ~= "" then text = text .. " \"" .. note .. "\"" end
+  text = text:gsub("|", "")
+  local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or rawget(_G, "SendChatMessage")
+  if send then pcall(send, text:sub(1, 255), "GUILD") end
 end
 
 -- Ends the player's own call (group full or called off)

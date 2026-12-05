@@ -45,6 +45,7 @@ DKP.DEFAULTS = {
   cta = true,       -- call to arms (Game/CallToArms.lua): members call the guild to a dungeon group now
   ctaWho = "all",   -- who may call: "all" members or "officers" only
   ctaPause = 5,     -- minutes between two calls of one player (0: no pause)
+  ctaChat = true,   -- a call is also told in the guild chat (each player can leave it out for their calls)
   blacklist = true, -- the guild's blacklist (Game/Blacklist.lua): tab, warnings, tooltip line, menu entry
 }
 -- the choices of the text settings

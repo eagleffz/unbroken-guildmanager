@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.13.0 (2026-12-05)
+
+- **Zu den Waffen im Gildenchat:** Ein Aufruf kommt zusätzlich als Zeile in den Gildenchat (Dungeon, Levelbereich, wer noch fehlt, Notiz), damit ihn auch Mitglieder ohne das Addon sehen. Offiziere schalten das im Tab Verwaltung ein oder aus („Auch im Gildenchat“, Standard: an). Jeder Spieler kann es für seine eigenen Aufrufe mit dem Häkchen „Auch im Gildenchat ankündigen“ im Tab Zu den Waffen abschalten; die Wahl wird gemerkt.
+- **Marktplatz-Popups nie im Kampf:** Was während eines Kampfes neu auf den Marktplatz kommt, erscheint erst danach, jetzt alles (bisher nur der neueste Eintrag), mit „+N weitere“. Nur was dann noch läuft und noch eingeschaltet ist.
+- **Marktplatz-Popups abschalten** jetzt auch in den Optionen („Popups für neue Einträge auf dem Marktplatz“), für beide Hälften auf einmal. Die Häkchen „Popup“ unter Suche und Biete und „Keine Popups mehr“ im Popup gibt es weiter.
+
 ## 1.12.1 (2026-12-05)
 
 - Zu den Waffen: Das Popup eines Aufrufs erscheint nicht mehr mitten im Kampf. Ein Aufruf, der während eines Kampfes kommt, wartet und erscheint kurz nach dem Kampf, solange er noch läuft. Mehrere wartende Aufrufe kommen nacheinander.

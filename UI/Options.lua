@@ -190,11 +190,19 @@ local function BuildGeneral(panel)
   panel.EventPost = Check(panel, L.OPTIONS_EVENT_POST, function(self) ns.Settings().eventPost = Off(self) end)
   panel.EventPost:SetPoint("TOPLEFT", panel.EventRemind, "BOTTOMLEFT", 0, -4)
 
+  -- the marketplace's popups (UI/Market.lua), both halves at once (each half also has its own check)
+  panel.MarketPopup = Check(panel, L.OPTIONS_MARKET_POPUP, function(self)
+    local value = Off(self)
+    ns.Settings().marketPopup, ns.Settings().orderPopup = value, value
+    if UI.Market then UI.Market.Refresh() end
+  end)
+  panel.MarketPopup:SetPoint("TOPLEFT", panel.EventPost, "BOTTOMLEFT", 0, -4)
+
   local blizzard = W.Button(panel, L.OPEN_BLIZZARD, function()
     options:Hide()
     UI.ShowBlizzard()
   end, 170, { small = true })
-  blizzard:SetPoint("TOPLEFT", panel.EventPost, "BOTTOMLEFT", 4, -22)
+  blizzard:SetPoint("TOPLEFT", panel.MarketPopup, "BOTTOMLEFT", 4, -22)
 
   -- everything this window changes back to what UnbrokenGM ships (sharing is not a look: it stays)
   local reset = W.Button(panel, L.OPTIONS_RESET_ALL, function()
@@ -230,6 +238,7 @@ local function BuildGeneral(panel)
     self.BlacklistAlert:SetChecked(ns.Settings().blacklistAlert ~= false)
     self.EventRemind:SetChecked(ns.Settings().eventRemind ~= false)
     self.EventPost:SetChecked(ns.Settings().eventPost ~= false)
+    self.MarketPopup:SetChecked(ns.Settings().marketPopup ~= false or ns.Settings().orderPopup ~= false)
   end
 end
 

@@ -223,6 +223,15 @@ local function Build(panel)
   f.State:SetPoint("RIGHT", -12, 0)
   f.State:SetJustifyH("LEFT")
 
+  -- the line in the guild chat (when the officers allow it): each player can leave it out
+  f.Chat = ns.Skin.Apply("Checkbox", ns.CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate"))
+  f.Chat:SetSize(22, 22)
+  f.Chat:SetPoint("TOPLEFT", f.Send, "BOTTOMLEFT", -2, -8)
+  f.Chat.Label = W.Text(f, "GameFontHighlightSmall", L.CTA_CHAT)
+  f.Chat.Label:SetPoint("LEFT", f.Chat, "RIGHT", 2, 0)
+  f.Chat:SetScript("OnClick", function(self) ns.Settings().ctaChat = self:GetChecked() and true or false end)
+  W.Tooltip(f.Chat, L.CTA_CHAT, L.CTA_CHAT_TIP)
+
   -- the answers, and the calls of others
   local right = W.Box(body)
   right:SetPoint("TOPLEFT", f, "TOPRIGHT", W.GAP, 0)
@@ -318,6 +327,10 @@ local function Build(panel)
     local running = call and not call.over
     f.Send:SetText(running and L.CTA_STOP or L.CTA_SEND)
     f.Send:SetEnabled(running or C.MayCall())
+    local allowed = C.ChatAllowed()
+    f.Chat:SetShown(allowed)
+    f.Chat.Label:SetShown(allowed)
+    f.Chat:SetChecked(ns.Settings().ctaChat ~= false)
     self:RefreshTimes()
 
     local answers = call and call.answers or {}
