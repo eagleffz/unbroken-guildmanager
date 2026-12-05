@@ -415,6 +415,7 @@ end
 
 -- /ugm bl: the add row, filled in with the target (a player not in the guild) or the given name
 function UI.BlacklistAdd(name)
+  if not ns.GameBlacklist.Enabled() then ns.Print(ns.L.BL_OFF) return end
   local seen
   if not name or name == "" then
     local unit = "target"
@@ -434,4 +435,5 @@ function UI.BlacklistAdd(name)
   if view then view:OpenAdd(name ~= "" and name or nil, seen) end
 end
 
-UI.RegisterTab("blacklist", 10, "TAB_BLACKLIST", Build)
+-- only while the officers have the blacklist on for the guild (Game/Blacklist.lua)
+UI.RegisterTab("blacklist", 10, "TAB_BLACKLIST", Build, nil, function() return ns.GameBlacklist.Enabled() end)

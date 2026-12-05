@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.12.0 (2026-12-05)
+
+- **Blacklist abschaltbar:** Offiziere schalten die Blacklist im Tab Verwaltung für die ganze Gilde ein oder aus (neuer Abschnitt „Blacklist“ unter „Zu den Waffen“). Ausgeschaltet verschwinden für alle mit Unbroken Guildmanager der Tab, die Warnung bei gelisteten Spielern, die Tooltip-Zeile und „Zur Blacklist hinzufügen“ im Rechtsklick-Menü. Die Liste selbst bleibt gespeichert und ist beim Einschalten wieder da. Standard: an.
+
 ## 1.11.1 (2026-12-05)
 
 - Verwaltung: Bei „Zu den Waffen“ ragten die Auswahlfelder „Wer darf aufrufen“ und „Pause“ über den Rand des Kastens hinaus. Sie stehen jetzt in einer eigenen Zeile unter dem Häkchen.

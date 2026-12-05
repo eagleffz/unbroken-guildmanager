@@ -193,9 +193,20 @@ local function Build(panel)
   view.CtaPause:SetPoint("LEFT", view.CtaWho, "RIGHT", 6, 0)
   W.Tooltip(view.CtaPause, L.CTA_MANAGE_TITLE, L.CTA_PAUSE_TIP)
 
+  -- the blacklist (Game/Blacklist.lua): on or off for the whole guild
+  local blTitle = W.Text(data, "GameFontNormal", L.BL_MANAGE_TITLE)
+  blTitle:SetPoint("TOPLEFT", view.CtaWho, "BOTTOMLEFT", 0, -14)
+  view.Blacklist = ns.Skin.Apply("Checkbox", ns.CreateFrame("CheckButton", nil, data, "UICheckButtonTemplate"))
+  view.Blacklist:SetSize(22, 22)
+  view.Blacklist:SetPoint("TOPLEFT", blTitle, "BOTTOMLEFT", -4, -4)
+  view.Blacklist.Label = W.Text(data, "GameFontHighlightSmall", L.BL_MANAGE_ON)
+  view.Blacklist.Label:SetPoint("LEFT", view.Blacklist, "RIGHT", 2, 0)
+  view.Blacklist:SetScript("OnClick", function(self) SaveSetting("blacklist", self:GetChecked() and true or false) end)
+  W.Tooltip(view.Blacklist, L.BL_MANAGE_TITLE, L.BL_MANAGE_ON_TIP)
+
   -- the full wipe
   local wipeTitle = W.Text(data, "GameFontNormal", L.WIPE_TITLE)
-  wipeTitle:SetPoint("TOPLEFT", view.CtaWho, "BOTTOMLEFT", 0, -14)
+  wipeTitle:SetPoint("TOPLEFT", view.Blacklist, "BOTTOMLEFT", 4, -14)
   wipeTitle:SetTextColor(1, 0.35, 0.29)
   view.WipeInfo = W.Text(data, "GameFontHighlightSmall", L.WIPE_INFO)
   view.WipeInfo:SetPoint("TOPLEFT", wipeTitle, "BOTTOMLEFT", 0, -6)
@@ -435,6 +446,8 @@ local function Build(panel)
     self.CtaWho:SetEnabled(can and config.cta)
     self.CtaPause:SetText(config.ctaPause == 0 and L.CTA_PAUSE_NONE or L.CTA_PAUSE:format(config.ctaPause))
     self.CtaPause:SetEnabled(can and config.cta)
+    self.Blacklist:SetChecked(config.blacklist)
+    self.Blacklist:SetEnabled(can)
 
     local ask = G.wipeAsk
     if ask then

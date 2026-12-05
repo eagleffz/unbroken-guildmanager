@@ -20,6 +20,13 @@ function GameBlacklist.Ctx()
   return ctx
 end
 
+-- Whether the guild uses the blacklist (the officers' switch, Core/DKP.lua "blacklist", shared as DCFG).
+-- Switched off, the list stays stored and shared, it only is not shown or used.
+function GameBlacklist.Enabled()
+  local G = ns.GameDKP
+  return not (G and G.Config and G.Config().blacklist == false)
+end
+
 function GameBlacklist.IsProtected(name)
   return IsProtected(name)
 end
@@ -76,6 +83,7 @@ end
 
 -- The live entry of a name, nil when not listed or now in the guild (an entry from before stays quiet)
 function GameBlacklist.Find(name)
+  if not GameBlacklist.Enabled() then return nil end -- switched off: no warnings, no tooltip line
   if ns.AnySecret(name) or type(name) ~= "string" or name == "" then return nil end
   local book = GameBlacklist.Book()
   local entry = book and book[ns.Names.Key(name)]
@@ -200,7 +208,7 @@ function GameBlacklist.HookMenu()
       if which ~= "ENEMY_PLAYER" and ns.Roster.Can().invite then
         root:CreateButton(ns.L.INVITE_TITLE, function() ns.UI.CopyInvite(name) end)
       end
-      root:CreateButton(ns.L.BL_MENU, function() ns.UI.BlacklistAdd(name) end)
+      if GameBlacklist.Enabled() then root:CreateButton(ns.L.BL_MENU, function() ns.UI.BlacklistAdd(name) end) end
     end)
   end
 end
