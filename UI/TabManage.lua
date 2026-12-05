@@ -180,7 +180,8 @@ local function Build(panel)
     end
     return items
   end, 170, 240)
-  view.CtaWho:SetPoint("LEFT", view.Cta.Label, "RIGHT", 10, 0)
+  -- (a line of their own: beside the check they ran past the box's edge)
+  view.CtaWho:SetPoint("TOPLEFT", view.Cta, "BOTTOMLEFT", 4, -6)
   view.CtaPause = W.MenuButton(data, "", function()
     local items = { { text = L.CTA_PAUSE_TIP, isTitle = true } }
     for _, n in ipairs({ 0, 2, 5, 10, 15, 30 }) do
@@ -194,7 +195,7 @@ local function Build(panel)
 
   -- the full wipe
   local wipeTitle = W.Text(data, "GameFontNormal", L.WIPE_TITLE)
-  wipeTitle:SetPoint("TOPLEFT", view.Cta, "BOTTOMLEFT", 4, -14)
+  wipeTitle:SetPoint("TOPLEFT", view.CtaWho, "BOTTOMLEFT", 0, -14)
   wipeTitle:SetTextColor(1, 0.35, 0.29)
   view.WipeInfo = W.Text(data, "GameFontHighlightSmall", L.WIPE_INFO)
   view.WipeInfo:SetPoint("TOPLEFT", wipeTitle, "BOTTOMLEFT", 0, -6)

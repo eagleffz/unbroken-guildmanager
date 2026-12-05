@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.11.1 (2026-12-05)
+
+- Verwaltung: Bei „Zu den Waffen“ ragten die Auswahlfelder „Wer darf aufrufen“ und „Pause“ über den Rand des Kastens hinaus. Sie stehen jetzt in einer eigenen Zeile unter dem Häkchen.
+
 ## 1.11.0 (2026-12-05)
 
 - **Goldbuch** (neuer Tab, nur für Offiziere): wer wann wie viel Gold in die Gildenbank eingezahlt hat.
