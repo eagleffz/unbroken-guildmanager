@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.14.1 (2026-12-05)
+
+- Befördern und Degradieren (Mitglieder → Verwalten): Der Button heißt jetzt „Befördern zu <Rang>“ bzw. „Degradieren zu <Rang>“. Daneben zeigt ein kleines Fenster alle Ränge der Gilde: der jetzige Rang des Mitglieds gelb, der neue grün (befördern) oder rot (degradieren).
+- Die Bestätigungsfrage davor nennt zu jedem Mitglied „Rang > neuer Rang“ (oder „nicht möglich“, wenn dir der Schritt nicht zusteht).
+
 ## 1.14.0 (2026-12-05)
 
 - Neu: Im Event-Fenster gibt es ab 6 Anmeldungen den Button „Als Schlachtzug einladen“. Er lädt alle Angemeldeten ein, die online und noch nicht in deiner Gruppe sind; nach den ersten Einladungen wird die Gruppe zum Schlachtzug. Sichtbar, solange du in keiner Gruppe bist oder sie leitest bzw. Assistent bist. Lässt das Spiel Addons nicht einladen, schreibt jeder Klick auf „Nächsten einladen“ „/invite Name“ in die Chatzeile (Enter schickt es ab).

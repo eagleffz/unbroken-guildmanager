@@ -571,6 +571,7 @@ local function BatchUpdate()
     p.Go:Hide()
     p.Skip:Hide()
     p.Stop:SetText(L.BATCH_CLOSE)
+    p.ShowRanks(nil)
     if p.onDone then
       local onDone = p.onDone
       p.onDone = nil
@@ -587,7 +588,10 @@ local function BatchUpdate()
   p.Status:SetText(b.waiting and L.BATCH_WAITING or (p.retry and L.BATCH_RETRY or L.BATCH_HINT))
   p.Go:Show()
   p.Skip:Show()
+  -- "Befördern zu <Rang>" / "Degradieren zu <Rang>", the ranks beside with the step marked
+  if step then label = (b.kind == "promote" and L.PROMOTE_TO or L.DEMOTE_TO):format(step) end
   p.Go:SetText(label)
+  p.ShowRanks(b.kind ~= "remove" and m or nil, step and b.kind or nil)
   p.Go:SetEnabled(not b.waiting)
   p.Stop:SetText(L.BATCH_STOP)
   UI.RefreshSecureAction(p.Go)
@@ -598,7 +602,7 @@ local function BatchPanel()
   local L = ns.L
   local p = ns.Pad.Popup(W.Box(UIParent, 0.06, 0.92))
   p:SetFrameStrata("DIALOG")
-  p:SetSize(380, 128)
+  p:SetSize(450, 128)
   p:SetPoint("CENTER", 0, 120)
   p:EnableMouse(true)
   p:SetMovable(true)
@@ -614,7 +618,46 @@ local function BatchPanel()
   p.Status = W.Text(p, "GameFontDisableSmall")
   p.Status:SetPoint("TOPLEFT", p.Who, "BOTTOMLEFT", 0, -6)
   p.Status:SetPoint("RIGHT", -14, 0)
-  p.Go = W.Button(p, L.BATCH_DEMOTE, nil, 130)
+  -- the guild's ranks beside the dialog: the member's rank and the one the click gives, marked
+  local RANK_ROW = 16
+  p.Ranks = W.Box(p, 0.06, 0.92)
+  p.Ranks:SetPoint("TOPLEFT", p, "TOPRIGHT", 6, 0)
+  p.Ranks:SetWidth(190)
+  p.Ranks.Title = W.Text(p.Ranks, "GameFontNormal", L.TAB_RANKS)
+  p.Ranks.Title:SetPoint("TOPLEFT", 12, -10)
+  p.Ranks.Lines = {}
+  p.Ranks:Hide()
+  function p.ShowRanks(m, kind)
+    local ranks = m and type(m.rankIndex) == "number" and ns.Roster.Ranks() or nil
+    if not ranks or #ranks == 0 then p.Ranks:Hide() return end
+    local target = kind and (kind == "promote" and m.rankIndex - 1 or m.rankIndex + 1) or nil
+    for i, name in ipairs(ranks) do
+      local line = p.Ranks.Lines[i]
+      if not line then
+        line = W.Text(p.Ranks, "GameFontHighlightSmall")
+        line:SetPoint("TOPLEFT", 12, -32 - (i - 1) * RANK_ROW)
+        line:SetPoint("RIGHT", p.Ranks, "RIGHT", -10, 0)
+        line:SetWordWrap(false)
+        p.Ranks.Lines[i] = line
+      end
+      local index = i - 1
+      local text = ("%d. %s"):format(i, name)
+      if index == m.rankIndex then
+        text = "|cffffd100> " .. text .. "  |cffaaaaaa(" .. L.RANK_NOW .. ")|r"
+      elseif index == target then
+        text = (kind == "promote" and "|cff4ce64c" or "|cffff6a4a") .. (kind == "promote" and "^ " or "v ") .. text
+          .. "  (" .. L.RANK_NEW .. ")|r"
+      else
+        text = "|cff9d9d9d   " .. text .. "|r"
+      end
+      line:SetText(text)
+      line:Show()
+    end
+    for i = #ranks + 1, #p.Ranks.Lines do p.Ranks.Lines[i]:Hide() end
+    p.Ranks:SetHeight(42 + #ranks * RANK_ROW)
+    p.Ranks:Show()
+  end
+  p.Go = W.Button(p, L.BATCH_DEMOTE, nil, 200)
   p.Go:SetPoint("BOTTOMLEFT", 14, 12)
   UI.SecureAction(p.Go, function()
     local b, m = batch, p.member

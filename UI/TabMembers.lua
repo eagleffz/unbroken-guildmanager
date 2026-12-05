@@ -915,9 +915,16 @@ local function Build(panel)
     local names = {}
     for i = 1, math.min(#keys, 10) do
       local m = ns.Roster.Find(keys[i])
-      if m then names[#names + 1] = W.ClassName(m.name, m.classFile) end
+      if m then
+        local text = W.ClassName(m.name, m.classFile)
+        if kind ~= "remove" then
+          local step = ns.Roster.NextRank(m, kind)
+          text = text .. "|cffaaaaaa  " .. (m.rank or "?") .. " > " .. (step or L.RANK_NO_STEP) .. "|r"
+        end
+        names[#names + 1] = text
+      end
     end
-    local list = table.concat(names, ", ")
+    local list = table.concat(names, kind ~= "remove" and "\n" or ", ")
     if #keys > 10 then list = list .. " " .. L.BATCH_MORE:format(#keys - 10) end
     if kind ~= "remove" then
       local label = L["BATCH_" .. kind:upper()]
