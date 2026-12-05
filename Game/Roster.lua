@@ -15,6 +15,7 @@ local pending = false
 local lastRequest = 0
 local emptyRetries = 0 -- requests again after an empty roster while in a guild
 local EMPTY_RETRIES = 5
+local GONE_GRACE = 14 * 86400 -- a member missing from the roster keeps their stored data this long
 
 -- The least time between two requests of the same kind, forced or not. Many parts ask (login, guild
 -- change, the ding poll, chat lines, Blizzard's list, the Info and Overview tabs), and a forced request
@@ -242,9 +243,26 @@ function Roster.Scan()
   -- forget stored profession data of members who left (only with a complete roster)
   -- made-up notes and members must not reach the saved data
   local guild = not ns.Anon.on and not ns.Stress.on and ns.GuildData() or nil
-  if guild and #members > 0 then
-    local keep = {}
-    for key in pairs(byKey) do keep[key] = true end
+  -- Only after a complete scan (every index gave a name), and a member missing from it is kept for
+  -- GONE_GRACE first (guild.gone = { [key] = first missed }): a roster the game handed out half (right
+  -- after login, offline members left out, a name not ready yet) wiped the professions of everyone it
+  -- missed, and they came back only when that member's UnbrokenGM sent them again (reported 2026-12-05).
+  local complete = #list == count
+  if guild and #members > 0 and complete then
+    if type(guild.gone) ~= "table" then guild.gone = {} end
+    local gone, now = guild.gone, ns.Now()
+    for key, since in pairs(gone) do
+      if byKey[key] or type(since) ~= "number" then gone[key] = nil end
+    end
+    local keep = setmetatable({}, { __index = function(_, key)
+      if byKey[key] then return true end
+      local since = gone[key]
+      if not since then
+        gone[key] = now
+        return true
+      end
+      return now - since < GONE_GRACE
+    end })
     ns.Store.Prune(guild, keep)
     ns.Tenure.Prune(ns.Tenure.Book(guild), keep)
     if type(guild.cooldowns) == "table" then
@@ -254,6 +272,10 @@ function Roster.Scan()
     if type(guild.gear) == "table" then ns.Gear.Prune(guild.gear, keep) end
     if type(guild.gearBest) == "table" then ns.Gear.Prune(guild.gearBest, keep) end
     if type(guild.talents) == "table" then ns.Talents.Prune(guild.talents, keep) end
+    -- whose grace ran out is pruned now: their mark goes as well
+    for key, since in pairs(gone) do
+      if now - since >= GONE_GRACE then gone[key] = nil end
+    end
   end
   if NoteJoins(guild) then joinsChanged = true end
   lap("scan roster:", "event log and prune")

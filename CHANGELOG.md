@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.14.3 (2026-12-05)
+
+- Behoben: Berufe von Mitgliedern verschwanden. Bei jedem Einlesen der Mitgliederliste wurden die gespeicherten Daten (Berufe, Rezepte, Abklingzeiten, Ausrüstung, Talente) aller gelöscht, die in dieser Lesung fehlten. Lieferte das Spiel die Liste nur halb (kurz nach dem Login, Offline-Mitglieder ausgeblendet, ein Name noch nicht bereit), traf das viele auf einmal; zurück kamen die Daten erst, wenn das Addon des Mitglieds sie neu schickte. Jetzt wird nur nach einer vollständigen Liste aufgeräumt, und wer fehlt, behält seine Daten noch 14 Tage.
+
 ## 1.14.2 (2026-12-05)
 
 - Neu: Eingabefelder (Suchen, Filter, Formulare, Chatzeile) haben rechts am Rand ein kleines rotes x, sobald etwas drinsteht. Ein Klick leert das Feld; Suchen und Filter gehen gleich mit. Bei sehr schmalen Feldern (z. B. Zahlen) und reinen Kopierfeldern gibt es kein x.
