@@ -212,6 +212,7 @@ local function Build(panel)
     { key = "orderPopup", text = L.NOTIFY_ORDER_POPUP, on = true },
     { key = "marketPopup", text = L.NOTIFY_MARKET_POPUP, on = true },
     { key = "ctaPopup", text = L.NOTIFY_CTA_POPUP, on = true },
+    { key = "ctaNoInstance", text = L.NOTIFY_CTA_INSTANCE, on = true, quiet = true }, -- (on is the quiet way)
     { key = "ding60", text = L.NOTIFY_DING, tip = L.OPTIONS_DING, on = true },
     { head = L.NOTIFY_CHAT },
     { key = "marketNotify", text = L.NOTIFY_MARKET_CHAT, on = true },
@@ -254,7 +255,7 @@ local function Build(panel)
   end
   local function All(on)
     -- off: every one off; nil: back to the defaults (the opt-in ones stay off)
-    for _, check in ipairs(view.Switches) do SetOn(check.s, on == nil and check.s.on or false) end
+    for _, check in ipairs(view.Switches) do SetOn(check.s, on == nil and check.s.on or check.s.quiet or false) end
     view:RefreshNotes()
     if ns.UI.Market and ns.UI.Market.Refresh then ns.SafeCall(ns.UI.Market.Refresh) end
   end

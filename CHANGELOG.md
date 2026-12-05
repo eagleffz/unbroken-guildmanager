@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.16.1 (2026-12-05)
+
+- Call to arms: in Dungeons und Raids kommt standardmäßig kein Popup mehr. Aufrufe, die in der Zeit eintreffen, erscheinen nach dem Verlassen der Instanz, sofern sie noch laufen. Abschaltbar unter „Meine Chars“ → „Popups & Hinweise“ → „Nicht in Dungeons und Raids“.
+
 ## 1.16.0 (2026-12-05)
 
 - Neu: „Meine Chars“ hat rechts den Kasten „Popups & Hinweise“, eine Stelle für alle eigenen Benachrichtigungen:

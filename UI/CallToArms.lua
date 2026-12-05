@@ -524,8 +524,16 @@ end
 
 -- A call came in: shown now, or after the one on screen, or (in combat) once the fight is over
 -- (now: the player asked for it, from the tab)
+-- No popup now: in combat, or in a dungeon or raid (settings.ctaNoInstance, on by default)
+local function Waits()
+  if InCombatLockdown() then return true end
+  if ns.Settings().ctaNoInstance == false then return false end
+  local inside, kind = IsInInstance()
+  return inside and (kind == "party" or kind == "raid") or false
+end
+
 function View.Popup(call, now)
-  if not now and (InCombatLockdown() or (pop and pop:IsShown() and pop.call)) then
+  if not now and (Waits() or (pop and pop:IsShown() and pop.call)) then
     if not tContains(queue, call.id) then queue[#queue + 1] = call.id end
     return
   end
@@ -534,7 +542,7 @@ end
 
 -- The next call still running and not answered (none in combat: they wait for its end)
 function View.Next()
-  if InCombatLockdown() or (pop and pop:IsShown() and pop.call) then return end
+  if Waits() or (pop and pop:IsShown() and pop.call) then return end
   while queue[1] do
     local id = table.remove(queue, 1)
     local call = ns.GameCTA.incoming[id]
@@ -554,7 +562,11 @@ function View.Closed(id)
   if pop and pop:IsShown() and pop.call and pop.call.id == id then View.ClosePopup() end
 end
 
--- the fight is over: the calls that came during it
+-- the fight is over, or the dungeon left: the calls that came meanwhile (if still running)
 local combat = ns.CreateFrame("Frame")
 combat:RegisterEvent("PLAYER_REGEN_ENABLED")
-combat:SetScript("OnEvent", function() C_Timer.After(1, View.Next) end)
+combat:RegisterEvent("PLAYER_ENTERING_WORLD")
+combat:SetScript("OnEvent", function(_, event)
+  if event == "PLAYER_ENTERING_WORLD" and not queue[1] then return end
+  C_Timer.After(event == "PLAYER_ENTERING_WORLD" and 3 or 1, View.Next)
+end)
