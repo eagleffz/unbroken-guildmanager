@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.9.2 (2026-12-05)
+## 1.9.3 (2026-12-05)
 
 - Aus Guildy übernommen (Fix vom 4.12.): Gildenliste höchstens alle 10 Sekunden, Gildenprotokoll höchstens alle 30 Sekunden abfragen, egal wie viele Teile des Addons fragen. Vorher konnte der Server „Du machst das zu schnell“ melden. Anfragen innerhalb der Pause gehen einmal an ihrem Ende raus.
 - Der Sync-Knopf in der Titelleiste fragt die Gildenliste jetzt über dieselbe Bremse ab.
