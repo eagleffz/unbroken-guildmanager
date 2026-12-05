@@ -201,6 +201,74 @@ local function Build(panel)
   twinks:SetWidth(TWINKS_W)
   view.Twinks = UI.Twinks.Panel(twinks)
 
+  -- popups and notices: every switch of this player in one place (the same settings the marketplace, the
+  -- options and the call to arms window set). on = true means "default on" (~= false), else opt-in (== true).
+  local notes = Section(body, L.NOTIFY_SECTION)
+  notes:SetPoint("TOPLEFT", twinks, "TOPRIGHT", W.GAP, 0)
+  notes:SetPoint("BOTTOMRIGHT", 0, 0)
+  view.Notes = notes
+  local SWITCHES = {
+    { head = L.NOTIFY_POPUPS },
+    { key = "orderPopup", text = L.NOTIFY_ORDER_POPUP, on = true },
+    { key = "marketPopup", text = L.NOTIFY_MARKET_POPUP, on = true },
+    { key = "ctaPopup", text = L.NOTIFY_CTA_POPUP, on = true },
+    { key = "ding60", text = L.NOTIFY_DING, tip = L.OPTIONS_DING, on = true },
+    { head = L.NOTIFY_CHAT },
+    { key = "marketNotify", text = L.NOTIFY_MARKET_CHAT, on = true },
+    { key = "orderNotifyAll", text = L.NOTIFY_ORDER_ALL },
+    { key = "blacklistAlert", text = L.NOTIFY_BLACKLIST, tip = L.OPTIONS_BLACKLIST_ALERT, on = true },
+    { key = "eventRemind", text = L.NOTIFY_EVENT_REMIND, tip = L.OPTIONS_EVENT_REMIND, on = true },
+    { key = "eventPost", text = L.NOTIFY_EVENT_POST, tip = L.OPTIONS_EVENT_POST, on = true },
+    { key = "ctaChat", text = L.NOTIFY_CTA_CHAT, on = true },
+    { key = "dkpSound", text = L.NOTIFY_DKP_SOUND, on = true },
+  }
+  local function IsOn(s) local v = ns.Settings()[s.key] if s.on then return v ~= false end return v == true end
+  local function SetOn(s, on) ns.Settings()[s.key] = on and true or false end
+  view.Switches = {}
+  local last, y = nil, -40
+  for _, s in ipairs(SWITCHES) do
+    if s.head then
+      local head = W.Text(notes, "GameFontNormalSmall", s.head)
+      head:SetPoint("TOPLEFT", 14, last and y - 10 or y)
+      y = (last and y - 10 or y) - 18
+      last = head
+    else
+      local check = ns.Skin.Apply("Checkbox", ns.CreateFrame("CheckButton", nil, notes, "UICheckButtonTemplate"))
+      check:SetSize(22, 22)
+      check:SetPoint("TOPLEFT", 10, y)
+      check.Label = W.Text(notes, "GameFontHighlightSmall", s.text)
+      check.Label:SetPoint("LEFT", check, "RIGHT", 2, 0)
+      check.Label:SetPoint("RIGHT", notes, "RIGHT", -12, 0)
+      check.Label:SetJustifyH("LEFT")
+      check.Label:SetWordWrap(false)
+      check:SetScript("OnClick", function(self)
+        SetOn(s, self:GetChecked())
+        if ns.UI.Market and ns.UI.Market.Refresh then ns.SafeCall(ns.UI.Market.Refresh) end
+      end)
+      W.Tooltip(check, s.text, s.tip or L["NOTIFY_TIP_" .. s.key])
+      check.s = s
+      view.Switches[#view.Switches + 1] = check
+      y = y - 24
+      last = check
+    end
+  end
+  local function All(on)
+    -- off: every one off; nil: back to the defaults (the opt-in ones stay off)
+    for _, check in ipairs(view.Switches) do SetOn(check.s, on == nil and check.s.on or false) end
+    view:RefreshNotes()
+    if ns.UI.Market and ns.UI.Market.Refresh then ns.SafeCall(ns.UI.Market.Refresh) end
+  end
+  view.AllOff = W.Button(notes, L.NOTIFY_ALL_OFF, function() All(false) end, 96, { small = true })
+  view.AllOff:SetPoint("TOPLEFT", 12, y - 10)
+  view.AllOn = W.Button(notes, L.NOTIFY_DEFAULTS, function() All(nil) end, 96, { small = true })
+  view.AllOn:SetPoint("LEFT", view.AllOff, "RIGHT", 6, 0)
+  view.NotesHint = Wrapped(notes, "GameFontDisableSmall", L.NOTIFY_HINT)
+  view.NotesHint:SetPoint("TOPLEFT", view.AllOff, "BOTTOMLEFT", 2, -10)
+
+  function view:RefreshNotes()
+    for _, check in ipairs(self.Switches) do check:SetChecked(IsOn(check.s)) end
+  end
+
   -- the field as stored (not while the player types, unless force)
   function view:RefreshDiscord(force)
     local stored = P.Discord(Who()) or ""
@@ -229,7 +297,7 @@ local function Build(panel)
     self.PickMe:SetEnabled(Other())
     if not self.Pick:HasFocus() then self.Pick:SetText(self.target or "") end
     self.Hint:SetText(Other() and ("|cffff9933" .. L.PROFILE_HINT_OTHER:format(Colored(Who())) .. "|r") or L.PROFILE_HINT)
-    for _, part in ipairs({ self.MoreTitle, self.Chars, self.Options }) do part:SetShown(not Other()) end
+    for _, part in ipairs({ self.MoreTitle, self.Chars, self.Options, self.Notes }) do part:SetShown(not Other()) end
   end
 
   function view:Refresh()
@@ -247,6 +315,7 @@ local function Build(panel)
   end
 
   function view:OnShow()
+    self:RefreshNotes()
     self:RefreshWho()
     self:RefreshDiscord(true)
     self:RefreshSpec()

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.16.0 (2026-12-05)
+
+- Neu: „Meine Chars“ hat rechts den Kasten „Popups & Hinweise“, eine Stelle für alle eigenen Benachrichtigungen:
+  - Popups: Markt-Gesuche und Aufträge, Markt-Angebote, Call to arms, Banner bei Stufe 60.
+  - Chatzeilen und Töne: neue Marktangebote, alle Gesuche und Aufträge, Blacklist-Warnung, Erinnerung an Events, Erinnerung im Gildenchat, eigene Aufrufe im Gildenchat, DKP-Töne.
+  - „Alle aus“ und „Standard“ schalten alles auf einmal. Die Tooltips erklären jeden Schalter; es sind dieselben wie im Marktplatz, den Optionen und im Call-to-arms-Fenster.
+- Neu: Das Call-to-arms-Popup lässt sich dauerhaft ausschalten (bisher nur für heute); der Aufruf steht dann nur im Tab.
+
 ## 1.15.0 (2026-12-05)
 
 - Neu: Berufe und Marktplatz sind über das Rechtsklick-Menü verbunden.

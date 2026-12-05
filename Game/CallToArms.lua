@@ -215,7 +215,8 @@ G().SYNC.CTA = function(d, sender)
   call.chars = chars
   CTA.incoming[call.id] = call
   Changed()
-  if ns.UI.CallToArms then ns.UI.CallToArms.Popup(call) end
+  -- (settings.ctaPopup false: the call shows in the tab, no popup; "Meine Chars" > Popups & notices)
+  if ns.UI.CallToArms and ns.Settings().ctaPopup ~= false then ns.UI.CallToArms.Popup(call) end
 end
 
 G().SYNC.CTAX = function(d)
