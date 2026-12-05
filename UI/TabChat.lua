@@ -119,6 +119,20 @@ function UI.ChatPane(chatBox, opts)
       ns.Communities.Redeem(link)
       return
     end
+    -- shift-click on a name: Blizzard would put it into the open chat line, or else send /who, and /who
+    -- is protected (blocked from UnbrokenGM's click). So: into the open chat line, or a chat line with
+    -- "/who name" that the player sends with Enter
+    if name and IsShiftKeyDown() then
+      local active = rawget(_G, "ChatEdit_GetActiveWindow")
+      local insert = rawget(_G, "ChatEdit_InsertLink")
+      if active and insert and active() then
+        pcall(insert, name)
+      else
+        local open = rawget(_G, "ChatFrame_OpenChat")
+        if open then pcall(open, "/who " .. name) end
+      end
+      return
+    end
     local setItemRef = rawget(_G, "SetItemRef")
     if setItemRef then pcall(setItemRef, link, text, button, DEFAULT_CHAT_FRAME) end
   end)

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.9.4 (2026-12-05)
+
+- Fehler behoben: Shift-Klick auf einen Namen im Gildenchat hat eine Blizzard-Fehlermeldung ausgelöst ("ADDON_ACTION_BLOCKED ... SendWho"). Das /who darf ein Addon nicht selbst senden. Jetzt kommt der Name in die offene Chatzeile; ist keine offen, öffnet sich eine Chatzeile mit "/who Name", die man mit Enter abschickt.
+
 ## 1.9.3 (2026-12-05)
 
 - Aus Guildy übernommen (Fix vom 4.12.): Gildenliste höchstens alle 10 Sekunden, Gildenprotokoll höchstens alle 30 Sekunden abfragen, egal wie viele Teile des Addons fragen. Vorher konnte der Server „Du machst das zu schnell“ melden. Anfragen innerhalb der Pause gehen einmal an ihrem Ende raus.
