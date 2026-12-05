@@ -226,6 +226,7 @@ function UI.ChatInput(parent, onSend)
   input:SetAutoFocus(false)
   input:SetMaxLetters(255)
   ns.Skin.Apply("EditBox", input)
+  W.AddClear(input)
   ns.Pad.MeasureLeft(input) -- as wide as the pane: the controller finds it above and below its left end
   -- the channel the line goes to, left in the field, plus a placeholder while empty
   input.Channel = W.Text(input, "ChatFontNormal")
@@ -237,7 +238,7 @@ function UI.ChatInput(parent, onSend)
     self.Channel:SetText(label .. ":")
     self.Channel:SetTextColor(r, g, b)
     self.Placeholder:SetText(placeholder or "")
-    self:SetTextInsets(math.ceil(self.Channel:GetStringWidth() or 40) + 8, 4, 0, 0)
+    self:SetTextInsets(math.ceil(self.Channel:GetStringWidth() or 40) + 8, 18, 0, 0)
     self.Placeholder:SetShown((self:GetText() or "") == "")
   end
   input:SetScript("OnTextChanged", function(self) self.Placeholder:SetShown((self:GetText() or "") == "") end)

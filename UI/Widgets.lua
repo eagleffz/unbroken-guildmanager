@@ -340,7 +340,51 @@ function W.EditBox(parent, width, numeric)
   if numeric then box:SetNumeric(true) end
   box:SetScript("OnEscapePressed", box.ClearFocus)
   box:SetScript("OnEnterPressed", box.ClearFocus)
+  W.AddClear(box)
   return ns.Skin.Apply("EditBox", box)
+end
+
+-- A small red x at the right edge of an input field while it holds text: a click empties it (the field's
+-- OnTextChanged runs as if typed, so searches and filters follow). Left out on fields narrower than 60 and
+-- on fields with box.noClear (copy boxes). It never hides, it fades: its own OnUpdate keeps watching
+-- (a field's OnTextChanged is set again by its users, which would drop a hook).
+function W.AddClear(box)
+  local x = ns.CreateFrame("Button", nil, box)
+  x:SetSize(16, 16)
+  x:SetPoint("RIGHT", box, "RIGHT", -2, 0)
+  x:SetFrameLevel(box:GetFrameLevel() + 3)
+  x.Label = x:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  x.Label:SetPoint("CENTER", 0, 1)
+  x.Label:SetText("x")
+  x.Label:SetTextColor(0.86, 0.24, 0.2)
+  x:SetScript("OnEnter", function(self) self.Label:SetTextColor(1, 0.4, 0.33) end)
+  x:SetScript("OnLeave", function(self) self.Label:SetTextColor(0.86, 0.24, 0.2) end)
+  x:SetScript("OnClick", function()
+    if box.noClear then return end
+    box:SetText("")
+    local changed = box:GetScript("OnTextChanged")
+    if changed then pcall(changed, box, true) end
+    box:SetFocus()
+  end)
+  box:SetTextInsets(0, 16, 0, 0)
+  local wait, shown = 0, nil
+  x:SetAlpha(0)
+  x:EnableMouse(false)
+  x:SetScript("OnUpdate", function(self, elapsed)
+    wait = wait - elapsed
+    if wait > 0 then return end
+    wait = 0.15
+    local text = box:GetText()
+    local want = not box.noClear and box:IsEnabled() and text ~= nil and text ~= "" and (box:GetWidth() or 0) >= 60
+    if want ~= shown then
+      shown = want
+      self:SetAlpha(want and 1 or 0)
+      self:EnableMouse(want)
+      if not want and self:IsMouseOver() then self.Label:SetTextColor(0.86, 0.24, 0.2) end
+    end
+  end)
+  box.Clear = x
+  return x
 end
 
 -- Page scaffold --------------------------------------------------------------------------------------

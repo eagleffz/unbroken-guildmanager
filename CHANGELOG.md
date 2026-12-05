@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.14.2 (2026-12-05)
+
+- Neu: Eingabefelder (Suchen, Filter, Formulare, Chatzeile) haben rechts am Rand ein kleines rotes x, sobald etwas drinsteht. Ein Klick leert das Feld; Suchen und Filter gehen gleich mit. Bei sehr schmalen Feldern (z. B. Zahlen) und reinen Kopierfeldern gibt es kein x.
+
 ## 1.14.1 (2026-12-05)
 
 - Befördern und Degradieren (Mitglieder → Verwalten): Der Button heißt jetzt „Befördern zu <Rang>“ bzw. „Degradieren zu <Rang>“. Daneben zeigt ein kleines Fenster alle Ränge der Gilde: der jetzige Rang des Mitglieds gelb, der neue grün (befördern) oder rot (degradieren).
