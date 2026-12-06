@@ -245,12 +245,20 @@ function UI.SecureAction(button, getAction, tooltip, onPlainClick)
   button:HookScript("OnEnter", Lay)
   if button.HasScript and button:HasScript("OnClick") then
     button:SetScript("OnClick", function(self)
-      if UI.AtBank and UI.AtBank() and not InCombatLockdown() then
+      local combat = InCombatLockdown()
+      -- (an action of UnbrokenGM's own, no click or command of Blizzard's: fine in combat too, e.g.
+      -- deleting a line-up from the question; only guild commands wait for the fight's end)
+      local action = combat and getAction(self)
+      local secure = type(action) == "table" and (action.click or action.macro)
+      if UI.AtBank and UI.AtBank() and not combat then
         ns.Print(ns.L.OPEN_WITH_J)
-      elseif onPlainClick and not InCombatLockdown() then
+      elseif onPlainClick and (not combat or not secure) then
         onPlainClick(self)
       else
         ns.Print(ns.L.NOT_IN_COMBAT)
+        -- (also in the middle of the screen: the chat line went unseen, 2026-12-06)
+        local errors = rawget(_G, "UIErrorsFrame")
+        if errors and errors.AddMessage then errors:AddMessage(ns.L.NOT_IN_COMBAT, 1, 0.3, 0.25) end
       end
     end)
   end

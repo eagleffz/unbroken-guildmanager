@@ -2067,12 +2067,21 @@ end
 -- (GameDKP.Raid) or the group loot master's (raidInfo). Optional on both sides: auxLoot checks for
 -- UnbrokenGMAPI and goes on as before without it.
 --   UnbrokenGMAPI.RaidRunning()   true while a DKP raid of UnbrokenGM runs in the group
+--   UnbrokenGMAPI.HandlesLoot()   true when this client's loot master window takes the loot: the player's
+--                                 own raid runs in a group and the player may edit it
 --   UnbrokenGMAPI.LootMode()      "dkp" | "sr" | "lc": how that raid's loot goes
 --   UnbrokenGMAPI.Listen(fn)      fn() after the raid starts or ends
 local listeners = {}
+-- A raid left running from an earlier session does not count while the player is solo.
+local function OwnRaidInGroup()
+  if GameDKP.demo then return GameDKP.Raid() ~= nil end
+  return GameDKP.Raid() ~= nil and IsInGroup ~= nil and IsInGroup() == true
+end
 _G.UnbrokenGMAPI = {
-  version = 1,
-  RaidRunning = function() return GameDKP.Raid() ~= nil or GameDKP.raidInfo ~= nil end,
+  version = 2,
+  RaidRunning = function() return OwnRaidInGroup() or GameDKP.raidInfo ~= nil end,
+  -- the same test OnLootOpened makes before it lists the loot
+  HandlesLoot = function() return OwnRaidInGroup() and GameDKP.CanEdit() end,
   LootMode = function() return GameDKP.LootMode() end,
   Listen = function(fn) if type(fn) == "function" then listeners[#listeners + 1] = fn end end,
 }

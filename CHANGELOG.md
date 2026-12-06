@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.30.1 (2026-12-06)
+
+- Bestätigungsfragen im Kampf: Reine Addon-Aktionen (z. B. Aufstellung oder Raid im Raidplaner löschen) funktionieren jetzt auch im Kampf. Bisher blockierte der „Ja“-Knopf still, die Meldung kam nur im Chat.
+- Gildenbefehle, die im Kampf wirklich nicht gehen (z. B. Mitglied entfernen, befördern), zeigen „Im Kampf nicht möglich“ jetzt zusätzlich gut sichtbar in der Bildschirmmitte.
+
+## 1.30.1 (2026-12-06)
+
+- Zusammenspiel mit auxLoot: Ein Raid, der aus einer früheren Sitzung noch läuft, zählt nicht mehr, solange du allein unterwegs bist. auxLoot behält dann in Dungeons und Twinkruns seinen Master Loot.
+- Neu in der Schnittstelle: UnbrokenGMAPI.HandlesLoot(), wahr, wenn das Lootmeister-Fenster dieses Spielers den Loot übernimmt (eigener Raid in der Gruppe, Offizier). auxLoot tritt nur dann zurück, also nicht mehr, wenn jemand anderes den Raid führt.
+
 ## 1.30.0 (2026-12-06)
 
 - Zusammenspiel mit auxLoot (ab 0.12.0): Läuft im Guildmanager ein Raid (der eigene oder der des Lootmeisters in der Gruppe), übernimmt das Lootmeister-Fenster des Guildmanagers den Master Loot, und auxLoot blendet seinen Master-Loot-Bereich aus. Ohne Guildmanager-Raid (Twinkruns, Dungeons) würfelt auxLoot wie bisher.
