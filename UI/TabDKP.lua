@@ -781,6 +781,9 @@ end
 
 -- (before the communities, 11: a side tab without a button in the bottom row, which the buttons after it
 -- would be anchored to)
+-- (who sees it: the officers' switch in the Management tab, showDkp; and only with DKP points at all)
+local shownByOfficers = UI.TabShown("showDkp")
 UI.RegisterTab("dkp", 10.5, "TAB_DKP", Build, nil, function()
-  return not (ns.GameSR and ns.GameSR.Enabled() and ns.GameDKP.Config().system ~= "both") and ns.GameDKP.Points()
+  return shownByOfficers() and not (ns.GameSR and ns.GameSR.Enabled() and ns.GameDKP.Config().system ~= "both")
+    and ns.GameDKP.Points()
 end)

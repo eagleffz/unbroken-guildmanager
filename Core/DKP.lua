@@ -63,6 +63,7 @@ DKP.DEFAULTS = {
   showOverview = "officers",
   showFame = "all",
   showAttunes = "all",
+  showDkp = "all",
   showInfo = "all",
   showRanks = "all",
 }
@@ -70,7 +71,7 @@ DKP.DEFAULTS = {
 local SHOW = { all = true, officers = true, off = true }
 local CHOICES = {
   system = { dkp = true, sr = true, lc = true, both = true }, lcVotes = { open = true, anon = true }, ctaWho = { all = true, officers = true },
-  showOverview = SHOW, showFame = SHOW, showAttunes = SHOW, showInfo = SHOW, showRanks = SHOW,
+  showOverview = SHOW, showFame = SHOW, showAttunes = SHOW, showInfo = SHOW, showRanks = SHOW, showDkp = SHOW,
 }
 -- the bounds of each number in the settings (DKP.LIMITS: the rules window shows them)
 local LIMITS = {

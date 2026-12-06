@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.33.0 (2026-12-06)
+
+- Verwaltung: Wer den DKP-Tab sieht, ist jetzt einstellbar (Alle / Nur Offiziere / Aus), wie bei Übersicht, Ruhmeshalle, Attunes, Info und Ränge.
+
 ## 1.32.2 (2026-12-06)
 
 - Raidplaner, Loot in zwei Schritten: Zuerst die Loot-Art wählen („1. Loot-Art“). Bei Soft Reserve oder Loot Council öffnet sich direkt danach das Menü „2. Einstellungen: …“ mit genau den Optionen dieses Systems.

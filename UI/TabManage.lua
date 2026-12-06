@@ -355,7 +355,7 @@ local function Build(panel)
   view.Shows = {}
   local cells = {
     { "showOverview", "TAB_OVERVIEW", 0, 1 }, { "showFame", "TAB_FAME", 1, 0 }, { "showAttunes", "TAB_ATTUNES", 1, 1 },
-    { "showInfo", "TAB_INFO", 2, 0 }, { "showRanks", "TAB_RANKS", 2, 1 },
+    { "showInfo", "TAB_INFO", 2, 0 }, { "showRanks", "TAB_RANKS", 2, 1 }, { "showDkp", "TAB_DKP", 3, 0 },
   }
   for _, cell in ipairs(cells) do
     local key, label, row, col = cell[1], L[cell[2]], cell[3], cell[4]
@@ -381,7 +381,7 @@ local function Build(panel)
 
   -- the full wipe
   local wipeTitle = W.Text(data, "GameFontNormal", L.WIPE_TITLE)
-  wipeTitle:SetPoint("TOPLEFT", blTitle, "BOTTOMLEFT", 0, -96)
+  wipeTitle:SetPoint("TOPLEFT", blTitle, "BOTTOMLEFT", 0, -122)
   wipeTitle:SetTextColor(1, 0.35, 0.29)
   view.WipeInfo = W.Text(data, "GameFontHighlightSmall", L.WIPE_INFO)
   view.WipeInfo:SetPoint("TOPLEFT", wipeTitle, "BOTTOMLEFT", 0, -6)
