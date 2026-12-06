@@ -178,6 +178,7 @@ local function Store(raw)
   if not plan then return nil end
   plans[plan.id] = plan
   ns.Fire("ROSTERPLAN")
+  ns.Fire("ROSTERPLAN_SAVED", plan.id)
   Send("ROSP", { p = { plan } })
   return plan
 end
@@ -288,6 +289,29 @@ function RP.Invite(id)
     if m and not m.online then offline = offline + 1 else names[#names + 1] = e[2] end
   end
   return ns.GameRaidGroups.InviteNames(names), offline
+end
+
+-- Starts the DKP raid for a line-up (Game/DKP.lua StartRaid): pool = a raid group's id (its DKP pool) or
+-- nil (the guild's general pool). The raid's DKP go to everyone of the guild in the group (the line-up
+-- decides who comes, not the raid group's member list). With soft reserves and a list before the raid
+-- for the line-up (Game/SoftResPre.lua) and none running, the loot master takes the list over.
+-- Returns true, or false and why.
+function RP.StartRaid(id, pool)
+  local plan = RP.Get(id)
+  if not plan then return false, "none" end
+  local DKP = ns.GameDKP
+  if not DKP.CanEdit() then return false, "rights" end
+  if DKP.Raid() then return false, "running" end
+  if pool and not ns.GameRaidGroups.Get(pool) then pool = nil end
+  if not DKP.StartRaid(pool, plan.name) then return false, "rights" end
+  local raid = DKP.Raid()
+  if raid then raid.plan = plan.id end
+  local list = ns.GameSRPre and ns.GameSRPre.ForPlan(plan.id)
+  if list and DKP.Config().system == "sr" and not ns.GameSR.State() then
+    local ok, why = ns.GameSRPre.ToLive(list.id)
+    if not ok and why then ns.Print(ns.L["RES_ERR_" .. tostring(why):upper()] or tostring(why)) end
+  end
+  return true
 end
 
 -- Moves the raid's members into the groups of the plan, one change at a time (the game answers each with

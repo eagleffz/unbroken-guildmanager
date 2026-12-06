@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.24.0 (2026-12-06)
+
+- Kader-Reserves: Offiziere öffnen im Reserve-Fenster Reserves für eine Aufstellung des Rosterplaners („Für Kader öffnen“). Alle Geplanten (auch die Bank) reservieren schon vor dem Raid, ohne Gruppe; gildenweit synchronisiert wie die DKP.
+- Vor dem Raid zählen zuerst die von Offizieren vergebenen Hard Reserves, danach gilt die zeitliche Reihenfolge; eigene Einträge, die nicht zählen, werden markiert.
+- Offiziere: Hard Reserves vergeben, sperren/öffnen, „Kader aktualisieren“, „Im Raid übernehmen“ (die Live-Reserves starten mit der Liste) und Löschen. Listenwahl oben rechts im Fenster.
+- Rosterplaner: „Raid starten“ startet den DKP-Raid für die Aufstellung mit wählbarem DKP-Pool; DKP gehen an alle Gildenmitglieder in der Gruppe. Bei Soft Reserves wird die Kader-Liste dabei automatisch übernommen.
+
 ## 1.23.0 (2026-12-06)
 
 - Rosterplaner: Größe (10, 20 oder 40 Spieler) und Ziel (ein Raid aus der Raidliste) pro Aufstellung einstellbar. Das Ziel setzt die passende Größe; eine nach ihrem Raid benannte Aufstellung übernimmt den neuen Namen. Bei kleinerer Größe rutschen überzählige Spieler nach vorn oder auf die Ersatzbank. Im Ziel-Menü gibt es „Raidliste bearbeiten …“.

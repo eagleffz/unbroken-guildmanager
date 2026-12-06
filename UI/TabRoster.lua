@@ -146,6 +146,22 @@ local function Build(panel)
     ns.Print(L.ROS_INVITED:format(sent, offline))
   end, 110, { small = true }))
   W.Tooltip(view.Invite, L.ROS_INVITE, L.ROS_INVITE_TIP)
+  -- the DKP raid for this line-up: its pool picked here (a raid group's DKP, or the general pool)
+  view.StartRaid = page:Right(W.MenuButton(page.Bar, L.ROS_START_RAID, function()
+    local items = { { text = L.ROS_POOL, isTitle = true } }
+    local function Go(pool)
+      if not view.id then return end
+      local ok, why = RP.StartRaid(view.id, pool)
+      Say(ok, why)
+      view:Refresh()
+    end
+    items[#items + 1] = { text = L.ROS_POOL_GENERAL, onClick = function() Go(nil) end }
+    for _, group in ipairs(ns.GameRaidGroups.Groups()) do
+      items[#items + 1] = { text = group.name, onClick = function() Go(group.id) end }
+    end
+    return items
+  end, 120, 220))
+  W.Tooltip(view.StartRaid, L.ROS_START_RAID, L.ROS_START_RAID_TIP)
   view.Counts = page:Fill(W.Text(page.Bar, "GameFontHighlightSmall"))
 
   -- changes of the picked plan, saved at once
@@ -458,6 +474,7 @@ local function Build(panel)
     for _, control in ipairs({ self.Name, self.Size, self.Target, self.Copy, self.Delete, self.Invite, self.Arrange }) do
       control:SetEnabled(plan ~= nil)
     end
+    self.StartRaid:SetEnabled(plan ~= nil and not ns.GameDKP.Raid())
     local raid = plan and self.RaidOf(plan.raid)
     self.Size:SetText(L.ROS_SIZE_N:format(self.size))
     self.Target:SetText(raid and raid.name or L.ROS_TARGET_NONE)
@@ -551,6 +568,7 @@ local function Build(panel)
   function view:OnShow() self:Refresh() end
   ns.On("ROSTERPLAN", function() view:Refresh() end)
   ns.On("ROSTER", function() view:Refresh() end)
+  ns.On("DKP_RAID", function() if view:IsVisible() then view:Refresh() end end)
   return view
 end
 

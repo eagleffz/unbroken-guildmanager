@@ -265,8 +265,9 @@ end
 function GameDKP.AwardTargets()
   local members = GameDKP.GroupMembers()
   local raid = GameDKP.Raid()
+  -- (a raid started from a line-up of the roster planner: everyone of the guild in the group)
   local group = raid and raid.group and ns.GameRaidGroups and ns.GameRaidGroups.Get(raid.group)
-  if not group then return members end
+  if not group or raid.plan then return members end
   local inGroup = {}
   for _, name in ipairs(members) do inGroup[ns.Names.Key(name)] = true end
   local list, alone = {}, #members <= 1

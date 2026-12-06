@@ -59,6 +59,21 @@ end
 
 function GameSR.State() return Store() end
 
+-- What the reserve window shows: the live reserves, else the list before the raid it picked
+-- (GameSR.view, a list of Game/SoftResPre.lua; read as a state with pre = true)
+GameSR.view = nil
+local function View()
+  local s = Store()
+  if s then return s end
+  return GameSR.view and ns.GameSRPre and ns.GameSRPre.State(GameSR.view) or nil
+end
+function GameSR.Shown() return View() end
+-- the list before the raid the player works on now (no live reserves), else nil
+local function Pre()
+  if Store() or not GameSR.view or not ns.GameSRPre then return nil end
+  return ns.GameSRPre.Get(GameSR.view) and GameSR.view or nil
+end
+
 local function SetState(s)
   ns.Settings().srState = s
   ns.Fire("SOFTRES")
@@ -101,7 +116,9 @@ GameSR.requested = requested
 
 -- The reserves of a character: { itemID, ... }
 function GameSR.Mine(name)
-  local s = Store()
+  local lid = Pre()
+  if lid and (not name or ns.Names.Same(name, ns.PlayerName())) then return (ns.GameSRPre.Own(lid)) end
+  local s = View()
   local rec = s and s.res[ns.Names.Key(name or ns.PlayerName())]
   return rec and rec.items or {}
 end
@@ -109,7 +126,12 @@ end
 -- The hard reserves of a character: { itemID, ... } by item number; own: only those set by the player
 -- (not those the host gave)
 function GameSR.MineHard(name, own)
-  local s = Store()
+  local lid = Pre()
+  if lid and own and (not name or ns.Names.Same(name, ns.PlayerName())) then
+    local _, hard = ns.GameSRPre.Own(lid)
+    return hard
+  end
+  local s = View()
   local out = {}
   if not s then return out end
   name = name or ns.PlayerName()
@@ -142,7 +164,7 @@ end
 
 -- Every hard reserve: { { id, link, name }, ... } by name of the item
 function GameSR.HardList()
-  local s = Store()
+  local s = View()
   local list = {}
   if not s then return list end
   for id, name in pairs(s.hard) do
@@ -155,7 +177,7 @@ end
 
 -- Every reserved item: { { id, names = { ... } }, ... } by name of the item
 function GameSR.ByItem()
-  local s = Store()
+  local s = View()
   local byId, list = {}, {}
   if not s then return list end
   for _, rec in pairs(s.res) do
@@ -251,6 +273,8 @@ end
 
 -- A hard reserve (the host): the item goes to name; its soft reserves are taken back. name nil: removed
 function GameSR.SetHard(link, name)
+  local lid = Pre()
+  if lid then return ns.GameSRPre.SetHard(lid, link, name) end
   local s = Store()
   if not s or not GameSR.IsHost() then return false, "rights" end
   local id = GameSR.ItemID(link)
@@ -322,6 +346,24 @@ function GameSR.Restore(used)
   s.ts = ns.Now()
   SetState(s)
   Broadcast()
+end
+
+-- The live reserves start with what a list before the raid holds (Game/SoftResPre.lua ToLive; the host)
+function GameSR.Load(res, hard, given, listId)
+  local s = Store()
+  if not s or not GameSR.IsHost() then return false end
+  s.res, s.hard, s.given, s.list = {}, {}, {}, listId
+  for key, rec in pairs(res or {}) do
+    local items = {}
+    for i, id in ipairs(rec.items) do if i <= s.max then items[#items + 1] = id end end
+    s.res[key] = { name = rec.name, items = items }
+  end
+  for id, name in pairs(hard or {}) do s.hard[id] = name end
+  for id in pairs(given or {}) do s.given[id] = true end
+  s.ts = ns.Now()
+  SetState(s)
+  Broadcast()
+  return true
 end
 
 function GameSR.End()
@@ -473,6 +515,8 @@ function GameSR.SetMine(items)
 end
 
 function GameSR.Add(link)
+  local lid = Pre()
+  if lid then return ns.GameSRPre.Add(lid, link, false) end
   local id = GameSR.ItemID(link)
   if not id then return false, "item" end
   local items = {}
@@ -488,6 +532,11 @@ function GameSR.Add(link)
 end
 
 function GameSR.Remove(index)
+  local lid = Pre()
+  if lid then
+    local id = GameSR.Mine()[index]
+    return ns.GameSRPre.Remove(lid, id, false)
+  end
   local items = {}
   for i, have in ipairs(GameSR.Mine()) do
     if i ~= index then items[#items + 1] = have end
@@ -521,6 +570,8 @@ end
 
 -- A hard reserve of the player's own (as many as s.hmax allows)
 function GameSR.AddHard(link)
+  local lid = Pre()
+  if lid then return ns.GameSRPre.Add(lid, link, true) end
   local s = Store()
   if not s then return false, "none" end
   if (s.hmax or 0) < 1 then return false, "nohard" end
@@ -542,6 +593,8 @@ function GameSR.AddHard(link)
 end
 
 function GameSR.RemoveHard(id)
+  local lid = Pre()
+  if lid then return ns.GameSRPre.Remove(lid, id, true) end
   local ids = {}
   for _, have in ipairs(GameSR.MineHard(nil, true)) do
     if have ~= id then ids[#ids + 1] = have end
