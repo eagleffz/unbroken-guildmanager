@@ -53,6 +53,7 @@ local function Store()
   local s = settings.srState
   if type(s) ~= "table" or type(s.res) ~= "table" then return nil end
   if type(s.hard) ~= "table" then s.hard = {} end
+  if type(s.given) ~= "table" then s.given = {} end -- hard reserves the host gave: { [itemID] = true }
   return s
 end
 
@@ -105,14 +106,15 @@ function GameSR.Mine(name)
   return rec and rec.items or {}
 end
 
--- The hard reserves of a character: { itemID, ... } (those the host gave included), by item number
-function GameSR.MineHard(name)
+-- The hard reserves of a character: { itemID, ... } by item number; own: only those set by the player
+-- (not those the host gave)
+function GameSR.MineHard(name, own)
   local s = Store()
   local out = {}
   if not s then return out end
   name = name or ns.PlayerName()
   for id, who in pairs(s.hard) do
-    if ns.Names.Same(who, name) then out[#out + 1] = id end
+    if ns.Names.Same(who, name) and not (own and s.given[id]) then out[#out + 1] = id end
   end
   table.sort(out)
   return out
@@ -188,7 +190,7 @@ local function Packed(s)
     if #rec.items > 0 then r[#r + 1] = { rec.name, rec.items } end
   end
   local hd = {}
-  for id, name in pairs(s.hard) do hd[#hd + 1] = { id, name } end
+  for id, name in pairs(s.hard) do hd[#hd + 1] = { id, name, s.given[id] and 1 or nil } end
   return { i = s.id, h = s.host, l = s.label, m = s.max, hm = s.hmax or 0, o = s.open, ts = s.ts, r = r, hd = hd }
 end
 
@@ -259,6 +261,7 @@ function GameSR.SetHard(link, name)
     local m = ns.Roster.Find(name)
     if m then name = m.name end
     s.hard[id] = name
+    s.given[id] = true
     for key, rec in pairs(s.res) do
       local kept = {}
       for _, item in ipairs(rec.items) do if item ~= id then kept[#kept + 1] = item end end
@@ -267,6 +270,7 @@ function GameSR.SetHard(link, name)
     Announce(L().RES_SAY_HARD_SET:format(GameSR.Link(id), (name:match("^[^-]+"))))
   else
     s.hard[id] = nil
+    s.given[id] = nil
   end
   s.ts = ns.Now()
   SetState(s)
@@ -280,11 +284,12 @@ function GameSR.UseUp(link, name)
   local s, id = Store(), GameSR.ItemID(link)
   if not s or not id or not GameSR.IsHost() then return nil end
   if s.hard[id] and ns.Names.Same(s.hard[id], name) then
-    s.hard[id] = nil
+    local given = s.given[id]
+    s.hard[id], s.given[id] = nil, nil
     s.ts = ns.Now()
     SetState(s)
     Broadcast()
-    return { hard = true, id = id, name = name }
+    return { hard = true, id = id, name = name, given = given }
   end
   local rec = s.res[ns.Names.Key(name)]
   if not rec then return nil end
@@ -307,6 +312,7 @@ function GameSR.Restore(used)
   if not s or type(used) ~= "table" or not GameSR.IsHost() then return end
   if used.hard then
     s.hard[used.id] = used.name
+    s.given[used.id] = used.given
   else
     local key = ns.Names.Key(used.name)
     local rec = s.res[key] or { name = used.name, items = {} }
@@ -367,7 +373,8 @@ local function PutHard(name, items)
   local key = ns.Names.Key(name)
   local count = 0
   for id, who in pairs(s.hard) do
-    if ns.Names.Same(who, name) then
+    -- (what the host gave stays and does not count against the player's own)
+    if ns.Names.Same(who, name) and not s.given[id] then
       if want[id] then count = count + 1 else s.hard[id] = nil end
     end
   end
@@ -493,7 +500,11 @@ local function SetMineHard(ids)
   local s = Store()
   if not s then return false, "none" end
   if not s.open then return false, "locked" end
-  if GameSR.IsHost() then return PutHard(ns.PlayerName(), ids) end
+  if GameSR.IsHost() then
+    local ok, refused = PutHard(ns.PlayerName(), ids)
+    if ok and (refused or 0) > 0 then return false, "taken" end
+    return ok, refused
+  end
   local mine = GameSR.Mine()
   Send("SRR", { i = s.id, it = mine, hd = ids }, "WHISPER", s.host)
   -- shown right away; the host's next state confirms it (or takes it back)
@@ -501,7 +512,7 @@ local function SetMineHard(ids)
   local want = {}
   for _, id in ipairs(ids) do want[id] = true end
   for id, who in pairs(s.hard) do
-    if ns.Names.Same(who, me) and not want[id] then s.hard[id] = nil end
+    if ns.Names.Same(who, me) and not want[id] and not s.given[id] then s.hard[id] = nil end
   end
   for id in pairs(want) do s.hard[id] = s.hard[id] or me end
   SetState(s)
@@ -524,7 +535,7 @@ function GameSR.AddHard(link)
       end
     end
   end
-  local ids = GameSR.MineHard()
+  local ids = GameSR.MineHard(nil, true)
   if #ids >= s.hmax then return false, "hardfull" end
   ids[#ids + 1] = id
   return SetMineHard(ids)
@@ -532,7 +543,7 @@ end
 
 function GameSR.RemoveHard(id)
   local ids = {}
-  for _, have in ipairs(GameSR.MineHard()) do
+  for _, have in ipairs(GameSR.MineHard(nil, true)) do
     if have ~= id then ids[#ids + 1] = have end
   end
   return SetMineHard(ids)
@@ -557,15 +568,18 @@ function GROUP.SRS(d, sender)
       res[ns.Names.Key(name)] = { name = name, items = clean }
     end
   end
-  local hard = {}
+  local hard, given = {}, {}
   for _, pair in ipairs(type(d.hd) == "table" and d.hd or {}) do
-    if type(pair[1]) == "number" and type(pair[2]) == "string" then hard[pair[1]] = pair[2] end
+    if type(pair[1]) == "number" and type(pair[2]) == "string" then
+      hard[pair[1]] = pair[2]
+      if pair[3] == 1 then given[pair[1]] = true end
+    end
   end
   local was = Store()
   SetState({ id = d.i, host = sender, label = type(d.l) == "string" and d.l:sub(1, LABEL_MAX) or "",
     max = math.max(1, math.min(MAX_RES, tonumber(d.m) or 1)), hmax = math.max(0, math.min(MAX_HARD, tonumber(d.hm) or 0)),
     open = d.o == true, ts = tonumber(d.ts) or ns.Now(),
-    res = res, hard = hard })
+    res = res, hard = hard, given = given })
   -- newly opened: the window comes up (unless switched off)
   if (not was or was.id ~= d.i) and d.o == true and ns.Settings().srAutoOpen ~= false and ns.UI.SoftRes then
     ns.UI.SoftRes.Show()

@@ -3,7 +3,8 @@
 -- channel of the DKP messages (never the guild channel):
 --   ROSD { d = { [id] = ts } }   what an officer has (after login, every few minutes)
 --   ROSP { p = { Plan, ... } }   plans, new or changed ones; a deleted one as { id, ts, by, deleted }
--- Plan = { id, name, ts, by, s = { { slot 1..40, "Name", role }, ... }, b = { "Name", ... } }
+-- Plan = { id, name, ts, by, size (10, 20, 40), raid (an id of the raid list, Game/RaidGroups.lua, or nil),
+--   s = { { slot 1..size, "Name", role }, ... }, b = { "Name", ... } }
 -- Taken from officers (Roster.IsOfficer) only; the newer ts wins. Slot n sits in raid group ceil(n / 5).
 local _, ns = ...
 
@@ -14,6 +15,7 @@ RP.SLOTS = 40
 RP.BENCH = 15
 local TEXT = 40
 local ROLE_OK = { tank = true, heal = true, dps = true }
+local SIZE_OK = { [10] = true, [20] = true, [40] = true }
 local DIGEST_EVERY = 300
 
 local function IsInt(n) return type(n) == "number" and n == n and n == math.floor(n) end
@@ -36,12 +38,14 @@ function RP.Validate(raw)
   local id, by = Text(raw.id, 60), Text(raw.by, 60)
   if not id or not by or not IsInt(raw.ts) then return nil end
   if raw.deleted then return { id = id, ts = raw.ts, by = by, deleted = true } end
-  local plan = { id = id, ts = raw.ts, by = by, name = Text(raw.name) or "?", s = {}, b = {} }
+  local size = SIZE_OK[raw.size] and raw.size or RP.SLOTS
+  local plan = { id = id, ts = raw.ts, by = by, name = Text(raw.name) or "?", size = size, raid = Text(raw.raid, 24),
+    s = {}, b = {} }
   local seen, used = {}, {}
   for _, e in ipairs(type(raw.s) == "table" and raw.s or {}) do
     local slot, name = type(e) == "table" and e[1], type(e) == "table" and Text(e[2], 60)
     local key = name and ns.Names.Key(name)
-    if IsInt(slot) and slot >= 1 and slot <= RP.SLOTS and key and not seen[key] and not used[slot] then
+    if IsInt(slot) and slot >= 1 and slot <= size and key and not seen[key] and not used[slot] then
       seen[key], used[slot] = true, true
       plan.s[#plan.s + 1] = { slot, name, ROLE_OK[e[3]] and e[3] or nil }
     end
@@ -78,7 +82,7 @@ end
 
 -- A plan to change: { id, name, slots = { [slot] = { n, r } }, bench = { names } }
 function RP.Open(plan)
-  local w = { id = plan.id, name = plan.name, slots = {}, bench = {} }
+  local w = { id = plan.id, name = plan.name, size = plan.size or RP.SLOTS, raid = plan.raid, slots = {}, bench = {} }
   for _, e in ipairs(plan.s) do w.slots[e[1]] = { n = e[2], r = e[3] } end
   for i, n in ipairs(plan.b) do w.bench[i] = n end
   return w
@@ -99,6 +103,7 @@ end
 -- swap), or onto the bench when the name came from outside the plan.
 function RP.Place(w, name, slot, role)
   local where, at = RP.Locate(w, name)
+  if not slot and where ~= "bench" and #w.bench >= RP.BENCH then ns.Print(ns.L.ROS_BENCH_FULL:format(RP.BENCH)) return end
   local entry = where == "slot" and w.slots[at] or { n = name, r = role }
   if where == "slot" then w.slots[at] = nil elseif where == "bench" then table.remove(w.bench, at) end
   if not slot then
@@ -112,6 +117,20 @@ function RP.Place(w, name, slot, role)
   end
 end
 
+-- A new size: the places beyond it go onto the bench (as far as it has room)
+function RP.Resize(w, size)
+  if not SIZE_OK[size] then return end
+  w.size = size
+  for slot = size + 1, RP.SLOTS do
+    local e = w.slots[slot]
+    if e then
+      w.slots[slot] = nil
+      local free = RP.FreeSlot(w)
+      if free then w.slots[free] = e else w.bench[#w.bench + 1] = e.n end
+    end
+  end
+end
+
 function RP.Remove(w, name)
   local where, at = RP.Locate(w, name)
   if where == "slot" then w.slots[at] = nil elseif where == "bench" then table.remove(w.bench, at) end
@@ -119,7 +138,7 @@ end
 
 -- The first free slot (from group 1 on), nil when the raid is full
 function RP.FreeSlot(w)
-  for slot = 1, RP.SLOTS do
+  for slot = 1, w.size or RP.SLOTS do
     if not w.slots[slot] then return slot end
   end
   return nil
@@ -168,7 +187,7 @@ function RP.Save(w)
   local s = {}
   for slot, e in pairs(w.slots) do s[#s + 1] = { slot, e.n, e.r } end
   table.sort(s, function(a, b) return a[1] < b[1] end)
-  return Store({ id = w.id, name = w.name, s = s, b = w.bench })
+  return Store({ id = w.id, name = w.name, size = w.size, raid = w.raid, s = s, b = w.bench })
 end
 
 -- A plan changed by change(w) and saved

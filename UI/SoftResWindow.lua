@@ -398,7 +398,7 @@ local function Fill()
   frame.Input:SetShown(showMine)
   frame.Add:SetShown(showMine)
   local hmax = s and s.hmax or 0
-  local mineHard = GS.MineHard()
+  local mineHard = GS.MineHard(nil, true)
   frame.AddHard:SetShown(showMine and hmax > 0)
   local slots = 0
   if showMine then
@@ -457,7 +457,9 @@ local function Fill()
       row.id, row.link = entry.id, entry.link
       row.Link:SetText(entry.link)
       row.Name:SetText("|cffff9933" .. L.RES_HARD_FOR:format(Colored(entry.name)) .. "|r")
-      row.Remove:SetShown(isHost or (ns.Names.Same(entry.name, ns.PlayerName()) and (s.hmax or 0) > 0))
+      -- a player takes back his own hard reserves, not those the host gave him
+      row.Remove:SetShown(isHost or (ns.Names.Same(entry.name, ns.PlayerName()) and (s.hmax or 0) > 0
+        and not (s.given and s.given[entry.id])))
       row.Remove:SetEnabled(isHost or s.open)
     end
   end

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.23.0 (2026-12-06)
+
+- Rosterplaner: Größe (10, 20 oder 40 Spieler) und Ziel (ein Raid aus der Raidliste) pro Aufstellung einstellbar. Das Ziel setzt die passende Größe; eine nach ihrem Raid benannte Aufstellung übernimmt den neuen Namen. Bei kleinerer Größe rutschen überzählige Spieler nach vorn oder auf die Ersatzbank. Im Ziel-Menü gibt es „Raidliste bearbeiten …“.
+- Rosterplaner: Buff-Übersicht unter den Gruppen (grün mit Anzahl, rot fehlend), wie im Raidgruppen-Fenster.
+- Rosterplaner: Meldung, wenn die Ersatzbank voll ist (15), statt Spieler stillschweigend wegzulassen.
+- Reserves: Vom Raidlead vergebene Hard Reserves kann der Spieler nicht mehr selbst löschen, und sie zählen nicht mehr gegen seine eigenen Hard Reserves.
+- Reserves: Lehnt der Host (als Spieler) eine eigene Hard Reserve ab, weil jemand das Item schon reserviert hat, kommt jetzt eine Meldung.
+
 ## 1.22.0 (2026-12-06)
 
 - Neu: Rosterplaner (Reiter nur für Offiziere, neben der Verwaltung). Raid-Aufstellungen ohne Schlachtzug planen: 8 Gruppen à 5 Plätze plus Ersatzbank, Mitglieder rechts per Klick einsetzen (Suche, Filter Stufe 60 / online / alle), Plätze per Klick tauschen, Rechtsklick für Rolle, Ersatzbank oder herausnehmen. Oben stehen Anzahl, Tanks/Heiler/DD und die Klassen.

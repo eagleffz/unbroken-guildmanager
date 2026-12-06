@@ -67,6 +67,56 @@ local function Build(panel)
     view:Refresh()
   end)
   W.Tooltip(view.Name, L.ROS_NAME, L.ROS_NAME_TIP)
+  -- the size (10, 20, 40) and the target: a raid of the raid list (the Raid groups window keeps it)
+  local function RaidOf(id)
+    return id and RG.RaidById(ns.GameRaidGroups.Raids(), id) or nil
+  end
+  view.RaidOf = RaidOf
+  -- a line-up still named after its raid (or new) takes the new raid's name
+  local function Rename(w, old, new)
+    if new and (w.name == L.ROS_NEW_NAME or (old and w.name == old.name)) then w.name = new.name end
+  end
+  view.Size = page:Left(W.MenuButton(page.Bar, "", function()
+    local plan = view.id and RP.Get(view.id)
+    local items = { { text = L.ROS_SIZE, isTitle = true } }
+    for _, size in ipairs(RG.SIZES) do
+      items[#items + 1] = { text = L.ROS_SIZE_N:format(size), checked = plan and plan.size == size,
+        onClick = function()
+          view:Change(function(w)
+            RP.Resize(w, size)
+            local raid = RaidOf(w.raid)
+            if raid and raid.size ~= size then
+              local fits = RG.RaidsFor(ns.GameRaidGroups.Raids(), size)
+              Rename(w, raid, fits[1])
+              w.raid = fits[1] and fits[1].id or nil
+            end
+          end)
+        end }
+    end
+    return items
+  end, 70, 120))
+  view.Target = page:Left(W.MenuButton(page.Bar, "", function()
+    local plan = view.id and RP.Get(view.id)
+    local items = { { text = L.ROS_TARGET, isTitle = true },
+      { text = L.ROS_TARGET_NONE, checked = plan and not plan.raid, onClick = function()
+        view:Change(function(w) w.raid = nil end)
+      end } }
+    for _, raid in ipairs(ns.GameRaidGroups.Raids().list) do
+      items[#items + 1] = { text = raid.name .. Gray("  " .. L.ROS_SIZE_N:format(raid.size)),
+        checked = plan and plan.raid == raid.id,
+        onClick = function()
+          view:Change(function(w)
+            Rename(w, RaidOf(w.raid), raid)
+            w.raid = raid.id
+            if w.size ~= raid.size then RP.Resize(w, raid.size) end
+          end)
+        end }
+    end
+    -- the raid list is kept in the Raid groups window (Molten Core, Blackwing Lair ... added there)
+    items[#items + 1] = { text = Gray(L.ROS_EDIT_RAIDS), onClick = function() UI.RaidGroups.Show() end }
+    return items
+  end, 130, 220), 4)
+  W.Tooltip(view.Target, L.ROS_TARGET, L.ROS_TARGET_TIP)
   view.New = page:Left(W.Button(page.Bar, L.ROS_NEW, function()
     local plan = RP.New()
     if plan then view.id, view.sel = plan.id, nil end
@@ -104,6 +154,7 @@ local function Build(panel)
     RP.Change(view.id, fn)
     view:Refresh()
   end
+  function view:Change(fn) Change(fn) end
   -- a name into the marked slot (else the first free one); the mark is used up
   local function PutIn(name, role)
     Change(function(w)
@@ -141,7 +192,7 @@ local function Build(panel)
     row.plan = plan
     row.Hl:SetShown(plan.id == view.id)
     row.Name:SetText(plan.name)
-    row.Count:SetText(#plan.s .. "/" .. RP.SLOTS)
+    row.Count:SetText(#plan.s .. "/" .. (plan.size or RP.SLOTS))
   end)
   view.Plans:Place(6, -28, -6, 230)
   view.PlansEmpty = W.Text(left, "GameFontDisableSmall", L.ROS_NO_PLANS)
@@ -310,12 +361,69 @@ local function Build(panel)
     end
     view.Groups[g] = box
   end
-  -- two columns of four groups, as large as the room allows
+  -- the raid buffs the planned classes bring (Core/RaidGroups.lua RG.BUFFS): green with how many, red missing
+  local BUFF_COLS, BUFF_ROW = 5, 20
+  local buffRows = math.ceil(#RG.BUFFS / BUFF_COLS)
+  local BUFF_H = 30 + buffRows * BUFF_ROW
+  local buffBox = W.Box(mid)
+  buffBox:SetPoint("BOTTOMLEFT", 0, 0)
+  buffBox:SetPoint("BOTTOMRIGHT", 0, 0)
+  buffBox:SetHeight(BUFF_H)
+  view.BuffBox = buffBox
+  local buffTitle = W.Text(buffBox, "GameFontNormalSmall", L.RG_BUFFS)
+  buffTitle:SetPoint("TOPLEFT", 8, -7)
+  view.BuffHint = W.Text(buffBox, "GameFontDisableSmall")
+  view.BuffHint:SetPoint("LEFT", buffTitle, "RIGHT", 8, 0)
+  view.Buffs = {}
+  for i, buff in ipairs(RG.BUFFS) do
+    local cell = ns.CreateFrame("Frame", nil, buffBox)
+    cell:SetHeight(18)
+    cell.Icon = cell:CreateTexture(nil, "ARTWORK")
+    cell.Icon:SetSize(16, 16)
+    cell.Icon:SetPoint("LEFT", 0, 0)
+    cell.Icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    cell.Text = W.Text(cell, "GameFontHighlightSmall")
+    cell.Text:SetPoint("LEFT", cell.Icon, "RIGHT", 4, 0)
+    cell.Text:SetPoint("RIGHT", 0, 0)
+    cell.Text:SetWordWrap(false)
+    -- the spell's name and icon in the client's language, else UnbrokenGM's own
+    local name, _, icon = ns.Try(rawget(_G, "GetSpellInfo"), buff.spell)
+    if type(name) ~= "string" and C_Spell and C_Spell.GetSpellInfo then
+      local info = ns.Try(C_Spell.GetSpellInfo, buff.spell)
+      if type(info) == "table" then name, icon = info.name, info.iconID end
+    end
+    cell.name = (type(name) == "string" and name or L["RG_BUFF_" .. buff.key]) .. (buff.talent and "*" or "")
+    cell.Icon:SetTexture(icon or ("Interface\\Icons\\" .. buff.icon))
+    cell:EnableMouse(true)
+    cell:SetScript("OnEnter", function(self)
+      GameTooltip:SetOwner(self, "ANCHOR_TOP")
+      GameTooltip:SetText(self.name)
+      GameTooltip:AddLine(L.RG_BUFF_BY:format(UI.OverviewClassLabel(buff.class)), 1, 1, 1)
+      if buff.talent then GameTooltip:AddLine(L.RG_BUFF_TALENT, 0.8, 0.8, 0.8, true) end
+      GameTooltip:AddLine(self.count and self.count > 0 and L.RG_BUFF_HAVE:format(self.count) or L.RG_BUFF_MISSING,
+        self.count and self.count > 0 and 0.3 or 1, self.count and self.count > 0 and 0.9 or 0.35, 0.3)
+      GameTooltip:Show()
+    end)
+    cell:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    view.Buffs[i] = cell
+  end
+
+  -- two columns of groups (as many as the size has), as large as the room above the buffs allows
   local function Layout()
     local width, height = mid:GetWidth(), mid:GetHeight()
     if not width or width < 50 or not height or height < 50 then return end
+    local cellW = (width - 16) / BUFF_COLS
+    for i, cell in ipairs(view.Buffs) do
+      local col, line = (i - 1) % BUFF_COLS, math.floor((i - 1) / BUFF_COLS)
+      cell:ClearAllPoints()
+      cell:SetPoint("TOPLEFT", buffBox, "TOPLEFT", 8 + col * cellW, -26 - line * BUFF_ROW)
+      cell:SetWidth(cellW - 6)
+    end
+    local groups = math.floor((view.size or RP.SLOTS) / 5)
+    local rows = math.ceil(groups / 2)
+    local room = height - BUFF_H - GAP
     local boxW = (width - GAP) / 2
-    local boxH = (height - 3 * GAP) / 4
+    local boxH = math.min(30 + 5 * 25, (room - (rows - 1) * GAP) / rows)
     local slotH = math.max(14, math.min(24, (boxH - 30) / 5))
     for g, box in ipairs(view.Groups) do
       local col, row = (g - 1) % 2, math.floor((g - 1) / 2)
@@ -336,16 +444,24 @@ local function Build(panel)
 
   function view:Refresh()
     if not panel:IsVisible() then return end
-    Layout()
     local plans = RP.List()
     if self.id and not RP.Get(self.id) then self.id, self.sel = nil, nil end
     if not self.id and plans[1] then self.id = plans[1].id end
     local plan = self.id and RP.Get(self.id)
+    self.size = plan and plan.size or RP.SLOTS
+    if self.sel and self.sel > self.size then self.sel = nil end
+    Layout()
     for i, p in ipairs(plans) do p.index = i end
     self.Plans:SetItems(plans)
     self.PlansEmpty:SetShown(#plans == 0)
     if not self.Name:HasFocus() then self.Name:SetText(plan and plan.name or "") end
-    for _, control in ipairs({ self.Name, self.Copy, self.Delete, self.Invite, self.Arrange }) do control:SetEnabled(plan ~= nil) end
+    for _, control in ipairs({ self.Name, self.Size, self.Target, self.Copy, self.Delete, self.Invite, self.Arrange }) do
+      control:SetEnabled(plan ~= nil)
+    end
+    local raid = plan and self.RaidOf(plan.raid)
+    self.Size:SetText(L.ROS_SIZE_N:format(self.size))
+    self.Target:SetText(raid and raid.name or L.ROS_TARGET_NONE)
+    self.BuffBox:SetShown(plan ~= nil)
     self.NoPlan:SetShown(plan == nil)
 
     -- the slots, the counts
@@ -353,7 +469,7 @@ local function Build(panel)
     local roles, classes, classOrder = { tank = 0, heal = 0, dps = 0 }, {}, {}
     local planned = 0
     for g, box in ipairs(self.Groups) do
-      box:SetShown(plan ~= nil)
+      box:SetShown(plan ~= nil and g * 5 <= self.size)
       local n = 0
       for i = 1, 5 do
         local slot = box[i]
@@ -379,12 +495,31 @@ local function Build(panel)
       box.Title:SetText(L.ROS_GROUP:format(g))
     end
     table.sort(classOrder)
-    local parts = { (planned .. "/" .. RP.SLOTS),
+    local parts = { (planned .. "/" .. self.size),
       RG.RoleIcon("tank") .. roles.tank .. "  " .. RG.RoleIcon("heal") .. roles.heal .. "  " .. RG.RoleIcon("dps") .. roles.dps }
     local cls = {}
     for _, classFile in ipairs(classOrder) do cls[#cls + 1] = ClassIcon(classFile, 14) .. classes[classFile] end
     if #cls > 0 then parts[#parts + 1] = table.concat(cls, " ") end
     self.Counts:SetText(plan and table.concat(parts, "   ·   ") or "")
+
+    -- the buffs of the planned classes
+    local missing = 0
+    for i, item in ipairs(RG.Buffs(classes)) do
+      local cell = self.Buffs[i]
+      cell.count = item.count
+      if item.count > 0 then
+        cell.Text:SetText("|cff40e040" .. cell.name .. "|r" .. (item.count > 1 and (" |cff999999×" .. item.count .. "|r") or ""))
+        cell.Icon:SetDesaturated(false)
+        cell.Icon:SetAlpha(1)
+      else
+        missing = missing + 1
+        cell.Text:SetText("|cffff5a4a" .. cell.name .. "|r")
+        cell.Icon:SetDesaturated(true)
+        cell.Icon:SetAlpha(0.6)
+      end
+    end
+    self.BuffHint:SetText(missing > 0 and ("|cffff5a4a" .. L.RG_BUFFS_MISSING:format(missing) .. "|r")
+      or ("|cff40e040" .. L.RG_BUFFS_ALL .. "|r"))
 
     -- the bench
     self.BenchTitle:SetText(L.ROS_BENCH .. Gray(" (" .. #w.bench .. ")"))
