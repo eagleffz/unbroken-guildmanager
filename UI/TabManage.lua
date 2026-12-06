@@ -186,52 +186,51 @@ local function Build(panel)
     view:Refresh()
   end)
   view.LootSystem:SetPoint("TOPLEFT", lootTitle, "BOTTOMLEFT", -2, -6)
-  view.SrMax = W.MenuButton(data, "", function()
+  -- each system explains itself on its button
+  for i, key in ipairs({ "DKP", "SR", "LC" }) do
+    local button = view.LootSystem.buttons[i]
+    if button then W.Tooltip(button, L["LOOT_SYSTEM_" .. key], L["LOOT_SYSTEM_" .. key .. "_INFO"]) end
+  end
+  -- what the system picked does, in a line or three
+  view.LootInfo = W.Text(data, "GameFontHighlightSmall")
+  view.LootInfo:SetPoint("TOPLEFT", view.LootSystem, "BOTTOMLEFT", 2, -8)
+  view.LootInfo:SetPoint("RIGHT", -12, 0)
+  view.LootInfo:SetJustifyH("LEFT")
+  view.LootInfo:SetWordWrap(true)
+  -- the settings of the system picked, grouped in a box: a label left, its value right (Refresh lays out
+  -- the rows of the system shown)
+  view.LootBox = W.Box(data, 0.05, 0.45)
+  view.LootBox:SetPoint("TOPLEFT", view.LootSystem, "BOTTOMLEFT", 0, -8)
+  view.LootBox:SetPoint("RIGHT", -12, 0)
+  view.LootBox.Title = W.Text(view.LootBox, "GameFontNormalSmall")
+  view.LootBox.Title:SetPoint("TOPLEFT", 10, -7)
+  local box = view.LootBox
+  local function Row(key, labelKey, button)
+    button.Label = W.Text(box, "GameFontHighlightSmall", L[labelKey])
+    button.Label:SetWidth(150)
+    button.Label:SetWordWrap(false)
+    button.key = key
+    return button
+  end
+  view.SrMax = Row("sr", "LOOT_OPT_SOFT", W.MenuButton(box, "", function()
     local items = { { text = L.RES_MAX_TITLE, isTitle = true } }
     for n = 1, 5 do
       items[#items + 1] = { text = tostring(n), checked = G.Config().srMax == n, onClick = function() SaveSetting("srMax", n) end }
     end
     return items
-  end, 100, 220)
-  view.SrMax:SetPoint("LEFT", view.LootSystem, "RIGHT", 8, 0)
+  end, 190, 190))
   W.Tooltip(view.SrMax, L.RES_MAX_TITLE, L.RES_MAX_TIP)
   -- the hard reserves a player may set himself (the host may change both when opening a raid's reserves)
-  view.HrMax = W.MenuButton(data, "", function()
+  view.HrMax = Row("sr", "LOOT_OPT_HARD", W.MenuButton(box, "", function()
     local items = { { text = L.RES_HMAX_TITLE, isTitle = true } }
     for n = 0, ns.GameSR.MAX_HARD do
       items[#items + 1] = { text = n == 0 and L.RES_HMAX_HOST or tostring(n), checked = G.Config().hrMax == n,
         onClick = function() SaveSetting("hrMax", n) end }
     end
     return items
-  end, 100, 220)
-  view.HrMax:SetPoint("LEFT", view.SrMax, "RIGHT", 6, 0)
+  end, 190, 190))
   W.Tooltip(view.HrMax, L.RES_HMAX_TITLE, L.RES_HMAX_TIP)
-  -- loot council (Game/LootCouncil.lua): the time to answer, whether the council sees who voted for whom
-  view.LcTime = W.MenuButton(data, "", function()
-    local items = { { text = L.LC_TIME_TITLE, isTitle = true } }
-    for _, n in ipairs({ 30, 45, 60, 90, 120, 180 }) do
-      items[#items + 1] = { text = L.LC_TIME:format(n), checked = G.Config().lcTime == n, onClick = function() SaveSetting("lcTime", n) end }
-    end
-    return items
-  end, 110, 220)
-  view.LcTime:SetPoint("LEFT", view.LootSystem, "RIGHT", 8, 0)
-  W.Tooltip(view.LcTime, L.LC_TIME_TITLE, L.LC_TIME_TIP)
-  view.LcVotes = W.MenuButton(data, "", function()
-    return { { text = L.LC_VOTES_TITLE, isTitle = true },
-      { text = L.LC_VOTES_OPEN, checked = G.Config().lcVotes == "open", onClick = function() SaveSetting("lcVotes", "open") end },
-      { text = L.LC_VOTES_ANON, checked = G.Config().lcVotes == "anon", onClick = function() SaveSetting("lcVotes", "anon") end } }
-  end, 150, 240)
-  view.LcVotes:SetPoint("LEFT", view.LcTime, "RIGHT", 6, 0)
-  W.Tooltip(view.LcVotes, L.LC_VOTES_TITLE, L.LC_VOTES_TIP)
-  -- with DKP for bosses and bonuses, or without any DKP (only the loot council)
-  view.LcPoints = W.MenuButton(data, "", function()
-    return { { text = L.LC_POINTS_TITLE, isTitle = true },
-      { text = L.LC_POINTS_ON, checked = G.Config().lcPoints, onClick = function() SaveSetting("lcPoints", true) end },
-      { text = L.LC_POINTS_OFF, checked = not G.Config().lcPoints, onClick = function() SaveSetting("lcPoints", false) end } }
-  end, 266, 300)
-  view.LcPoints:SetPoint("TOPLEFT", view.LcTime, "BOTTOMLEFT", 0, -4)
-  W.Tooltip(view.LcPoints, L.LC_POINTS_TITLE, L.LC_POINTS_TIP)
-  -- from which quality on the reserve window suggests items (a line of its own, under the loot system)
+  -- from which quality on the reserve window suggests items
   local function QualityText(q)
     local colors = rawget(_G, "ITEM_QUALITY_COLORS")
     local c = colors and colors[q]
@@ -239,25 +238,69 @@ local function Build(panel)
     return c and c.hex and (c.hex .. name .. "|r") or name
   end
   view.QualityText = QualityText
-  view.SrQuality = W.MenuButton(data, "", function()
+  view.SrQuality = Row("sr", "LOOT_OPT_QUALITY", W.MenuButton(box, "", function()
     local items = { { text = L.RES_QUALITY_TITLE, isTitle = true } }
     for q = 2, 5 do
       items[#items + 1] = { text = QualityText(q), checked = G.Config().srQuality == q,
         onClick = function() SaveSetting("srQuality", q) end }
     end
     return items
-  end, 206, 260)
-  view.SrQuality:SetPoint("TOPLEFT", view.SrMax, "BOTTOMLEFT", 0, -4)
+  end, 190, 190))
   W.Tooltip(view.SrQuality, L.RES_QUALITY_TITLE, L.RES_QUALITY_TIP)
-  view.LootInfo = W.Text(data, "GameFontHighlightSmall")
-  view.LootInfo:SetPoint("TOPLEFT", view.LootSystem, "BOTTOMLEFT", 2, -6)
-  view.LootInfo:SetPoint("RIGHT", -12, 0)
-  view.LootInfo:SetJustifyH("LEFT")
-  view.LootInfo:SetWordWrap(true)
+  -- loot council (Game/LootCouncil.lua): with DKP or without, the time to answer, the votes open or not
+  view.LcPoints = Row("lc", "LOOT_OPT_POINTS", W.MenuButton(box, "", function()
+    return { { text = L.LC_POINTS_TITLE, isTitle = true },
+      { text = L.LC_POINTS_ON, checked = G.Config().lcPoints, onClick = function() SaveSetting("lcPoints", true) end },
+      { text = L.LC_POINTS_OFF, checked = not G.Config().lcPoints, onClick = function() SaveSetting("lcPoints", false) end } }
+  end, 190, 190))
+  W.Tooltip(view.LcPoints, L.LC_POINTS_TITLE, L.LC_POINTS_TIP)
+  view.LcTime = Row("lc", "LOOT_OPT_TIME", W.MenuButton(box, "", function()
+    local items = { { text = L.LC_TIME_TITLE, isTitle = true } }
+    for _, n in ipairs({ 30, 45, 60, 90, 120, 180 }) do
+      items[#items + 1] = { text = L.LOOT_VAL_SECONDS:format(n), checked = G.Config().lcTime == n,
+        onClick = function() SaveSetting("lcTime", n) end }
+    end
+    return items
+  end, 190, 190))
+  W.Tooltip(view.LcTime, L.LC_TIME_TITLE, L.LC_TIME_TIP)
+  view.LcVotes = Row("lc", "LOOT_OPT_VOTES", W.MenuButton(box, "", function()
+    return { { text = L.LC_VOTES_TITLE, isTitle = true },
+      { text = L.LOOT_VAL_OPEN, checked = G.Config().lcVotes == "open", onClick = function() SaveSetting("lcVotes", "open") end },
+      { text = L.LOOT_VAL_ANON, checked = G.Config().lcVotes == "anon", onClick = function() SaveSetting("lcVotes", "anon") end } }
+  end, 190, 190))
+  W.Tooltip(view.LcVotes, L.LC_VOTES_TITLE, L.LC_VOTES_TIP)
+  view.LootRows = { view.SrMax, view.HrMax, view.SrQuality, view.LcPoints, view.LcTime, view.LcVotes }
+  -- the box holds the rows of the system shown; DKP has its settings in the DKP rules (no box)
+  function view:LayoutLoot(system)
+    local n = 0
+    for _, button in ipairs(self.LootRows) do
+      local shown = button.key == system
+      button:SetShown(shown)
+      button.Label:SetShown(shown)
+      if shown then
+        n = n + 1
+        local y = -24 - (n - 1) * 24
+        button.Label:ClearAllPoints()
+        button.Label:SetPoint("TOPLEFT", 12, y - 5)
+        button:ClearAllPoints()
+        button:SetPoint("TOPLEFT", 166, y)
+      end
+    end
+    box:SetShown(n > 0)
+    box:SetHeight(30 + n * 24)
+    -- the explanation: as text only for DKP (no box); else on the buttons' tooltips
+    self.LootInfo:SetShown(n == 0)
+    box.Title:SetText(system == "sr" and L.LOOT_BOX_SR or L.LOOT_BOX_LC)
+    self.LootEnd:ClearAllPoints()
+    self.LootEnd:SetPoint("TOPLEFT", n > 0 and box or self.LootInfo, "BOTTOMLEFT", n > 0 and 2 or 0, n > 0 and 0 or 0)
+  end
+  view.LootEnd = ns.CreateFrame("Frame", nil, data)
+  view.LootEnd:SetSize(1, 1)
+  view.LootEnd:SetPoint("TOPLEFT", view.LootInfo, "BOTTOMLEFT", 0, 0)
 
   -- call to arms (Game/CallToArms.lua): on or off for the guild, who may call, the pause between calls
   local ctaTitle = W.Text(data, "GameFontNormal", L.CTA_MANAGE_TITLE)
-  ctaTitle:SetPoint("TOPLEFT", view.LootInfo, "BOTTOMLEFT", 0, -16)
+  ctaTitle:SetPoint("TOPLEFT", view.LootEnd, "TOPLEFT", 0, -16)
   view.Cta = ns.Skin.Apply("Checkbox", ns.CreateFrame("CheckButton", nil, data, "UICheckButtonTemplate"))
   view.Cta:SetSize(22, 22)
   view.Cta:SetPoint("TOPLEFT", ctaTitle, "BOTTOMLEFT", -4, -4)
@@ -568,29 +611,15 @@ local function Build(panel)
     self:RefreshDecay()
     local config = G.Config()
     self.LootSystem:SetValue(config.system)
-    self.SrMax:SetText(L.RES_MAX:format(config.srMax))
-    self.SrMax:SetShown(config.system == "sr")
-    self.HrMax:SetText(L.RES_HMAX:format(config.hrMax))
-    self.HrMax:SetShown(config.system == "sr")
-    self.SrMax:SetEnabled(can)
-    self.HrMax:SetEnabled(can)
-    self.SrQuality:SetText(L.RES_QUALITY:format(self.QualityText(config.srQuality)))
-    self.SrQuality:SetShown(config.system == "sr")
-    self.SrQuality:SetEnabled(can)
-    self.LcTime:SetText(L.LC_TIME:format(config.lcTime))
-    self.LcTime:SetShown(config.system == "lc")
-    self.LcTime:SetEnabled(can)
-    self.LcVotes:SetText(config.lcVotes == "open" and L.LC_VOTES_OPEN or L.LC_VOTES_ANON)
-    self.LcVotes:SetShown(config.system == "lc")
-    self.LcVotes:SetEnabled(can)
-    self.LcPoints:SetText(config.lcPoints and L.LC_POINTS_ON or L.LC_POINTS_OFF)
-    self.LcPoints:SetShown(config.system == "lc")
-    self.LcPoints:SetEnabled(can)
-    -- the text under the loot system: below the quality menu while it shows
-    self.LootInfo:ClearAllPoints()
-    self.LootInfo:SetPoint("TOPLEFT", self.LootSystem, "BOTTOMLEFT", 2, (config.system == "sr" or config.system == "lc") and -32 or -6)
-    self.LootInfo:SetPoint("RIGHT", -12, 0)
     self.LootInfo:SetText(config.system == "sr" and L.LOOT_SYSTEM_SR_INFO or config.system == "lc" and L.LOOT_SYSTEM_LC_INFO or L.LOOT_SYSTEM_DKP_INFO)
+    self.SrMax:SetText(tostring(config.srMax))
+    self.HrMax:SetText(config.hrMax == 0 and L.RES_HMAX_HOST or tostring(config.hrMax))
+    self.SrQuality:SetText(self.QualityText(config.srQuality))
+    self.LcPoints:SetText(config.lcPoints and L.LOOT_VAL_DKP_ON or L.LOOT_VAL_DKP_OFF)
+    self.LcTime:SetText(L.LOOT_VAL_SECONDS:format(config.lcTime))
+    self.LcVotes:SetText(config.lcVotes == "open" and L.LOOT_VAL_OPEN or L.LOOT_VAL_ANON)
+    for _, button in ipairs(self.LootRows) do button:SetEnabled(can) end
+    self:LayoutLoot(config.system)
     self.Cta:SetChecked(config.cta)
     self.Cta:SetEnabled(can)
     self.CtaWho:SetText(L["CTA_WHO_" .. config.ctaWho:upper()])

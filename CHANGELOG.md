@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.26.2 (2026-12-06)
+
+- Management, Lootsystem: übersichtlicher aufgebaut. Die drei Systeme stehen in einer Zeile, ihre Erklärung als Tooltip auf dem jeweiligen Knopf. Die Einstellungen des gewählten Systems sind in einem eigenen Kasten gruppiert („Einstellungen Soft Reserve“ / „Einstellungen Loot Council“), mit Beschriftung links und Wert rechts. Bei DKP bleibt die Erklärung als Text stehen.
+
 ## 1.26.1 (2026-12-06)
 
 - Fehler behoben: Beim Starten oder Ändern eines Raids kam eine Lua-Fehlermeldung aus dem Rosterplaner (TabRoster.lua:571).
