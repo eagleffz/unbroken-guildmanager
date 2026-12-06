@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.18.2 (2026-12-06)
+
+- DKP-Regeln: „Lootmaster ab Qualität“ ist jetzt ein Auswahlmenü mit den Qualitätsstufen des Spiels in ihren Farben (Schlecht bis Legendär) statt eines Zahlenfelds.
+- Zahlenfelder (DKP-Regeln, Gebote, Mengen) haben kein rotes x mehr; der Platz bleibt für die Ziffern.
+
 ## 1.18.1 (2026-12-06)
 
 - „Meine Chars“ → „Main & Twinks“: Die Zeile „Charakter: [Name] Anzeigen / Ich“ ist dort weg, die Liste rückt nach oben. Wessen Charaktere gezeigt werden, wählen Offiziere weiter oben in der Leiste der Seite. Im eigenen Twink-Fenster (Rechtsklick auf ein Mitglied → Main & Twinks) bleibt die Zeile.

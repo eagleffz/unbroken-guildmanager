@@ -337,7 +337,10 @@ function W.EditBox(parent, width, numeric)
   local box = ns.CreateFrame("EditBox", nil, parent, "InputBoxTemplate")
   box:SetSize(width or 120, 20)
   box:SetAutoFocus(false)
-  if numeric then box:SetNumeric(true) end
+  if numeric then
+    box:SetNumeric(true)
+    box.noClear = true -- (a number field: no red x, its room is for the digits)
+  end
   box:SetScript("OnEscapePressed", box.ClearFocus)
   box:SetScript("OnEnterPressed", box.ClearFocus)
   W.AddClear(box)

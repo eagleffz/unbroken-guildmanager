@@ -27,6 +27,15 @@ local function Say(why)
   ns.Print(text ~= key and text or tostring(why))
 end
 
+-- An item quality in its color, by the game's own name ("Episch", "Rare")
+local function QualityText(q)
+  local colors = rawget(_G, "ITEM_QUALITY_COLORS")
+  local c = colors and colors[q]
+  local name = rawget(_G, "ITEM_QUALITY" .. tostring(q) .. "_DESC") or tostring(q)
+  local hex = c and c.hex
+  return hex and (hex .. name .. "|r") or name
+end
+
 local function Build()
   local L = ns.L
   local G = ns.GameDKP
@@ -64,19 +73,38 @@ local function Build()
     label:SetPoint("RIGHT", f, "RIGHT", -170, 0)
     label:SetJustifyH("LEFT")
     label:SetWordWrap(false)
-    local box = W.EditBox(f, 70, true)
-    box:SetMaxLetters(6)
-    box:SetPoint("TOPRIGHT", f, "TOPRIGHT", -96, top - (i - 1) * ROW)
-    box:SetJustifyH("RIGHT")
     local limits = ns.DKP.LIMITS and ns.DKP.LIMITS[key]
-    local range = W.Text(f, "GameFontDisableSmall", limits and L.DKP_RULES_RANGE:format(limits[1], limits[2]) or "")
-    range:SetPoint("LEFT", box, "RIGHT", 8, 0)
+    local box
+    if key == "quality" then
+      -- the loot quality as a menu of the game's qualities, each in its color (box.value holds it)
+      box = W.MenuButton(f, "", function()
+        local items = { { text = L[def[2]], isTitle = true } }
+        for q = limits and limits[1] or 0, limits and limits[2] or 5 do
+          items[#items + 1] = { text = QualityText(q), checked = box.value == q, onClick = function() box:SetValue(q) end }
+        end
+        return items
+      end, 150)
+      box:SetPoint("TOPRIGHT", f, "TOPRIGHT", -PAD, top - (i - 1) * ROW + 2)
+      function box:SetValue(q)
+        self.value = tonumber(q)
+        self:SetText(self.value and QualityText(self.value) or "")
+      end
+    else
+      box = W.EditBox(f, 70, true)
+      box:SetMaxLetters(6)
+      box:SetPoint("TOPRIGHT", f, "TOPRIGHT", -96, top - (i - 1) * ROW)
+      box:SetJustifyH("RIGHT")
+      local range = W.Text(f, "GameFontDisableSmall", limits and L.DKP_RULES_RANGE:format(limits[1], limits[2]) or "")
+      range:SetPoint("LEFT", box, "RIGHT", 8, 0)
+    end
     box.key = key
     f.Boxes[#f.Boxes + 1] = box
   end
-  -- Tab moves to the next box
-  for i, box in ipairs(f.Boxes) do
-    box:SetScript("OnTabPressed", function() f.Boxes[i % #f.Boxes + 1]:SetFocus() end)
+  -- Tab moves to the next box (menus left out)
+  local typed = {}
+  for _, box in ipairs(f.Boxes) do if not box.SetValue then typed[#typed + 1] = box end end
+  for i, box in ipairs(typed) do
+    box:SetScript("OnTabPressed", function() typed[i % #typed + 1]:SetFocus() end)
   end
 
   f.Checks = {}
@@ -100,8 +128,13 @@ local function Build()
     for k, v in pairs(G.Config()) do values[k] = v end
     local bad = {}
     for _, box in ipairs(f.Boxes) do
-      box:ClearFocus()
-      local n = tonumber(box:GetText() or "")
+      local n
+      if box.SetValue then
+        n = box.value
+      else
+        box:ClearFocus()
+        n = tonumber(box:GetText() or "")
+      end
       local limits = ns.DKP.LIMITS and ns.DKP.LIMITS[box.key]
       if n and limits and n >= limits[1] and n <= limits[2] then
         values[box.key] = math.floor(n)
@@ -120,7 +153,9 @@ local function Build()
   end, 110, { small = true })
   f.Save:SetPoint("BOTTOMLEFT", PAD - 2, PAD)
   f.Defaults = W.Button(f, L.DKP_RULES_DEFAULTS, function()
-    for _, box in ipairs(f.Boxes) do box:SetText(tostring(ns.DKP.DEFAULTS[box.key])) end
+    for _, box in ipairs(f.Boxes) do
+      if box.SetValue then box:SetValue(ns.DKP.DEFAULTS[box.key]) else box:SetText(tostring(ns.DKP.DEFAULTS[box.key])) end
+    end
     for _, check in ipairs(f.Checks) do check:SetChecked(ns.DKP.DEFAULTS[check.key] == true) end
   end, 110, { small = true })
   f.Defaults:SetPoint("LEFT", f.Save, "RIGHT", 8, 0)
@@ -142,7 +177,11 @@ function Rules.Refresh(keepTyped)
   local config = G.Config()
   local can = G.CanEdit()
   for _, box in ipairs(win.Boxes) do
-    if not (keepTyped and box:HasFocus()) then box:SetText(tostring(config[box.key] or "")) end
+    if box.SetValue then
+      box:SetValue(config[box.key])
+    elseif not (keepTyped and box:HasFocus()) then
+      box:SetText(tostring(config[box.key] or ""))
+    end
     box:SetEnabled(can)
   end
   for _, check in ipairs(win.Checks) do
