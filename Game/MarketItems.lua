@@ -185,6 +185,38 @@ function MI.Suggest(text, max)
   return out
 end
 
+-- Up to max items for a reserve (UI/SoftResWindow.lua): from the quality the officers set on (config.srQuality,
+-- epic by default: gear, recipes, tokens ...), never consumables or trade goods; the best quality first,
+-- names starting with the text before names containing it. { {id, name, color}, ... }
+function MI.SuggestLoot(text, max)
+  text = (text or ""):match("^%s*(.-)%s*$")
+  max = max or 8
+  if #text < 2 or max <= 0 or not DB() then return {} end
+  local pat = Pattern(text)
+  local minQ = ns.GameDKP.Config().srQuality or 4
+  local found = {}
+  for id, name in pairs(db.names) do
+    local at = name:find(pat)
+    if at then
+      local _, _, quality = GetItemInfo(id)
+      local class = GetItemInfoInstant and select(6, GetItemInfoInstant(id))
+      if (quality or 0) >= minQ and class ~= 0 and class ~= 7 then found[#found + 1] = { id = id, name = name, q = quality, start = at == 1 } end
+    end
+  end
+  table.sort(found, function(a, b)
+    if a.q ~= b.q then return a.q > b.q end
+    if a.start ~= b.start then return a.start end
+    return a.name < b.name
+  end)
+  local out, colors = {}, rawget(_G, "ITEM_QUALITY_COLORS")
+  for i = 1, math.min(max, #found) do
+    local e = found[i]
+    local c = colors and colors[e.q]
+    out[i] = { id = e.id, name = e.name, color = c and c.hex, crafters = 0 }
+  end
+  return out
+end
+
 -- the item of an exactly typed name (any case), or nil
 function MI.Exact(text)
   text = (text or ""):match("^%s*(.-)%s*$")

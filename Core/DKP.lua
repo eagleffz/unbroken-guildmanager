@@ -42,6 +42,8 @@ DKP.DEFAULTS = {
   plusOne = true,   -- main spec rolls: who got no item in this raid yet comes first (the "+1" rule)
   system = "dkp",   -- the loot system: "dkp" (auctions and rolls) or "sr" (soft reserves, Game/SoftRes.lua)
   srMax = 1,        -- soft reserves per player
+  hrMax = 0,        -- hard reserves a player may set himself (0: only the host gives them)
+  srQuality = 4,    -- the reserve window suggests items from this quality on (4 = epic)
   cta = true,       -- call to arms (Game/CallToArms.lua): members call the guild to a dungeon group now
   ctaWho = "all",   -- who may call: "all" members or "officers" only
   ctaPause = 5,     -- minutes between two calls of one player (0: no pause)
@@ -70,7 +72,7 @@ local CHOICES = {
 local LIMITS = {
   boss = { 0, 1000 }, ontime = { 0, 1000 }, finish = { 0, 1000 }, decay = { 0, 100 }, minBid = { 0, 10000 },
   step = { 1, 1000 }, bidTime = { 5, 300 }, rollTime = { 5, 300 }, rollPrice = { 0, 10000 }, quality = { 0, 5 },
-  srMax = { 1, 10 }, ctaPause = { 0, 60 }, decayDay = { 0, 7 }, decayHour = { 0, 23 }, decaySet = { 0, 2147483647 },
+  srMax = { 1, 10 }, hrMax = { 0, 5 }, srQuality = { 2, 5 }, ctaPause = { 0, 60 }, decayDay = { 0, 7 }, decayHour = { 0, 23 }, decaySet = { 0, 2147483647 },
 }
 DKP.LIMITS = LIMITS
 

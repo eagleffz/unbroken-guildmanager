@@ -191,9 +191,38 @@ local function Build(panel)
       items[#items + 1] = { text = tostring(n), checked = G.Config().srMax == n, onClick = function() SaveSetting("srMax", n) end }
     end
     return items
-  end, 150, 220)
+  end, 100, 220)
   view.SrMax:SetPoint("LEFT", view.LootSystem, "RIGHT", 8, 0)
   W.Tooltip(view.SrMax, L.RES_MAX_TITLE, L.RES_MAX_TIP)
+  -- the hard reserves a player may set himself (the host may change both when opening a raid's reserves)
+  view.HrMax = W.MenuButton(data, "", function()
+    local items = { { text = L.RES_HMAX_TITLE, isTitle = true } }
+    for n = 0, ns.GameSR.MAX_HARD do
+      items[#items + 1] = { text = n == 0 and L.RES_HMAX_HOST or tostring(n), checked = G.Config().hrMax == n,
+        onClick = function() SaveSetting("hrMax", n) end }
+    end
+    return items
+  end, 100, 220)
+  view.HrMax:SetPoint("LEFT", view.SrMax, "RIGHT", 6, 0)
+  W.Tooltip(view.HrMax, L.RES_HMAX_TITLE, L.RES_HMAX_TIP)
+  -- from which quality on the reserve window suggests items (a line of its own, under the loot system)
+  local function QualityText(q)
+    local colors = rawget(_G, "ITEM_QUALITY_COLORS")
+    local c = colors and colors[q]
+    local name = rawget(_G, "ITEM_QUALITY" .. q .. "_DESC") or tostring(q)
+    return c and c.hex and (c.hex .. name .. "|r") or name
+  end
+  view.QualityText = QualityText
+  view.SrQuality = W.MenuButton(data, "", function()
+    local items = { { text = L.RES_QUALITY_TITLE, isTitle = true } }
+    for q = 2, 5 do
+      items[#items + 1] = { text = QualityText(q), checked = G.Config().srQuality == q,
+        onClick = function() SaveSetting("srQuality", q) end }
+    end
+    return items
+  end, 206, 260)
+  view.SrQuality:SetPoint("TOPLEFT", view.SrMax, "BOTTOMLEFT", 0, -4)
+  W.Tooltip(view.SrQuality, L.RES_QUALITY_TITLE, L.RES_QUALITY_TIP)
   view.LootInfo = W.Text(data, "GameFontHighlightSmall")
   view.LootInfo:SetPoint("TOPLEFT", view.LootSystem, "BOTTOMLEFT", 2, -6)
   view.LootInfo:SetPoint("RIGHT", -12, 0)
@@ -515,6 +544,17 @@ local function Build(panel)
     self.LootSystem:SetValue(config.system)
     self.SrMax:SetText(L.RES_MAX:format(config.srMax))
     self.SrMax:SetShown(config.system == "sr")
+    self.HrMax:SetText(L.RES_HMAX:format(config.hrMax))
+    self.HrMax:SetShown(config.system == "sr")
+    self.SrMax:SetEnabled(can)
+    self.HrMax:SetEnabled(can)
+    self.SrQuality:SetText(L.RES_QUALITY:format(self.QualityText(config.srQuality)))
+    self.SrQuality:SetShown(config.system == "sr")
+    self.SrQuality:SetEnabled(can)
+    -- the text under the loot system: below the quality menu while it shows
+    self.LootInfo:ClearAllPoints()
+    self.LootInfo:SetPoint("TOPLEFT", self.LootSystem, "BOTTOMLEFT", 2, config.system == "sr" and -32 or -6)
+    self.LootInfo:SetPoint("RIGHT", -12, 0)
     self.LootInfo:SetText(config.system == "sr" and L.LOOT_SYSTEM_SR_INFO or L.LOOT_SYSTEM_DKP_INFO)
     self.Cta:SetChecked(config.cta)
     self.Cta:SetEnabled(can)

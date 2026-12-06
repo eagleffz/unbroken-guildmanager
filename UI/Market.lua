@@ -378,7 +378,7 @@ local function Suggestions(parent, box, build, pick)
           b.Info:SetText("|cffb080ff" .. L.MK_GROUP .. "|r")
         else
           b.Icon:SetTexture(GM().Icon({ it = e.id }))
-          b.Name:SetText(e.name)
+          b.Name:SetText(e.color and (e.color .. e.name .. "|r") or e.name)
           b.Info:SetText((e.crafters or 0) > 0 and Green(L.MK_SUG_CRAFTERS:format(e.crafters)) or "")
         end
       end
@@ -409,6 +409,9 @@ local function Suggestions(parent, box, build, pick)
   parent:HookScript("OnHide", function() drop:Hide() end)
   return drop
 end
+
+-- (the reserve window uses the same list: UI/SoftResWindow.lua)
+MK.Suggestions = Suggestions
 
 local function List(parent, top)
   local list = W.ScrollList(parent, ROW_H, function(row)

@@ -25,6 +25,7 @@ local GameSR = {}
 ns.GameSR = GameSR
 
 local MAX_RES = 10       -- the most reserves the setting allows
+local MAX_HARD = 5       -- the most hard reserves a player may set himself
 local SEND_DELAY = 1     -- seconds the host gathers changes before it sends the state again
 local LABEL_MAX = 60
 
@@ -40,6 +41,12 @@ end
 function GameSR.Max()
   return math.max(1, math.min(MAX_RES, ns.GameDKP.Config().srMax or 1))
 end
+
+-- the hard reserves a player may set himself (config.hrMax; 0: only the host gives them)
+function GameSR.HardMax()
+  return math.max(0, math.min(MAX_HARD, ns.GameDKP.Config().hrMax or 0))
+end
+GameSR.MAX_HARD = MAX_HARD
 
 local function Store()
   local settings = ns.Settings()
@@ -96,6 +103,19 @@ function GameSR.Mine(name)
   local s = Store()
   local rec = s and s.res[ns.Names.Key(name or ns.PlayerName())]
   return rec and rec.items or {}
+end
+
+-- The hard reserves of a character: { itemID, ... } (those the host gave included), by item number
+function GameSR.MineHard(name)
+  local s = Store()
+  local out = {}
+  if not s then return out end
+  name = name or ns.PlayerName()
+  for id, who in pairs(s.hard) do
+    if ns.Names.Same(who, name) then out[#out + 1] = id end
+  end
+  table.sort(out)
+  return out
 end
 
 -- Who reserved an item: { "Name", ... } (a name once per reserve: two reserves, two chances)
@@ -169,7 +189,7 @@ local function Packed(s)
   end
   local hd = {}
   for id, name in pairs(s.hard) do hd[#hd + 1] = { id, name } end
-  return { i = s.id, h = s.host, l = s.label, m = s.max, o = s.open, ts = s.ts, r = r, hd = hd }
+  return { i = s.id, h = s.host, l = s.label, m = s.max, hm = s.hmax or 0, o = s.open, ts = s.ts, r = r, hd = hd }
 end
 
 local sendPending = false
@@ -194,14 +214,17 @@ end
 
 -- the host's side -------------------------------------------------------------------------------------
 
-function GameSR.Start(label)
+-- max, hmax: soft and hard reserves per player for this raid (nil: the guild's settings)
+function GameSR.Start(label, max, hmax)
   if not ns.GameDKP.CanEdit() then return false, "rights" end
   label = type(label) == "string" and label:gsub("[|%c]", ""):sub(1, LABEL_MAX) or ""
   local s = { id = ("%x%x"):format(math.random(0, 65535), ns.Now() % 65536), host = ns.PlayerName(), label = label,
-    max = GameSR.Max(), open = true, ts = ns.Now(), res = {}, hard = {} }
+    max = math.max(1, math.min(MAX_RES, tonumber(max) or GameSR.Max())),
+    hmax = math.max(0, math.min(MAX_HARD, tonumber(hmax) or GameSR.HardMax())), open = true, ts = ns.Now(), res = {}, hard = {} }
   SetState(s)
   Send("SRS", Packed(s), "GROUP")
   Announce(L().RES_SAY_OPEN:format(label ~= "" and (label .. ": ") or "", s.max, (s.host:match("^[^-]+"))))
+  if s.hmax > 0 then Announce(L().RES_SAY_OPEN_HARD:format(s.hmax)) end
   return true
 end
 
@@ -329,6 +352,55 @@ local function Put(name, items, quiet)
   return true
 end
 
+-- Takes a player's own hard reserves (the host): the whole list. Kept: what is theirs already (also what the
+-- host gave); new: up to s.hmax, not hard reserved by another, not soft reserved by another. Their own soft
+-- reserve of the item becomes the hard one. Left out of the list: taken back. Returns how many were refused.
+local function PutHard(name, items)
+  local s = Store()
+  if not s then return false, "none" end
+  if not s.open then return false, "locked" end
+  local want = {}
+  for _, id in ipairs(type(items) == "table" and items or {}) do
+    id = tonumber(id)
+    if id and id > 0 and id == math.floor(id) then want[id] = true end
+  end
+  local key = ns.Names.Key(name)
+  local count = 0
+  for id, who in pairs(s.hard) do
+    if ns.Names.Same(who, name) then
+      if want[id] then count = count + 1 else s.hard[id] = nil end
+    end
+  end
+  local refused = 0
+  for id in pairs(want) do
+    local who = s.hard[id]
+    if not (who and ns.Names.Same(who, name)) then
+      local taken = who ~= nil
+      for other, rec in pairs(s.res) do
+        if other ~= key then
+          for _, item in ipairs(rec.items) do taken = taken or item == id end
+        end
+      end
+      if taken or count >= (s.hmax or 0) then
+        refused = refused + 1
+      else
+        s.hard[id] = name
+        count = count + 1
+        local rec = s.res[key]
+        if rec then
+          local kept = {}
+          for _, item in ipairs(rec.items) do if item ~= id then kept[#kept + 1] = item end end
+          if #kept == 0 then s.res[key] = nil else rec.items = kept end
+        end
+      end
+    end
+  end
+  s.ts = ns.Now()
+  SetState(s)
+  Broadcast()
+  return true, refused
+end
+
 -- A host's text answer for a player without UnbrokenGM
 local function ListText(name)
   local items = GameSR.Mine(name)
@@ -416,6 +488,56 @@ function GameSR.Remove(index)
   return GameSR.SetMine(items)
 end
 
+-- The player's own hard reserves (all of them) to the host, with the soft ones (SRR hd)
+local function SetMineHard(ids)
+  local s = Store()
+  if not s then return false, "none" end
+  if not s.open then return false, "locked" end
+  if GameSR.IsHost() then return PutHard(ns.PlayerName(), ids) end
+  local mine = GameSR.Mine()
+  Send("SRR", { i = s.id, it = mine, hd = ids }, "WHISPER", s.host)
+  -- shown right away; the host's next state confirms it (or takes it back)
+  local me = ns.PlayerName()
+  local want = {}
+  for _, id in ipairs(ids) do want[id] = true end
+  for id, who in pairs(s.hard) do
+    if ns.Names.Same(who, me) and not want[id] then s.hard[id] = nil end
+  end
+  for id in pairs(want) do s.hard[id] = s.hard[id] or me end
+  SetState(s)
+  return true
+end
+
+-- A hard reserve of the player's own (as many as s.hmax allows)
+function GameSR.AddHard(link)
+  local s = Store()
+  if not s then return false, "none" end
+  if (s.hmax or 0) < 1 then return false, "nohard" end
+  local id = GameSR.ItemID(link)
+  if not id then return false, "item" end
+  local me = ns.PlayerName()
+  if s.hard[id] then return false, ns.Names.Same(s.hard[id], me) and "twice" or "hard" end
+  for key, rec in pairs(s.res) do
+    if key ~= ns.Names.Key(me) then
+      for _, item in ipairs(rec.items) do
+        if item == id then return false, "taken" end
+      end
+    end
+  end
+  local ids = GameSR.MineHard()
+  if #ids >= s.hmax then return false, "hardfull" end
+  ids[#ids + 1] = id
+  return SetMineHard(ids)
+end
+
+function GameSR.RemoveHard(id)
+  local ids = {}
+  for _, have in ipairs(GameSR.MineHard()) do
+    if have ~= id then ids[#ids + 1] = have end
+  end
+  return SetMineHard(ids)
+end
+
 local GROUP = ns.GameDKP.GROUP
 
 function GROUP.SRS(d, sender)
@@ -441,7 +563,8 @@ function GROUP.SRS(d, sender)
   end
   local was = Store()
   SetState({ id = d.i, host = sender, label = type(d.l) == "string" and d.l:sub(1, LABEL_MAX) or "",
-    max = math.max(1, math.min(MAX_RES, tonumber(d.m) or 1)), open = d.o == true, ts = tonumber(d.ts) or ns.Now(),
+    max = math.max(1, math.min(MAX_RES, tonumber(d.m) or 1)), hmax = math.max(0, math.min(MAX_HARD, tonumber(d.hm) or 0)),
+    open = d.o == true, ts = tonumber(d.ts) or ns.Now(),
     res = res, hard = hard })
   -- newly opened: the window comes up (unless switched off)
   if (not was or was.id ~= d.i) and d.o == true and ns.Settings().srAutoOpen ~= false and ns.UI.SoftRes then
@@ -466,7 +589,12 @@ function GROUP.SRR(d, sender)
     Broadcast() -- (their copy goes back to what counts)
     return
   end
-  Put(sender, d.it)
+  local name = ns.Names.Normalize(sender)
+  local m = ns.Roster.Find(name)
+  if m then name = m.name end
+  -- (hard ones first: the soft list may still hold the item that became a hard reserve)
+  if type(d.hd) == "table" then PutHard(name, d.hd) end
+  Put(name, d.it)
 end
 
 -- demo ------------------------------------------------------------------------------------------------

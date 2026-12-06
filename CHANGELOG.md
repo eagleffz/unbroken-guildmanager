@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.21.0 (2026-12-06)
+
+- Reserves: Soft und Hard Reserves sind getrennt einstellbar. In der Verwaltung gibt es neben „Soft: je n“ jetzt „Hard: je n“ (0 = Hard Reserves vergibt nur die Raidleitung, wie bisher). Beim Öffnen einer Reserve-Runde kann die Raidleitung beide Zahlen für diesen Raid ändern.
+- Reserves: Spieler können selbst Hard Reserves setzen (Knopf „Hard“ neben „Reservieren“), bis zur eingestellten Anzahl und nur für Items, die noch niemand sonst reserviert hat. Eigene Hard Reserves lassen sich mit X zurücknehmen, solange die Reserves offen sind.
+- Reserves: Item-Autovervollständigung beim Tippen (Item-Datenbank des Marktplatzes), für eigene Reserves und für Hard Reserves der Raidleitung. Vorgeschlagen werden nur Items ab der in der Verwaltung eingestellten Qualität (Standard: Episch), nie Verbrauchsmaterial oder Handwerkswaren.
+
 ## 1.20.0 (2026-12-06)
 
 - Reiter neu angeordnet: Dashboard, Chat, Mitglieder, Termine, Berufe, Marktplatz, Bank vorne, danach Übersicht, Ruhmeshalle, Schlüssel, Info & Log, Ränge, Zu den Waffen und der Rest.
