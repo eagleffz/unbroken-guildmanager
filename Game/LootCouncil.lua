@@ -45,7 +45,23 @@ local function Stamp(old)
 end
 local function Changed() ns.Fire("LC") end
 
-function LC.Enabled() return ns.GameDKP.Config().system == "lc" end
+-- The loot council decides the loot now: the loot system "lc", or "both" (DKP + loot council) in a raid the
+-- loot master started with the loot council (raid.loot, the raid info of the group's loot master)
+function LC.Enabled()
+  local system = ns.GameDKP.Config().system
+  if system == "lc" then return true end
+  if system ~= "both" then return false end
+  local raid = ns.GameDKP.Raid()
+  if raid then return raid.loot == "lc" end
+  local info = ns.GameDKP.raidInfo
+  return info ~= nil and info.loot == "lc"
+end
+-- The loot council is one of the guild's loot systems (its tab, its council and priorities): "lc" or "both"
+function LC.Available()
+  local system = ns.GameDKP.Config().system
+  return system == "lc" or system == "both"
+end
+
 
 -- the guild's data ------------------------------------------------------------------------------------
 

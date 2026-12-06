@@ -1,5 +1,7 @@
--- The roster planner (Game/RosterPlan.lua), a tab for officers only: raid line-ups without a raid.
---   left:   the plans (new, copy, delete), below them the bench of the picked plan
+-- The raid planner (Game/RosterPlan.lua): drafts of raid line-ups (officers only) and the published raids
+-- (raid groups, Game/RaidGroups.lua: the whole guild sees them, read-only for everyone but the officers).
+--   left:   drafts and published raids (new, copy, delete), below them the bench of the picked one
+--   top:    date, DKP pool, publish (a draft), CSV
 --   middle: eight groups of five slots
 --   right:  the guild's members to put in (search, level 60 / online / all)
 -- Clicks: a member (or a bench name) goes into the marked slot, else into the first free one; shift-click
@@ -113,7 +115,7 @@ local function Build(panel)
         end }
     end
     -- the raid list is kept in the Raid groups window (Molten Core, Blackwing Lair ... added there)
-    items[#items + 1] = { text = Gray(L.ROS_EDIT_RAIDS), onClick = function() UI.RaidGroups.Show() end }
+    items[#items + 1] = { text = Gray(L.ROS_EDIT_RAIDS), onClick = function() UI.RaidGroups.Raids() end }
     return items
   end, 130, 220), 4)
   W.Tooltip(view.Target, L.ROS_TARGET, L.ROS_TARGET_TIP)
@@ -146,21 +148,16 @@ local function Build(panel)
     ns.Print(L.ROS_INVITED:format(sent, offline))
   end, 110, { small = true }))
   W.Tooltip(view.Invite, L.ROS_INVITE, L.ROS_INVITE_TIP)
-  -- the DKP raid for this line-up: its pool picked here (a raid group's DKP, or the general pool)
-  view.StartRaid = page:Right(W.MenuButton(page.Bar, L.ROS_START_RAID, function()
-    local items = { { text = L.ROS_POOL, isTitle = true } }
-    local function Go(pool)
+  -- the DKP raid for this line-up, in its DKP pool (the pool picked above the groups)
+  view.StartRaid = page:Right(W.Button(page.Bar, L.ROS_START_RAID, function(self)
+    if not view.id then return end
+    -- (DKP + loot council: DKP or the loot council for this raid, asked first)
+    UI.PickLoot(self, function(loot)
       if not view.id then return end
-      local ok, why = RP.StartRaid(view.id, pool)
-      Say(ok, why)
+      Say(RP.StartRaid(view.id, loot))
       view:Refresh()
-    end
-    items[#items + 1] = { text = L.ROS_POOL_GENERAL, onClick = function() Go(nil) end }
-    for _, group in ipairs(ns.GameRaidGroups.Groups()) do
-      items[#items + 1] = { text = group.name, onClick = function() Go(group.id) end }
-    end
-    return items
-  end, 120, 220))
+    end)
+  end, 110, { small = true }))
   W.Tooltip(view.StartRaid, L.ROS_START_RAID, L.ROS_START_RAID_TIP)
   view.Counts = page:Fill(W.Text(page.Bar, "GameFontHighlightSmall"))
 
@@ -201,13 +198,38 @@ local function Build(panel)
     row.Count = W.Text(row, "GameFontDisableSmall")
     row.Count:SetPoint("RIGHT", -4, 0)
     row:SetScript("OnMouseUp", function(self)
+      if not self.plan.id then return end
       view.id, view.sel = self.plan.id, nil
       view:Refresh()
     end)
+    row:SetScript("OnEnter", function(self)
+      local plan = self.plan
+      if not plan.id then return end
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      GameTooltip:SetText(plan.name)
+      GameTooltip:AddLine(plan.published and L.ROS_PUBLISHED_TIP or L.ROS_DRAFT_TIP, 0.8, 0.8, 0.8, true)
+      if plan.when then GameTooltip:AddLine(L.ROS_WHEN .. ": " .. plan.when, 1, 1, 1) end
+      GameTooltip:Show()
+    end)
+    row:SetScript("OnLeave", function() GameTooltip:Hide() end)
   end, function(row, plan)
     row.plan = plan
+    if plan.head then
+      -- a heading: the drafts, the published raids
+      row.Hl:Hide()
+      row.Name:SetText("|cffffd100" .. plan.head .. "|r")
+      row.Count:SetText("")
+      return
+    end
     row.Hl:SetShown(plan.id == view.id)
-    row.Name:SetText(plan.name)
+    local mine = false
+    for _, e in ipairs(plan.s) do
+      if ns.Names.Same(e[2], ns.PlayerName()) then mine = true end
+    end
+    for _, n in ipairs(plan.b) do
+      if ns.Names.Same(n, ns.PlayerName()) then mine = true end
+    end
+    row.Name:SetText("  " .. (mine and "|cff40e040★|r " or "") .. plan.name .. (plan.when and Gray("  " .. plan.when) or ""))
     row.Count:SetText(#plan.s .. "/" .. (plan.size or RP.SLOTS))
   end)
   view.Plans:Place(6, -28, -6, 230)
@@ -228,6 +250,7 @@ local function Build(panel)
     row.Name:SetPoint("RIGHT", -4, 0)
     row.Name:SetWordWrap(false)
     row:SetScript("OnMouseUp", function(self, button)
+      if not view.can then return end
       if button == "RightButton" then
         local name = self.name
         W.OpenMenu(self, { { text = name:match("^[^-]+"), isTitle = true },
@@ -306,9 +329,95 @@ local function Build(panel)
   local mid = ns.CreateFrame("Frame", nil, body)
   mid:SetPoint("TOPLEFT", left, "TOPRIGHT", GAP, 0)
   mid:SetPoint("BOTTOMRIGHT", right, "BOTTOMLEFT", -GAP, 0)
+  view.Mid, view.Right, view.Body = mid, right, body
+
+  -- above the groups: the date, the DKP pool, publish (a draft), CSV ---------------------------------
+  local STRIP_H = 26
+  local strip = ns.CreateFrame("Frame", nil, mid)
+  strip:SetPoint("TOPLEFT", 0, 0)
+  strip:SetPoint("TOPRIGHT", 0, 0)
+  strip:SetHeight(STRIP_H - 4)
+  view.Strip = strip
+  view.State = W.Text(strip, "GameFontNormalSmall")
+  view.State:SetPoint("LEFT", 2, 0)
+  local whenLabel = W.Text(strip, "GameFontNormalSmall", L.ROS_WHEN)
+  whenLabel:SetPoint("LEFT", view.State, "RIGHT", 14, 0)
+  view.When = W.EditBox(strip, 110)
+  view.When:SetPoint("LEFT", whenLabel, "RIGHT", 8, 0)
+  view.When:SetMaxLetters(40)
+  view.When:SetScript("OnEnterPressed", function(self)
+    self:ClearFocus()
+    local text = (self:GetText() or ""):match("^%s*(.-)%s*$")
+    if view.id then RP.Change(view.id, function(w) w.when = text ~= "" and text or nil end) end
+  end)
+  view.When:SetScript("OnEscapePressed", function(self)
+    self:ClearFocus()
+    view:Refresh()
+  end)
+  W.Tooltip(view.When, L.ROS_WHEN, L.ROS_WHEN_TIP)
+  local poolLabel = W.Text(strip, "GameFontNormalSmall", L.ROS_POOL)
+  poolLabel:SetPoint("LEFT", view.When, "RIGHT", 14, 0)
+  -- the pool's text: its own (a draft: the general one until it is published), the general one, another's
+  local function PoolText(plan)
+    if not plan then return "" end
+    if plan.pool == "~" then return L.ROS_POOL_GENERAL end
+    if plan.pool and plan.pool ~= plan.id then
+      local group = ns.GameRaidGroups.Get(plan.pool)
+      return group and L.ROS_POOL_OF:format(group.name) or L.ROS_POOL_GENERAL
+    end
+    return L.ROS_POOL_OWN
+  end
+  view.PoolButton = W.MenuButton(strip, "", function()
+    local plan = view.id and RP.Get(view.id)
+    if not plan then return {} end
+    local own = not plan.pool or plan.pool == plan.id
+    local items = { { text = L.ROS_POOL, isTitle = true },
+      { text = L.ROS_POOL_OWN .. (plan.published and "" or Gray("  " .. L.ROS_POOL_OWN_LATER)), checked = own,
+        onClick = function() view:Change(function(w) w.pool = nil end) end },
+      { text = L.ROS_POOL_GENERAL, checked = plan.pool == "~",
+        onClick = function() view:Change(function(w) w.pool = "~" end) end } }
+    for _, group in ipairs(ns.GameRaidGroups.Pools()) do
+      if group.id ~= plan.id then
+        items[#items + 1] = { text = L.ROS_POOL_OF:format(group.name), checked = plan.pool == group.id,
+          onClick = function() view:Change(function(w) w.pool = group.id end) end }
+      end
+    end
+    return items
+  end, 150, 240)
+  view.PoolButton:SetPoint("LEFT", poolLabel, "RIGHT", 8, 0)
+  W.Tooltip(view.PoolButton, L.ROS_POOL, L.ROS_POOL_PICK_TIP)
+  view.Csv = W.Button(strip, L.EXPORT_BUTTON, function()
+    local plan = view.id and RP.Get(view.id)
+    if not plan then return end
+    -- the export of a raid group (UI/Export.lua): the planned players with role and their DKP in the pool
+    local pool = RP.PoolOf(plan)
+    local members = {}
+    for _, e in ipairs(plan.s) do members[#members + 1] = { n = e[2], r = RoleOf(e[2], e[3]) } end
+    UI.Export.Group({ id = pool ~= "" and pool or nil, name = plan.name, when = plan.when, members = members })
+  end, 50, { small = true })
+  view.Csv:SetPoint("RIGHT", 0, 0)
+  W.Tooltip(view.Csv, L.EXPORT_BUTTON, L.EXPORT_BUTTON_TIP)
+  view.Publish = W.Button(strip, L.ROS_PUBLISH, function()
+    local plan = view.id and RP.Get(view.id)
+    if not plan or plan.published then return end
+    UI.Confirm(L.ROS_PUBLISH_CONFIRM:format(plan.name), { run = function()
+      local group, why = RP.Publish(plan.id)
+      Say(group ~= nil, why)
+      if group then
+        view.id = group.id
+        ns.Print(L.ROS_PUBLISHED_DONE:format(group.name))
+      end
+      view:Refresh()
+    end }, L.ROS_PUBLISH)
+  end, 110, { small = true })
+  view.Publish:SetPoint("RIGHT", view.Csv, "LEFT", -6, 0)
+  W.Tooltip(view.Publish, L.ROS_PUBLISH, L.ROS_PUBLISH_TIP)
+  view.PoolText = PoolText
+
   view.Groups = {}
   view.Slots = {}
   local function SlotClick(slot, button)
+    if not view.can then return end
     if not view.id then ns.Print(L.ROS_PICK_PLAN) return end
     local plan = RP.Get(view.id)
     local w = plan and RP.Open(plan)
@@ -437,14 +546,14 @@ local function Build(panel)
     end
     local groups = math.floor((view.size or RP.SLOTS) / 5)
     local rows = math.ceil(groups / 2)
-    local room = height - BUFF_H - GAP
+    local room = height - BUFF_H - GAP - STRIP_H
     local boxW = (width - GAP) / 2
     local boxH = math.min(30 + 5 * 25, (room - (rows - 1) * GAP) / rows)
     local slotH = math.max(14, math.min(24, (boxH - 30) / 5))
     for g, box in ipairs(view.Groups) do
       local col, row = (g - 1) % 2, math.floor((g - 1) / 2)
       box:ClearAllPoints()
-      box:SetPoint("TOPLEFT", col * (boxW + GAP), -row * (boxH + GAP))
+      box:SetPoint("TOPLEFT", col * (boxW + GAP), -STRIP_H - row * (boxH + GAP))
       box:SetSize(boxW, boxH)
       for i = 1, 5 do
         box[i]:ClearAllPoints()
@@ -460,25 +569,60 @@ local function Build(panel)
 
   function view:Refresh()
     if not panel:IsVisible() then return end
+    local can = ns.GameDKP.CanEdit()
+    self.can = can
     local plans = RP.List()
+    if RP.pick then
+      -- asked for from elsewhere (UI.RaidGroups.Show(id))
+      if RP.Get(RP.pick) then self.id, self.sel = RP.pick, nil end
+      RP.pick = nil
+    end
     if self.id and not RP.Get(self.id) then self.id, self.sel = nil, nil end
     if not self.id and plans[1] then self.id = plans[1].id end
     local plan = self.id and RP.Get(self.id)
     self.size = plan and plan.size or RP.SLOTS
     if self.sel and self.sel > self.size then self.sel = nil end
+    -- the members to put in only for the officers; everyone else reads the published raids
+    self.Right:SetShown(can)
+    self.Mid:SetPoint("BOTTOMRIGHT", can and self.Right or self.Body, can and "BOTTOMLEFT" or "BOTTOMRIGHT", can and -GAP or 0, 0)
     Layout()
-    for i, p in ipairs(plans) do p.index = i end
-    self.Plans:SetItems(plans)
+    -- the list: the drafts, then the published raids, each under a heading
+    local items, lastKind = {}, nil
+    for _, p in ipairs(plans) do
+      local kind = p.published and "pub" or "draft"
+      if kind ~= lastKind then
+        items[#items + 1] = { head = p.published and L.ROS_HEAD_PUBLISHED or L.ROS_HEAD_DRAFTS, s = {}, b = {} }
+        lastKind = kind
+      end
+      items[#items + 1] = p
+    end
+    for i, p in ipairs(items) do p.index = i end
+    self.Plans:SetItems(items)
+    self.PlansEmpty:SetText(can and L.ROS_NO_PLANS or L.ROS_NO_PUBLISHED)
     self.PlansEmpty:SetShown(#plans == 0)
     if not self.Name:HasFocus() then self.Name:SetText(plan and plan.name or "") end
-    for _, control in ipairs({ self.Name, self.Size, self.Target, self.Copy, self.Delete, self.Invite, self.Arrange }) do
-      control:SetEnabled(plan ~= nil)
+    for _, control in ipairs({ self.Name, self.Size, self.Target, self.Copy, self.Delete, self.Invite, self.Arrange,
+      self.When, self.PoolButton }) do
+      control:SetEnabled(can and plan ~= nil)
     end
-    self.StartRaid:SetEnabled(plan ~= nil and not ns.GameDKP.Raid())
+    self.New:SetEnabled(can)
+    for _, control in ipairs({ self.New, self.Copy, self.Delete, self.Invite, self.Arrange, self.StartRaid }) do
+      control:SetShown(can)
+    end
+    self.StartRaid:SetEnabled(can and plan ~= nil and not ns.GameDKP.Raid())
+    self.Strip:SetShown(plan ~= nil)
+    if plan then
+      self.State:SetText(plan.published and ("|cff40e040" .. L.ROS_STATE_PUBLISHED .. "|r")
+        or ("|cffffd100" .. L.ROS_STATE_DRAFT .. "|r"))
+      if not self.When:HasFocus() then self.When:SetText(plan.when or "") end
+      self.PoolButton:SetText(self.PoolText(plan))
+      self.Publish:SetShown(can and not plan.published)
+    end
     local raid = plan and self.RaidOf(plan.raid)
     self.Size:SetText(L.ROS_SIZE_N:format(self.size))
     self.Target:SetText(raid and raid.name or L.ROS_TARGET_NONE)
     self.BuffBox:SetShown(plan ~= nil)
+    self.NoPlan:SetText(can and L.ROS_NO_PLAN or L.ROS_NO_PUBLISHED)
     self.NoPlan:SetShown(plan == nil)
 
     -- the slots, the counts
@@ -541,7 +685,7 @@ local function Build(panel)
     -- the bench
     self.BenchTitle:SetText(L.ROS_BENCH .. Gray(" (" .. #w.bench .. ")"))
     self.Bench:SetItems(plan and w.bench or {})
-    self.BenchHint:SetShown(plan ~= nil and #w.bench == 0)
+    self.BenchHint:SetShown(can and plan ~= nil and #w.bench == 0)
 
     -- the members: where each is in the plan
     local query = ns.Names.Lower(self.Search:GetText() or "")
@@ -569,7 +713,10 @@ local function Build(panel)
   ns.On("ROSTERPLAN", function() view:Refresh() end)
   ns.On("ROSTER", function() view:Refresh() end)
   ns.On("DKP_RAID", function() view:Refresh() end) -- (Refresh does nothing while the tab is hidden)
+  ns.On("DKP", function() view:Refresh() end) -- (the published raids: raid groups)
   return view
 end
 
-UI.RegisterTab("roster", 10.82, "TAB_ROSTER", Build, nil, function() return ns.GameDKP.CanEdit() end)
+UI.RegisterTab("roster", 10.82, "TAB_ROSTER", Build, nil, function()
+  return ns.GameDKP.CanEdit() or #ns.GameRaidGroups.Groups() > 0
+end)

@@ -1236,7 +1236,7 @@ ns.On("DKP", function()
   if not frame then return end
   LayoutTabs()
   if current and not TabVisible(current) and frame:IsShown() then
-    local other = current.key == "dkp" and (ns.GameLC and ns.GameLC.Enabled() and "lootcouncil" or "reserves") or current.key == "reserves" and "dkp" or "chat"
+    local other = current.key == "dkp" and (ns.GameLC and ns.GameLC.Available() and "lootcouncil" or "reserves") or current.key == "reserves" and "dkp" or "chat"
     UI.SelectTab(other)
   end
 end)

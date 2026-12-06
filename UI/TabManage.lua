@@ -40,7 +40,7 @@ local function PoolItems(onPick, withAll)
     items[#items + 1] = { text = G.PoolName(pool) .. "  |cff999999(" .. count .. ")|r", onClick = function() onPick(pool) end }
   end
   if G.AllPools()[""] then Item("") end
-  for _, group in ipairs(ns.GameRaidGroups.Groups()) do Item(group.id) end
+  for _, group in ipairs(ns.GameRaidGroups.Pools()) do Item(group.id) end
   for pool in pairs(G.AllPools()) do Item(pool) end
   if withAll then items[#items + 1] = { text = "|cffff5a4a" .. L.RESET_ALL .. "|r", onClick = function() onPick("*") end } end
   return items
@@ -178,16 +178,17 @@ local function Build(panel)
   lootTitle:SetPoint("TOPLEFT", view.DecayInfo, "BOTTOMLEFT", 0, -14)
   view.LootSystem = W.Segmented(data, {
     { value = "dkp", text = L.LOOT_SYSTEM_DKP }, { value = "sr", text = L.LOOT_SYSTEM_SR },
-    { value = "lc", text = L.LOOT_SYSTEM_LC },
+    { value = "lc", text = L.LOOT_SYSTEM_LC }, { value = "both", text = L.LOOT_SYSTEM_BOTH },
   }, function(value)
     if value == G.Config().system then return end
-    UI.Confirm(L.LOOT_SYSTEM_CONFIRM:format(value == "sr" and L.LOOT_SYSTEM_SR or value == "lc" and L.LOOT_SYSTEM_LC or L.LOOT_SYSTEM_DKP),
+    UI.Confirm(L.LOOT_SYSTEM_CONFIRM:format(value == "sr" and L.LOOT_SYSTEM_SR or value == "lc" and L.LOOT_SYSTEM_LC
+      or value == "both" and L.LOOT_SYSTEM_BOTH or L.LOOT_SYSTEM_DKP),
       { run = function() SaveSetting("system", value) end }, L.LOOT_SYSTEM, false)
     view:Refresh()
   end)
   view.LootSystem:SetPoint("TOPLEFT", lootTitle, "BOTTOMLEFT", -2, -6)
   -- each system explains itself on its button
-  for i, key in ipairs({ "DKP", "SR", "LC" }) do
+  for i, key in ipairs({ "DKP", "SR", "LC", "BOTH" }) do
     local button = view.LootSystem.buttons[i]
     if button then W.Tooltip(button, L["LOOT_SYSTEM_" .. key], L["LOOT_SYSTEM_" .. key .. "_INFO"]) end
   end
@@ -274,7 +275,8 @@ local function Build(panel)
   function view:LayoutLoot(system)
     local n = 0
     for _, button in ipairs(self.LootRows) do
-      local shown = button.key == system
+      -- (DKP + loot council: the council's settings; DKP for bosses is always on there)
+      local shown = button.key == system or (system == "both" and button.key == "lc" and button ~= self.LcPoints)
       button:SetShown(shown)
       button.Label:SetShown(shown)
       if shown then
@@ -290,7 +292,7 @@ local function Build(panel)
     box:SetHeight(30 + n * 24)
     -- the explanation: as text only for DKP (no box); else on the buttons' tooltips
     self.LootInfo:SetShown(n == 0)
-    box.Title:SetText(system == "sr" and L.LOOT_BOX_SR or L.LOOT_BOX_LC)
+    box.Title:SetText(system == "sr" and L.LOOT_BOX_SR or system == "both" and L.LOOT_BOX_BOTH or L.LOOT_BOX_LC)
     self.LootEnd:ClearAllPoints()
     self.LootEnd:SetPoint("TOPLEFT", n > 0 and box or self.LootInfo, "BOTTOMLEFT", n > 0 and 2 or 0, n > 0 and 0 or 0)
   end

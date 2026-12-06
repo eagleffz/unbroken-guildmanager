@@ -110,8 +110,11 @@ end
 function GameRG.Change(id, change)
   local group = GameRG.Get(id)
   if not group then return nil end
-  local copy = { id = group.id, size = group.size, name = group.name, raid = group.raid, when = group.when, members = {} }
+  local copy = { id = group.id, size = group.size, name = group.name, raid = group.raid, when = group.when, members = {},
+    s = {}, b = {}, pool = group.pool }
   for i, entry in ipairs(group.members) do copy.members[i] = { n = entry.n, r = entry.r } end
+  for i, e in ipairs(group.s or {}) do copy.s[i] = { e[1], e[2], e[3] } end
+  for i, n in ipairs(group.b or {}) do copy.b[i] = n end
   change(copy)
   -- a smaller size: a raid of the new size, the members beyond it go
   if copy.size ~= group.size then
@@ -129,6 +132,47 @@ function GameRG.Change(id, change)
     if old and new and group.name == old then copy.name = new.name end
   end
   return GameRG.Save(copy)
+end
+
+-- The DKP pool a group books in: its own (its id), the general one (""), or another group's
+function GameRG.PoolOf(group)
+  if not group then return "" end
+  if group.pool == "~" then return "" end
+  if group.pool and group.pool ~= group.id then
+    local other = GameRG.Get(group.pool)
+    return other and GameRG.PoolOf(other) or ""
+  end
+  return group.id
+end
+
+-- The groups that keep DKP of their own (the pools besides the general one)
+function GameRG.Pools()
+  local list = {}
+  for _, group in ipairs(GameRG.Groups()) do
+    if not group.pool or group.pool == group.id then list[#list + 1] = group end
+  end
+  return list
+end
+
+-- Saves the raid planner's layout of a published raid (Game/RosterPlan.lua, w = RP.Open): its places
+-- and bench; the members (who gets the group's DKP, who sees himself planned) follow the places
+function GameRG.SaveLayout(w)
+  local s, members = {}, {}
+  for slot, e in pairs(w.slots) do s[#s + 1] = { slot, e.n, e.r } end
+  table.sort(s, function(a, b) return a[1] < b[1] end)
+  for _, e in ipairs(s) do
+    local role = e[3]
+    if not role then
+      local m = ns.Roster.Find(e[2])
+      local r = m and GameRG.RoleOf(m)
+      role = (r == "tank" or r == "heal") and r or "dps"
+    end
+    members[#members + 1] = { n = e[2], r = role }
+  end
+  local group = GameRG.Save({ id = w.id, name = w.name, size = w.size, raid = w.raid, when = w.when, pool = w.pool,
+    s = s, b = w.bench, members = members })
+  if group then ns.Fire("ROSTERPLAN_SAVED", group.id) end
+  return group
 end
 
 function GameRG.SaveRaids(list)
@@ -355,9 +399,15 @@ frame:SetScript("OnEvent", function(_, event, addon, func)
   if inviting then C_Timer.After(0.5, function() ns.SafeCall(InviteMore) end) end
 end)
 
--- Starts the DKP raid for a group (Game/DKP.lua): the group's members get its boss kills and bonuses
-function GameRG.StartRaid(id)
+-- Starts the DKP raid for a group (Game/DKP.lua): the group's members get its boss kills and bonuses.
+-- loot: with the loot system "both", "dkp" or "lc" (Game/DKP.lua StartRaid)
+function GameRG.StartRaid(id, loot)
   local group = GameRG.Get(id)
   if not group then return false end
-  return ns.GameDKP.StartRaid(group.id, GameRG.RaidName(group) or group.name)
+  local pool = GameRG.PoolOf(group)
+  local ok = ns.GameDKP.StartRaid(pool ~= "" and pool or nil, GameRG.RaidName(group) or group.name, loot)
+  -- (another pool than its own: the DKP go to everyone of the guild in the group, not a group's list)
+  local raid = ok and pool ~= group.id and ns.GameDKP.Raid()
+  if raid then raid.plan = group.id end
+  return ok
 end

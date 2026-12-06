@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.27.0 (2026-12-06)
+
+- Raidplaner: Raidgruppen-Fenster und Rosterplaner sind zu einem Tab „Raidplaner“ zusammengelegt. Links stehen die Entwürfe (nur Offiziere) und die veröffentlichten Raids, jeweils mit Datum; ★ markiert Raids, in denen du eingeplant bist.
+- Über den Gruppen gibt es eine neue Zeile mit Status, Datum, DKP-Pool, „Veröffentlichen“ und CSV-Export. „Veröffentlichen“ macht aus einem Entwurf einen Raid, den die ganze Gilde sieht (gleiche ID, Listen vor dem Raid bleiben verknüpft).
+- DKP-Pool pro Aufstellung wählbar: eigener Pool (bei Entwürfen erst ab Veröffentlichung), allgemeiner Pool oder der Pool eines anderen Raids. „Raid starten“ bucht direkt in diesen Pool.
+- Mitglieder ohne Offiziersrechte sehen den Raidplaner nur lesend (veröffentlichte Raids, ohne Mitgliederliste und Bearbeiten-Knöpfe).
+- Die „Raidgruppen“-Knöpfe (Dashboard, DKP-Tab, Raid-Start-Fenster, /dkp groups) öffnen jetzt den Raidplaner. Die Raidliste (MC, BWL …) hat ein eigenes kleines Fenster, erreichbar über „Raidliste bearbeiten …“ im Ziel-Menü.
+- Neues Lootsystem „DKP + Loot Council“: DKP-Tab und Loot-Council-Tab sind beide sichtbar. Beim Raidstart (Raidplaner oder Start-Fenster) wählt der Lootmeister, ob in diesem Raid per DKP oder per Loot Council verteilt wird. Die Raidmitglieder bekommen die Wahl mitgeteilt. Bosse und Boni geben in beiden Fällen DKP.
+- Hinweis: Damit Plätze, Ersatzbank und Pool veröffentlichter Raids erhalten bleiben, sollten alle Offiziere auf 1.27.0 aktualisieren.
+
 ## 1.26.2 (2026-12-06)
 
 - Management, Lootsystem: übersichtlicher aufgebaut. Die drei Systeme stehen in einer Zeile, ihre Erklärung als Tooltip auf dem jeweiligen Knopf. Die Einstellungen des gewählten Systems sind in einem eigenen Kasten gruppiert („Einstellungen Soft Reserve“ / „Einstellungen Loot Council“), mit Beschriftung links und Wert rechts. Bei DKP bleibt die Erklärung als Text stehen.

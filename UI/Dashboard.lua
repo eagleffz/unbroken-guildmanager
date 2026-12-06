@@ -521,7 +521,7 @@ local function FillRaids(me)
     end
     local raidName = ns.GameRaidGroups.RaidName(group)
     rows[#rows + 1] = { Gray(L.DASH_GROUP) .. " " .. (group.name or "?") .. (raidName and Gray(" (" .. raidName .. ")") or ""), role or "",
-      onClick = function() UI.RaidGroups.Show() end }
+      onClick = function() UI.RaidGroups.Show(group.id) end }
   end
   if #groups == 0 and #rows < lines then rows[#rows + 1] = { Gray(L.DASH_GROUP) .. " " .. Gray(L.DASH_NO_GROUP) } end
   frame.Raids:Fill(rows)

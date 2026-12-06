@@ -40,7 +40,7 @@ function RP.Validate(raw)
   if raw.deleted then return { id = id, ts = raw.ts, by = by, deleted = true } end
   local size = SIZE_OK[raw.size] and raw.size or RP.SLOTS
   local plan = { id = id, ts = raw.ts, by = by, name = Text(raw.name) or "?", size = size, raid = Text(raw.raid, 24),
-    s = {}, b = {} }
+    when = Text(raw.when), pool = Text(raw.pool, 40), s = {}, b = {} }
   local seen, used = {}, {}
   for _, e in ipairs(type(raw.s) == "table" and raw.s or {}) do
     local slot, name = type(e) == "table" and e[1], type(e) == "table" and Text(e[2], 60)
@@ -61,28 +61,54 @@ function RP.Validate(raw)
   return plan
 end
 
--- The plans that are not deleted, by name
+-- A published raid (a raid group, Game/RaidGroups.lua) as a plan: { ..., published = true }. A group from
+-- before the planner (members, no places) has its members in the first places, in order.
+local function FromGroup(group)
+  local plan = { id = group.id, ts = group.ts, by = group.by, name = group.name, size = group.size, raid = group.raid,
+    when = group.when, pool = group.pool, s = {}, b = {}, published = true }
+  if group.s and #group.s > 0 then
+    for i, e in ipairs(group.s) do plan.s[i] = { e[1], e[2], e[3] } end
+  else
+    for i, entry in ipairs(group.members or {}) do plan.s[i] = { i, entry.n, entry.r } end
+  end
+  for i, n in ipairs(group.b or {}) do plan.b[i] = n end
+  return plan
+end
+
+-- The drafts (officers only) and the published raids, each by name: { plan, ... } (plan.published)
 function RP.List()
   local list = {}
-  for _, plan in pairs(Plans() or {}) do
-    if type(plan) == "table" and not plan.deleted then list[#list + 1] = plan end
+  if ns.GameDKP.CanEdit() then
+    for _, plan in pairs(Plans() or {}) do
+      if type(plan) == "table" and not plan.deleted then list[#list + 1] = plan end
+    end
   end
+  for _, group in ipairs(ns.GameRaidGroups.Groups()) do list[#list + 1] = FromGroup(group) end
   table.sort(list, function(a, b)
+    if (a.published or false) ~= (b.published or false) then return not a.published end
     if a.name:lower() ~= b.name:lower() then return a.name:lower() < b.name:lower() end
     return a.id < b.id
   end)
   return list
 end
 
-function RP.Get(id)
+-- A draft (only officers have them) or a published raid, nil when there is none
+local function Draft(id)
   local plan = id and (Plans() or {})[id]
   if type(plan) ~= "table" or plan.deleted then return nil end
   return plan
 end
+function RP.Get(id)
+  local plan = Draft(id)
+  if plan then return plan end
+  local group = id and ns.GameRaidGroups.Get(id)
+  return group and FromGroup(group) or nil
+end
 
 -- A plan to change: { id, name, slots = { [slot] = { n, r } }, bench = { names } }
 function RP.Open(plan)
-  local w = { id = plan.id, name = plan.name, size = plan.size or RP.SLOTS, raid = plan.raid, slots = {}, bench = {} }
+  local w = { id = plan.id, name = plan.name, size = plan.size or RP.SLOTS, raid = plan.raid, when = plan.when,
+    pool = plan.pool, published = plan.published, slots = {}, bench = {} }
   for _, e in ipairs(plan.s) do w.slots[e[1]] = { n = e[2], r = e[3] } end
   for i, n in ipairs(plan.b) do w.bench[i] = n end
   return w
@@ -183,12 +209,13 @@ local function Store(raw)
   return plan
 end
 
--- Saves a plan being changed (RP.Open); returns the stored plan
+-- Saves a plan being changed (RP.Open); returns the stored plan (a published one: its raid group)
 function RP.Save(w)
+  if w.published then return ns.GameRaidGroups.SaveLayout(w) end
   local s = {}
   for slot, e in pairs(w.slots) do s[#s + 1] = { slot, e.n, e.r } end
   table.sort(s, function(a, b) return a[1] < b[1] end)
-  return Store({ id = w.id, name = w.name, size = w.size, raid = w.raid, s = s, b = w.bench })
+  return Store({ id = w.id, name = w.name, size = w.size, raid = w.raid, when = w.when, pool = w.pool, s = s, b = w.bench })
 end
 
 -- A plan changed by change(w) and saved
@@ -212,17 +239,44 @@ function RP.Copy(id)
   local plan = RP.Get(id)
   if not plan then return nil end
   local w = RP.Open(plan)
-  w.id, w.name = NewId(), ns.L.ROS_COPY_NAME:format(plan.name)
+  w.id, w.name, w.published = NewId(), ns.L.ROS_COPY_NAME:format(plan.name), nil
   return RP.Save(w)
 end
 
 function RP.Delete(id)
+  if not Draft(id) and ns.GameRaidGroups.Get(id) then return ns.GameRaidGroups.Delete(id) end
   local plans = Plans()
   if not plans or not plans[id] or not ns.GameDKP.CanEdit() then return end
   local plan = { id = id, ts = Stamp(plans[id]), by = ns.PlayerName(), deleted = true }
   plans[id] = plan
   ns.Fire("ROSTERPLAN")
   Send("ROSP", { p = { plan } })
+end
+
+-- Publishes a draft: it becomes a raid group (the whole guild sees it, everyone where he is planned),
+-- with the same id (lists before the raid, Game/SoftResPre.lua, keep pointing at it). Returns the group.
+function RP.Publish(id)
+  local plan = Draft(id)
+  if not plan or not ns.GameDKP.CanEdit() then return nil, "rights" end
+  local w = RP.Open(plan)
+  w.published = true
+  local group = ns.GameRaidGroups.SaveLayout(w)
+  if not group then return nil, "rights" end
+  RP.Delete(id)
+  ns.Fire("ROSTERPLAN")
+  return group
+end
+
+-- The DKP pool a plan books in: "" (general) or a raid group's id. A draft with "its own pool" has
+-- none yet: the general one until it is published.
+function RP.PoolOf(plan)
+  if not plan then return "" end
+  if plan.published then return ns.GameRaidGroups.PoolOf(ns.GameRaidGroups.Get(plan.id)) end
+  if plan.pool and plan.pool ~= "~" then
+    local group = ns.GameRaidGroups.Get(plan.pool)
+    return group and ns.GameRaidGroups.PoolOf(group) or ""
+  end
+  return ""
 end
 
 local GROUP = ns.GameDKP.GROUP
@@ -291,19 +345,19 @@ function RP.Invite(id)
   return ns.GameRaidGroups.InviteNames(names), offline
 end
 
--- Starts the DKP raid for a line-up (Game/DKP.lua StartRaid): pool = a raid group's id (its DKP pool) or
--- nil (the guild's general pool). The raid's DKP go to everyone of the guild in the group (the line-up
+-- Starts the DKP raid for a line-up (Game/DKP.lua StartRaid) in the plan's DKP pool (RP.PoolOf). The raid's DKP go to everyone of the guild in the group (the line-up
 -- decides who comes, not the raid group's member list). With soft reserves and a list before the raid
 -- for the line-up (Game/SoftResPre.lua) and none running, the loot master takes the list over.
--- Returns true, or false and why.
-function RP.StartRaid(id, pool)
+-- loot: with the loot system "both", "dkp" or "lc" (Game/DKP.lua StartRaid). Returns true, or false and why.
+function RP.StartRaid(id, loot)
   local plan = RP.Get(id)
   if not plan then return false, "none" end
   local DKP = ns.GameDKP
   if not DKP.CanEdit() then return false, "rights" end
   if DKP.Raid() then return false, "running" end
-  if pool and not ns.GameRaidGroups.Get(pool) then pool = nil end
-  if not DKP.StartRaid(pool, plan.name) then return false, "rights" end
+  local pool = RP.PoolOf(plan)
+  if pool == "" then pool = nil end
+  if not DKP.StartRaid(pool, plan.name, loot) then return false, "rights" end
   local raid = DKP.Raid()
   if raid then raid.plan = plan.id end
   local list = ns.GameSRPre and ns.GameSRPre.ForPlan(plan.id)

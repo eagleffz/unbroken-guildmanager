@@ -1544,11 +1544,15 @@ local function BuildStartRaid()
   sr.Summary:SetPoint("TOPLEFT", 14, -368)
   sr.Summary:SetPoint("RIGHT", -14, 0)
   sr.Summary:SetSpacing(3)
-  sr.Start = W.Button(sr, L.SR_START, function()
-    if sr.pick and G.StartRaid(sr.pick) then
-      ns.Settings().dkpPool = sr.pick -- the DKP tab shows the raid's pool
-      sr:Hide()
-    end
+  sr.Start = W.Button(sr, L.SR_START, function(self)
+    if not sr.pick then return end
+    -- (DKP + loot council: DKP or the loot council for this raid, asked first)
+    UI.PickLoot(self, function(loot)
+      if sr.pick and G.StartRaid(sr.pick, loot) then
+        ns.Settings().dkpPool = sr.pick -- the DKP tab shows the raid's pool
+        sr:Hide()
+      end
+    end)
   end, 160)
   sr.Start:SetPoint("BOTTOMRIGHT", -14, 14)
   local cancel = W.Button(sr, L.DKP_CANCEL, function() sr:Hide() end, 100, { small = true })

@@ -5,6 +5,8 @@
 --     groups = { [gid] = Group },                                 -- each group: the newest wins
 --   }
 --   Group = { id, ts, by, name, size, raid = raid id, when = text, members = { { n = name, r = role } },
+--             s = { { slot, name, role } } (the raid planner's places, UI/TabRoster.lua), b = { names } (bench),
+--             pool = nil (its own DKP pool) | "~" (the general pool) | another group's id,
 --             deleted = true (a removed group stays as a marker, so the sync does not bring it back) }
 local _, ns = ...
 
@@ -14,6 +16,7 @@ ns.RaidGroups = RG
 RG.SIZES = { 10, 20, 40 }
 RG.ROLES = { "tank", "heal", "dps" }
 RG.MAX_TEXT = 40
+RG.BENCH = 15
 -- what a guild starts with until an officer changes it (Forever's raids as UnbrokenGM knows them; the sizes
 -- are a guess to correct in the game)
 RG.DEFAULT_RAIDS = {
@@ -147,13 +150,31 @@ function RG.Validate(raw, now)
   if raw.deleted then return { id = id, ts = raw.ts, by = raw.by, deleted = true } end
   if not SIZE_OK[raw.size] then return nil end
   local group = { id = id, ts = raw.ts, by = raw.by, size = raw.size, name = Text(raw.name) or "?",
-    raid = Text(raw.raid, 24), when = Text(raw.when), members = {} }
+    raid = Text(raw.raid, 24), when = Text(raw.when), members = {}, s = {}, b = {}, pool = Text(raw.pool, 40) }
   local seen = {}
   for _, entry in ipairs(type(raw.members) == "table" and raw.members or {}) do
     local name = type(entry) == "table" and Text(entry.n, 60)
     if name and not seen[ns.Names.Key(name)] and #group.members < raw.size then
       seen[ns.Names.Key(name)] = true
       group.members[#group.members + 1] = { n = name, r = ROLE_OK[entry.r] and entry.r or "dps" }
+    end
+  end
+  -- the planner's places (slot 1..size, a group of five each) and the bench
+  local placed, used = {}, {}
+  for _, e in ipairs(type(raw.s) == "table" and raw.s or {}) do
+    local slot, name = type(e) == "table" and e[1], type(e) == "table" and Text(e[2], 60)
+    local key = name and ns.Names.Key(name)
+    if IsInt(slot) and slot >= 1 and slot <= raw.size and key and not placed[key] and not used[slot] then
+      placed[key], used[slot] = true, true
+      group.s[#group.s + 1] = { slot, name, ROLE_OK[e[3]] and e[3] or nil }
+    end
+  end
+  for _, n in ipairs(type(raw.b) == "table" and raw.b or {}) do
+    local name = Text(n, 60)
+    local key = name and ns.Names.Key(name)
+    if key and not placed[key] and #group.b < RG.BENCH then
+      placed[key] = true
+      group.b[#group.b + 1] = name
     end
   end
   return group
@@ -219,11 +240,14 @@ function RG.Composition(group, classOf)
   return counts
 end
 
--- Whether name is in the group
+-- Whether name is in the group (on the bench too)
 function RG.Has(group, name)
   local key = ns.Names.Key(name)
   for _, entry in ipairs(group.members or {}) do
     if ns.Names.Key(entry.n) == key then return true end
+  end
+  for _, n in ipairs(group.b or {}) do
+    if ns.Names.Key(n) == key then return true end
   end
   return false
 end

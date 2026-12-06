@@ -181,7 +181,7 @@ local function Build(panel)
     if GameDKP.AllPools()[""] or chosen == "" then
       items[#items + 1] = { text = L.DKP_POOL_GENERAL, checked = chosen == "", onClick = function() view:SetPool("") end }
     end
-    for _, group in ipairs(ns.GameRaidGroups.Groups()) do
+    for _, group in ipairs(ns.GameRaidGroups.Pools()) do
       local mine = ns.RaidGroups.Has(group, ns.PlayerName())
       local raid = ns.GameRaidGroups.RaidName(group)
       items[#items + 1] = { text = group.name .. (raid and raid ~= group.name and (" · " .. raid) or "")
@@ -613,7 +613,7 @@ local function Build(panel)
     local books = GameDKP.AllPools()
     local pools = {}
     if books[""] then pools[#pools + 1] = "" end
-    for _, group in ipairs(ns.GameRaidGroups.Groups()) do pools[#pools + 1] = group.id end
+    for _, group in ipairs(ns.GameRaidGroups.Pools()) do pools[#pools + 1] = group.id end
     for id in pairs(books) do
       if id ~= "" and not ns.GameRaidGroups.Get(id) then pools[#pools + 1] = id end
     end

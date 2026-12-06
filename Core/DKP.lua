@@ -40,7 +40,8 @@ DKP.DEFAULTS = {
   quality = 4,     -- items from this quality on go to the loot master window (4 = epic)
   negative = false, -- bids beyond the bidder's balance
   plusOne = true,   -- main spec rolls: who got no item in this raid yet comes first (the "+1" rule)
-  system = "dkp",   -- the loot system: "dkp" (auctions and rolls) or "sr" (soft reserves, Game/SoftRes.lua)
+  system = "dkp",   -- the loot system: "dkp" (auctions and rolls), "sr" (soft reserves, Game/SoftRes.lua), "lc" (loot
+                    -- council, Game/LootCouncil.lua) or "both" (DKP or loot council, picked at each raid start)
   lcTime = 60,      -- loot council (system "lc", Game/LootCouncil.lua): seconds to answer
   lcVotes = "open", -- the council sees who voted for whom ("open") or only how many ("anon")
   lcPoints = true,  -- loot council with DKP for bosses and bonuses (false: no DKP at all, only the loot council)
@@ -68,7 +69,7 @@ DKP.DEFAULTS = {
 -- the choices of the text settings
 local SHOW = { all = true, officers = true, off = true }
 local CHOICES = {
-  system = { dkp = true, sr = true, lc = true }, lcVotes = { open = true, anon = true }, ctaWho = { all = true, officers = true },
+  system = { dkp = true, sr = true, lc = true, both = true }, lcVotes = { open = true, anon = true }, ctaWho = { all = true, officers = true },
   showOverview = SHOW, showFame = SHOW, showAttunes = SHOW, showInfo = SHOW, showRanks = SHOW,
 }
 -- the bounds of each number in the settings (DKP.LIMITS: the rules window shows them)
