@@ -568,7 +568,7 @@ local function Build(panel)
   function view:OnShow() self:Refresh() end
   ns.On("ROSTERPLAN", function() view:Refresh() end)
   ns.On("ROSTER", function() view:Refresh() end)
-  ns.On("DKP_RAID", function() if view:IsVisible() then view:Refresh() end end)
+  ns.On("DKP_RAID", function() view:Refresh() end) -- (Refresh does nothing while the tab is hidden)
   return view
 end
 

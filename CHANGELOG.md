@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.26.1 (2026-12-06)
+
+- Fehler behoben: Beim Starten oder Ändern eines Raids kam eine Lua-Fehlermeldung aus dem Rosterplaner (TabRoster.lua:571).
+
 ## 1.26.0 (2026-12-06)
 
 - Loot Council optional ohne DKP (Management: „Mit DKP“ / „Ohne DKP (nur Loot Council)“). Ohne DKP gibt es keine Boss-DKP, keine Boni und keinen DKP-Reiter; Bosskills werden nur gezählt. Raids werden weiter gestartet und geloggt (für die Teilnahme), der Loot steht im Ledger (Historie).
