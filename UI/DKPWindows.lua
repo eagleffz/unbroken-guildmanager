@@ -1787,7 +1787,10 @@ function WP.Refresh()
     wp.lockUntil = GetTime() + 1.5
     Disarm(wp.Yes)
   end
-  wp.Who:SetText(L.WIPE_ASKS:format(Colored(ask.by)))
+  local lc = ask.s == "lc"
+  wp.Title:SetText(lc and L.LC_WIPE_TITLE or L.WIPE_TITLE)
+  wp.Who:SetText((lc and L.LC_WIPE_ASKS or L.WIPE_ASKS):format(Colored(ask.by)))
+  wp.Info:SetText(lc and L.LC_WIPE_INFO or L.WIPE_INFO)
   wp.More:SetText(#asks > 1 and L.WIPE_MORE:format(#asks - 1) or "")
   local locked = wp.lockUntil ~= nil and GetTime() < wp.lockUntil
   wp.Yes:SetEnabled(not locked)

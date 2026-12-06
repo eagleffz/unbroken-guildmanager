@@ -790,7 +790,11 @@ local function BuildTab(panel)
   return view
 end
 
-UI.RegisterTab("lootcouncil", 10.52, "TAB_LOOTCOUNCIL", BuildTab, nil, function() return ns.GameLC.Available() end)
+-- (who sees it: the officers' switch in the Management tab, showLc; and only with the loot council in use)
+local shownByOfficers = UI.TabShown("showLc")
+UI.RegisterTab("lootcouncil", 10.52, "TAB_LOOTCOUNCIL", BuildTab, nil, function()
+  return shownByOfficers() and ns.GameLC.Available()
+end)
 
 -- With the loot system "both" (picked per raid): how a raid's loot goes, DKP, soft reserves or the loot council,
 -- then run(loot) ("dkp" | "sr" | "lc"). preset: the raid's own choice (the raid planner), taken without asking.

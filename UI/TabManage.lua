@@ -356,6 +356,7 @@ local function Build(panel)
   local cells = {
     { "showOverview", "TAB_OVERVIEW", 0, 1 }, { "showFame", "TAB_FAME", 1, 0 }, { "showAttunes", "TAB_ATTUNES", 1, 1 },
     { "showInfo", "TAB_INFO", 2, 0 }, { "showRanks", "TAB_RANKS", 2, 1 }, { "showDkp", "TAB_DKP", 3, 0 },
+    { "showLc", "TAB_LOOTCOUNCIL", 3, 1 },
   }
   for _, cell in ipairs(cells) do
     local key, label, row, col = cell[1], L[cell[2]], cell[3], cell[4]
@@ -389,7 +390,10 @@ local function Build(panel)
   view.WipeInfo:SetJustifyH("LEFT")
   view.WipeInfo:SetWordWrap(true)
   view.Wipe = W.Button(data, "", function()
-    if G.wipeAsk then G.CancelWipe() return end
+    if G.wipeAsk then
+      if G.wipeAsk.s == "dkp" then G.CancelWipe() end
+      return
+    end
     if not G.CanEdit() then Say("rights") return end
     UI.Confirm(L.WIPE_CONFIRM:format(G.WIPE_NEED), { run = function()
       local ok, why = G.RequestWipe()
@@ -398,10 +402,24 @@ local function Build(panel)
   end, 220, { small = true })
   view.Wipe:SetPoint("TOPLEFT", view.WipeInfo, "BOTTOMLEFT", -2, -8)
   W.Tooltip(view.Wipe, L.WIPE_REQUEST, L.WIPE_TIP)
+  -- the loot council's data (council, priorities, its loot history): the same three-officer rule
+  view.WipeLC = W.Button(data, "", function()
+    if G.wipeAsk then
+      if G.wipeAsk.s == "lc" then G.CancelWipe() end
+      return
+    end
+    if not G.CanEdit() then Say("rights") return end
+    UI.Confirm(L.LC_WIPE_CONFIRM:format(G.WIPE_NEED), { run = function()
+      local ok, why = G.RequestWipe("lc")
+      if ok then ns.Print(L.LC_WIPE_ASKED:format(G.WIPE_NEED)) else Say(why) end
+    end }, L.LC_WIPE_REQUEST, true)
+  end, 220, { small = true })
+  view.WipeLC:SetPoint("TOPLEFT", view.Wipe, "BOTTOMLEFT", 0, -4)
+  W.Tooltip(view.WipeLC, L.LC_WIPE_REQUEST, L.LC_WIPE_TIP)
   view.Answer = W.Button(data, L.MANAGE_WIPE_ANSWER, function() UI.DKPWipePopup.Show() end, 120, { small = true })
   view.Answer:SetPoint("LEFT", view.Wipe, "RIGHT", 6, 0)
   view.WipeState = W.Text(data, "GameFontHighlightSmall")
-  view.WipeState:SetPoint("TOPLEFT", view.Wipe, "BOTTOMLEFT", 2, -8)
+  view.WipeState:SetPoint("TOPLEFT", view.WipeLC, "BOTTOMLEFT", 2, -8)
   view.WipeState:SetPoint("RIGHT", -12, 0)
   view.WipeState:SetJustifyH("LEFT")
   view.WipeState:SetWordWrap(true)
@@ -639,12 +657,15 @@ local function Build(panel)
     end
 
     local ask = G.wipeAsk
-    if ask then
-      self.Wipe:SetText(L.WIPE_CANCEL:format(#ask.ok, G.WIPE_NEED))
-    else
-      self.Wipe:SetText("|cffff5a4a" .. L.WIPE_REQUEST .. "|r")
+    for _, it in ipairs({ { self.Wipe, "dkp", L.WIPE_REQUEST }, { self.WipeLC, "lc", L.LC_WIPE_REQUEST } }) do
+      local button, s, text = it[1], it[2], it[3]
+      if ask and ask.s == s then
+        button:SetText(L.WIPE_CANCEL:format(#ask.ok, G.WIPE_NEED))
+      else
+        button:SetText("|cffff5a4a" .. text .. "|r")
+      end
+      button:SetEnabled((can and not ask) or (ask ~= nil and ask.s == s))
     end
-    self.Wipe:SetEnabled(can or ask ~= nil)
     self.Answer:SetShown(#G.wipeAsks > 0)
     local lines = {}
     if ask then
@@ -657,7 +678,10 @@ local function Build(panel)
         lines[#lines + 1] = L.MANAGE_WIPE_NO:format(table.concat(no, ", "))
       end
     end
-    for _, item in ipairs(G.wipeAsks) do lines[#lines + 1] = "|cffff9a5a" .. L.WIPE_ASKS:format(Colored(item.by)) .. "|r" end
+    for _, item in ipairs(G.wipeAsks) do
+      local asks = item.s == "lc" and L.LC_WIPE_ASKS or L.WIPE_ASKS
+      lines[#lines + 1] = "|cffff9a5a" .. asks:format(Colored(item.by)) .. "|r"
+    end
     local last = stored and type(stored.wipe) == "table" and stored.wipe
     if last then
       local ok = {}
@@ -665,6 +689,12 @@ local function Build(panel)
       lines[#lines + 1] = "|cffaaaaaa" .. L.MANAGE_WIPE_LAST:format(DateText(last.ts), Colored(last.by), table.concat(ok, ", ")) .. "|r"
     else
       lines[#lines + 1] = "|cffaaaaaa" .. L.MANAGE_WIPE_NEVER .. "|r"
+    end
+    local lastLC = stored and type(stored.lcwipe) == "table" and stored.lcwipe
+    if lastLC then
+      local ok = {}
+      for i, name in ipairs(lastLC.ok or {}) do ok[i] = Colored(name) end
+      lines[#lines + 1] = "|cffaaaaaa" .. L.LC_WIPE_LAST:format(DateText(lastLC.ts), Colored(lastLC.by), table.concat(ok, ", ")) .. "|r"
     end
     self.WipeState:SetText(table.concat(lines, "\n"))
     self:RefreshFields()

@@ -8,7 +8,8 @@
 --   the loot master gives the item. It is booked in the ledger as loot (0 DKP) with the answer as reason:
 --   that is the loot history.
 --   Before the raid the council keeps a loot priority list (item -> a short text, "Warrior > Rogue").
--- Guild data, kept with the DKP data and shared with the whole guild like it (summary digest, then records):
+-- Guild data, kept with the DKP data and shared with the whole guild like it (summary digest, then records;
+-- after the loot council's wipe, three officers, Game/DKP.lua, nothing from before it is taken):
 --   data.lcouncil = { council = Council, prio = { [itemID] = Prio } }
 --   Council = { ts, by, names = { "Name", ... }, resp = { text1, .. text4 } ("" = the default) }  officers
 --   Prio = { id, ts, by, t, deleted }                                                        the council
@@ -40,8 +41,15 @@ local function Text(s, max)
   if s == "" then return nil end
   return s:sub(1, max or 40)
 end
+-- (after the loot council's wipe: always newer than it, see Cut)
 local function Stamp(old)
-  return math.max(ns.Now(), (type(old) == "table" and tonumber(old.ts) or 0) + 1)
+  local cut = ns.GameDKP.LCWipe(ns.GameDKP.RealData()) or 0
+  return math.max(ns.Now(), (type(old) == "table" and tonumber(old.ts) or 0) + 1, cut + 1)
+end
+-- Whether a record is from before the loot council's last wipe (Game/DKP.lua "full wipe"): not taken
+local function Cut(ts, data)
+  local cut = ns.GameDKP.LCWipe(data or ns.GameDKP.RealData())
+  return cut ~= nil and (tonumber(ts) or 0) <= cut
 end
 local function Changed() ns.Fire("LC") end
 
@@ -289,7 +297,7 @@ end)
 ns.GameDKP.SYNC.DLCC = function(d)
   local c = Real()
   local council = c and LC.ValidateCouncil(d.c)
-  if not council or not ns.Roster.IsOfficer(council.by) then return end
+  if not council or not ns.Roster.IsOfficer(council.by) or Cut(council.ts) then return end
   if type(c.council) == "table" and IsInt(c.council.ts) and c.council.ts >= council.ts then return end
   c.council = council
   ns.GameDKP.Changed()
@@ -304,7 +312,7 @@ ns.GameDKP.SYNC.DLCP = function(d)
     if i > 40 then break end
     local p = LC.ValidatePrio(raw)
     local have = p and c.prio[p.id]
-    if p and (ns.Roster.IsOfficer(p.by) or InNames(p.by))
+    if p and (ns.Roster.IsOfficer(p.by) or InNames(p.by)) and not Cut(p.ts)
       and not (type(have) == "table" and IsInt(have.ts) and have.ts >= p.ts) then
       c.prio[p.id] = p
       taken = true
@@ -336,7 +344,7 @@ function LC.Stats()
           local key = ns.Names.Key(name)
           stats.attended[key] = (stats.attended[key] or 0) + 1
         end
-      elseif e.k == "loot" and not e.h and e.n and e.n[1] then
+      elseif e.k == "loot" and not e.h and e.n and e.n[1] and not Cut(e.ts, data) then
         local key = ns.Names.Key(e.n[1])
         stats.loot[key] = (stats.loot[key] or 0) + 1
       end
@@ -363,7 +371,8 @@ function LC.History(days)
   local since = ns.Now() - (days or 90) * 86400
   local _, undone = ns.GameDKP.Standings()
   for id, e in pairs(data.entries or {}) do
-    if type(e) == "table" and e.k == "loot" and (e.ts or 0) >= since and not (undone and undone[id]) and e.n and e.n[1] then
+    if type(e) == "table" and e.k == "loot" and (e.ts or 0) >= since and not (undone and undone[id]) and e.n and e.n[1]
+      and not Cut(e.ts, data) then
       out[#out + 1] = { ts = e.ts, link = e.i, name = e.n[1], reason = e.r or "", how = e.h }
     end
   end

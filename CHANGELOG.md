@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.34.0 (2026-12-06)
+
+- Lootcouncil-Daten löschen nur noch mit Drei-Offiziere-Regel: In der Verwaltung gibt es unter dem DKP-Fullwipe den Button „Lootcouncil-Daten löschen…“. Zwei weitere Offiziere müssen im Popup zustimmen. Gelöscht werden Rat, Antworttexte und Prioliste, die Loot-Historie im Lootcouncil-Tab beginnt neu; die DKP bleiben. Offline-Clients ziehen beim nächsten Sync nach, alte Daten kommen nicht zurück.
+- Verwaltung: Wer den Lootcouncil-Tab sieht, ist einstellbar (Alle / Nur Offiziere / Aus), wie beim DKP-Tab.
+
 ## 1.33.0 (2026-12-06)
 
 - Verwaltung: Wer den DKP-Tab sieht, ist jetzt einstellbar (Alle / Nur Offiziere / Aus), wie bei Übersicht, Ruhmeshalle, Attunes, Info und Ränge.
