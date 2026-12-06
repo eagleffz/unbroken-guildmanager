@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.34.1 (2026-12-06)
+
+- Raidplaner: „Raid starten“, „Einladen“ und „Raidgruppen setzen“ stehen jetzt in einer eigenen dritten Zeile über den Gruppen, statt sich in der oberen Leiste mit „Neu“, „Kopieren“ und „Löschen“ zu überlagern.
+
 ## 1.34.0 (2026-12-06)
 
 - Lootcouncil-Daten löschen nur noch mit Drei-Offiziere-Regel: In der Verwaltung gibt es unter dem DKP-Fullwipe den Button „Lootcouncil-Daten löschen…“. Zwei weitere Offiziere müssen im Popup zustimmen. Gelöscht werden Rat, Antworttexte und Prioliste, die Loot-Historie im Lootcouncil-Tab beginnt neu; die DKP bleiben. Offline-Clients ziehen beim nächsten Sync nach, alte Daten kommen nicht zurück.

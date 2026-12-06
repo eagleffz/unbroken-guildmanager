@@ -140,18 +140,18 @@ local function Build(panel)
       view:Refresh()
     end }, L.ROS_DELETE, true)
   end, 80, { small = true }))
-  view.Arrange = page:Right(W.Button(page.Bar, L.ROS_ARRANGE, function()
+  view.Arrange = W.Button(page.Bar, L.ROS_ARRANGE, function()
     if view.id then Say(RP.Arrange(view.id)) end
-  end, 130, { small = true }))
+  end, 130, { small = true })
   W.Tooltip(view.Arrange, L.ROS_ARRANGE, L.ROS_ARRANGE_TIP)
-  view.Invite = page:Right(W.Button(page.Bar, L.ROS_INVITE, function()
+  view.Invite = W.Button(page.Bar, L.ROS_INVITE, function()
     if not view.id then return end
     local sent, offline = RP.Invite(view.id)
     ns.Print(L.ROS_INVITED:format(sent, offline))
-  end, 110, { small = true }))
+  end, 110, { small = true })
   W.Tooltip(view.Invite, L.ROS_INVITE, L.ROS_INVITE_TIP)
   -- the DKP raid for this line-up, in its DKP pool (the pool picked above the groups)
-  view.StartRaid = page:Right(W.Button(page.Bar, L.ROS_START_RAID, function(self)
+  view.StartRaid = W.Button(page.Bar, L.ROS_START_RAID, function(self)
     if not view.id then return end
     -- (loot system "both": the loot type picked above the groups, else asked here)
     local plan = RP.Get(view.id)
@@ -160,7 +160,7 @@ local function Build(panel)
       Say(RP.StartRaid(view.id, loot))
       view:Refresh()
     end, plan and plan.loot)
-  end, 110, { small = true }))
+  end, 110, { small = true })
   W.Tooltip(view.StartRaid, L.ROS_START_RAID, L.ROS_START_RAID_TIP)
   view.Counts = page:Fill(W.Text(page.Bar, "GameFontHighlightSmall"))
 
@@ -336,7 +336,7 @@ local function Build(panel)
 
   -- above the groups: the date, the DKP pool, publish (a draft), CSV ---------------------------------
   -- two rows: date, pool, publish, CSV; below them the loot (type and its settings)
-  local STRIP_H = 52
+  local STRIP_H = 78
   local strip = ns.CreateFrame("Frame", nil, mid)
   strip:SetPoint("TOPLEFT", 0, 0)
   strip:SetPoint("TOPRIGHT", 0, 0)
@@ -350,6 +350,18 @@ local function Build(panel)
   row2:SetPoint("TOPLEFT", 0, -25)
   row2:SetPoint("TOPRIGHT", 0, -25)
   row2:SetHeight(22)
+  -- the third line: what is done with the line-up (in the bar above they ran into each other)
+  local row3 = ns.CreateFrame("Frame", nil, strip)
+  row3:SetPoint("TOPLEFT", 0, -50)
+  row3:SetPoint("TOPRIGHT", 0, -50)
+  row3:SetHeight(22)
+  local before
+  for _, button in ipairs({ view.StartRaid, view.Invite, view.Arrange }) do
+    button:SetParent(row3)
+    button:ClearAllPoints()
+    if before then button:SetPoint("LEFT", before, "RIGHT", 6, 0) else button:SetPoint("LEFT", 0, 0) end
+    before = button
+  end
   view.State = W.Text(row1, "GameFontNormalSmall")
   view.State:SetPoint("LEFT", 2, 0)
   local whenLabel = W.Text(row1, "GameFontNormalSmall", L.ROS_WHEN)
