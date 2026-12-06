@@ -405,11 +405,16 @@ local function Build(panel)
   view.LootButton = W.MenuButton(row2, "", function()
     local plan = view.id and RP.Get(view.id)
     if not plan then return {} end
-    local items = { { text = L.LOOT_PICK_TITLE, isTitle = true },
+    -- step 1: the loot type; soft reserves and the loot council go on with their settings (step 2)
+    local items = { { text = L.ROS_STEP_TYPE, isTitle = true },
       { text = L.ROS_LOOT_ASK, checked = not plan.loot, onClick = function() view:Change(function(w) w.loot = nil end) end } }
     for _, key in ipairs({ "dkp", "sr", "lc" }) do
-      items[#items + 1] = { text = LOOT_TEXT[key], checked = plan.loot == key,
-        onClick = function() view:Change(function(w) w.loot = key end) end }
+      items[#items + 1] = { text = LOOT_TEXT[key] .. ((key == "sr" or key == "lc") and Gray("  " .. L.ROS_STEP_MORE) or ""),
+        checked = plan.loot == key,
+        onClick = function()
+          view:Change(function(w) w.loot = key end)
+          if (key == "sr" or key == "lc") and view.OpenOpts then view.OpenOpts() end
+        end }
     end
     return items
   end, 125, 240)
@@ -441,14 +446,14 @@ local function Build(panel)
     if key == "lcVotes" then return value == "open" and L.LOOT_VAL_OPEN or L.LOOT_VAL_ANON end
     return tostring(value)
   end
-  -- the settings that count for the loot type of a plan
+  -- the settings of the loot type picked (step 2): none for DKP (its rules) and "ask at the start"
   local function OptKeys(plan)
     local loot = plan and plan.loot
     local keys = {}
-    if loot == "sr" or not loot then
+    if loot == "sr" then
       for _, key in ipairs({ "srMax", "hrMax", "srQuality" }) do keys[#keys + 1] = key end
     end
-    if loot == "lc" or not loot then
+    if loot == "lc" then
       for _, key in ipairs({ "lcTime", "lcVotes" }) do keys[#keys + 1] = key end
     end
     return keys
@@ -471,12 +476,12 @@ local function Build(panel)
     local config = ns.GameDKP.Config()
     local wanted = {}
     for _, key in ipairs(OptKeys(plan)) do wanted[key] = true end
-    local items = { { text = L.ROS_OPTS_TITLE, isTitle = true }, { text = Gray(L.ROS_OPTS_HINT), disabled = true } }
+    local items = {}
     local anyOwn = false
     for _, group in ipairs(GROUPS) do
       if wanted[group.keys[1]] then
-        items[#items + 1] = { text = " ", disabled = true }
-        items[#items + 1] = { text = L[group.title], isTitle = true }
+        items[#items + 1] = { text = L.ROS_STEP_OPTS:format(L[group.title]), isTitle = true }
+        items[#items + 1] = { text = Gray(L.ROS_OPTS_HINT), disabled = true }
         for _, key in ipairs(group.keys) do
           local own = plan.opts and plan.opts[key]
           if own ~= nil then anyOwn = true end
@@ -507,6 +512,9 @@ local function Build(panel)
   view.OptsButton = W.Button(row2, L.ROS_OPTS, function(self) W.OpenMenu(self, OptItems(), 280, OptItems) end,
     130, { small = true })
   view.OptsButton:SetPoint("LEFT", view.LootButton, "RIGHT", 10, 0)
+  function view.OpenOpts()
+    if view.OptsButton:IsShown() then W.OpenMenu(view.OptsButton, OptItems(), 280, OptItems) end
+  end
   W.Tooltip(view.OptsButton, L.ROS_OPTS, L.ROS_OPTS_TIP)
   view.OptsText = W.Text(row2, "GameFontDisableSmall")
   view.OptsText:SetPoint("LEFT", view.OptsButton, "RIGHT", 10, 0)
@@ -759,7 +767,7 @@ local function Build(panel)
       self.LootButton:SetText(self.LootText(plan))
       self.LootButton:SetEnabled(can and ns.GameDKP.Config().system == "both")
       -- the raid's own loot settings only with "per raid" (else the Management tab has them) and not for DKP
-      local perRaid = ns.GameDKP.Config().system == "both" and plan.loot ~= "dkp"
+      local perRaid = ns.GameDKP.Config().system == "both" and (plan.loot == "sr" or plan.loot == "lc")
       self.OptsButton:SetShown(perRaid)
       self.OptsButton:SetEnabled(can)
       self.OptsText:SetShown(perRaid)

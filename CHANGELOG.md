@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.32.2 (2026-12-06)
+
+- Raidplaner, Loot in zwei Schritten: Zuerst die Loot-Art wählen („1. Loot-Art“). Bei Soft Reserve oder Loot Council öffnet sich direkt danach das Menü „2. Einstellungen: …“ mit genau den Optionen dieses Systems.
+- Bei DKP und „Beim Start fragen“ gibt es keine Raid-Einstellungen: Der Knopf „Loot-Einstellungen …“ und die Kurzübersicht werden ausgeblendet. Die Übersicht zeigt nur noch die Werte des gewählten Systems.
+
 ## 1.32.1 (2026-12-06)
 
 - Raidplaner, „Loot-Einstellungen …“: Das Menü ist jetzt nach System gruppiert, mit den Überschriften „Soft Reserve“ und „Loot Council“ und den jeweiligen Optionen eingerückt darunter. Eigene Werte des Raids stehen in Gold, Werte aus den Gildeneinstellungen grau mit „· Gilde“. Die Bedienhilfe steht oben, „Einstellungen der Gilde verwenden“ erscheint nur, wenn der Raid eigene Werte hat.
