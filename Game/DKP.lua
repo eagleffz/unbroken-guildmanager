@@ -2061,3 +2061,21 @@ SlashCmdList.UNBROKENGMDKP = function(msg)
   end
   if ns.UI.IsShown() then ns.UI.SelectTab("dkp") else ns.Print(ns.L.DKP_OPEN_HINT) end
 end
+
+-- For other addons -----------------------------------------------------------------------------------
+-- auxLoot (the same author) leaves master loot to UnbrokenGM while a raid runs here: the player's own
+-- (GameDKP.Raid) or the group loot master's (raidInfo). Optional on both sides: auxLoot checks for
+-- UnbrokenGMAPI and goes on as before without it.
+--   UnbrokenGMAPI.RaidRunning()   true while a DKP raid of UnbrokenGM runs in the group
+--   UnbrokenGMAPI.LootMode()      "dkp" | "sr" | "lc": how that raid's loot goes
+--   UnbrokenGMAPI.Listen(fn)      fn() after the raid starts or ends
+local listeners = {}
+_G.UnbrokenGMAPI = {
+  version = 1,
+  RaidRunning = function() return GameDKP.Raid() ~= nil or GameDKP.raidInfo ~= nil end,
+  LootMode = function() return GameDKP.LootMode() end,
+  Listen = function(fn) if type(fn) == "function" then listeners[#listeners + 1] = fn end end,
+}
+ns.On("DKP_RAID", function()
+  for _, fn in ipairs(listeners) do pcall(fn) end
+end)

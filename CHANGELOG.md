@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.30.0 (2026-12-06)
+
+- Zusammenspiel mit auxLoot (ab 0.12.0): Läuft im Guildmanager ein Raid (der eigene oder der des Lootmeisters in der Gruppe), übernimmt das Lootmeister-Fenster des Guildmanagers den Master Loot, und auxLoot blendet seinen Master-Loot-Bereich aus. Ohne Guildmanager-Raid (Twinkruns, Dungeons) würfelt auxLoot wie bisher.
+- Neue Schnittstelle für andere Addons: UnbrokenGMAPI.RaidRunning(), .LootMode(), .Listen(fn).
+
 ## 1.29.0 (2026-12-06)
 
 - Tabs als Spalte links: Statt der Reihe unten (die nie ganz ins Fenster passte) stehen die Tabs jetzt untereinander links im Fenster. Der aktive Tab ist gold markiert, Tabs mit Neuigkeiten pulsieren.
