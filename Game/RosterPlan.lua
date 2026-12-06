@@ -1,0 +1,335 @@
+-- The officers' roster planner (UI/TabRoster.lua): raid line-ups planned without a raid, eight groups of
+-- five and a bench. Kept per guild (guild.rosterPlans) and shared among the officers only, on the officer
+-- channel of the DKP messages (never the guild channel):
+--   ROSD { d = { [id] = ts } }   what an officer has (after login, every few minutes)
+--   ROSP { p = { Plan, ... } }   plans, new or changed ones; a deleted one as { id, ts, by, deleted }
+-- Plan = { id, name, ts, by, s = { { slot 1..40, "Name", role }, ... }, b = { "Name", ... } }
+-- Taken from officers (Roster.IsOfficer) only; the newer ts wins. Slot n sits in raid group ceil(n / 5).
+local _, ns = ...
+
+local RP = {}
+ns.RosterPlan = RP
+
+RP.SLOTS = 40
+RP.BENCH = 15
+local TEXT = 40
+local ROLE_OK = { tank = true, heal = true, dps = true }
+local DIGEST_EVERY = 300
+
+local function IsInt(n) return type(n) == "number" and n == n and n == math.floor(n) end
+local function Text(s, max)
+  if type(s) ~= "string" then return nil end
+  s = s:gsub("[|%c]", ""):match("^%s*(.-)%s*$")
+  if s == "" then return nil end
+  return s:sub(1, max or TEXT)
+end
+
+local function Plans()
+  local guild = ns.GuildData()
+  if not guild then return nil end
+  if type(guild.rosterPlans) ~= "table" then guild.rosterPlans = {} end
+  return guild.rosterPlans
+end
+
+function RP.Validate(raw)
+  if type(raw) ~= "table" then return nil end
+  local id, by = Text(raw.id, 60), Text(raw.by, 60)
+  if not id or not by or not IsInt(raw.ts) then return nil end
+  if raw.deleted then return { id = id, ts = raw.ts, by = by, deleted = true } end
+  local plan = { id = id, ts = raw.ts, by = by, name = Text(raw.name) or "?", s = {}, b = {} }
+  local seen, used = {}, {}
+  for _, e in ipairs(type(raw.s) == "table" and raw.s or {}) do
+    local slot, name = type(e) == "table" and e[1], type(e) == "table" and Text(e[2], 60)
+    local key = name and ns.Names.Key(name)
+    if IsInt(slot) and slot >= 1 and slot <= RP.SLOTS and key and not seen[key] and not used[slot] then
+      seen[key], used[slot] = true, true
+      plan.s[#plan.s + 1] = { slot, name, ROLE_OK[e[3]] and e[3] or nil }
+    end
+  end
+  for _, n in ipairs(type(raw.b) == "table" and raw.b or {}) do
+    local name = Text(n, 60)
+    local key = name and ns.Names.Key(name)
+    if key and not seen[key] and #plan.b < RP.BENCH then
+      seen[key] = true
+      plan.b[#plan.b + 1] = name
+    end
+  end
+  return plan
+end
+
+-- The plans that are not deleted, by name
+function RP.List()
+  local list = {}
+  for _, plan in pairs(Plans() or {}) do
+    if type(plan) == "table" and not plan.deleted then list[#list + 1] = plan end
+  end
+  table.sort(list, function(a, b)
+    if a.name:lower() ~= b.name:lower() then return a.name:lower() < b.name:lower() end
+    return a.id < b.id
+  end)
+  return list
+end
+
+function RP.Get(id)
+  local plan = id and (Plans() or {})[id]
+  if type(plan) ~= "table" or plan.deleted then return nil end
+  return plan
+end
+
+-- A plan to change: { id, name, slots = { [slot] = { n, r } }, bench = { names } }
+function RP.Open(plan)
+  local w = { id = plan.id, name = plan.name, slots = {}, bench = {} }
+  for _, e in ipairs(plan.s) do w.slots[e[1]] = { n = e[2], r = e[3] } end
+  for i, n in ipairs(plan.b) do w.bench[i] = n end
+  return w
+end
+
+-- Where a name is in a plan being changed: "slot", slot / "bench", index / nil
+function RP.Locate(w, name)
+  for slot, e in pairs(w.slots) do
+    if ns.Names.Same(e.n, name) then return "slot", slot end
+  end
+  for i, n in ipairs(w.bench) do
+    if ns.Names.Same(n, name) then return "bench", i end
+  end
+  return nil
+end
+
+-- Puts a name into a slot (nil: onto the bench). Someone in that slot goes where the name came from (a
+-- swap), or onto the bench when the name came from outside the plan.
+function RP.Place(w, name, slot, role)
+  local where, at = RP.Locate(w, name)
+  local entry = where == "slot" and w.slots[at] or { n = name, r = role }
+  if where == "slot" then w.slots[at] = nil elseif where == "bench" then table.remove(w.bench, at) end
+  if not slot then
+    table.insert(w.bench, where == "bench" and at or #w.bench + 1, name)
+    return
+  end
+  local other = w.slots[slot]
+  w.slots[slot] = entry
+  if other then
+    if where == "slot" then w.slots[at] = other else table.insert(w.bench, other.n) end
+  end
+end
+
+function RP.Remove(w, name)
+  local where, at = RP.Locate(w, name)
+  if where == "slot" then w.slots[at] = nil elseif where == "bench" then table.remove(w.bench, at) end
+end
+
+-- The first free slot (from group 1 on), nil when the raid is full
+function RP.FreeSlot(w)
+  for slot = 1, RP.SLOTS do
+    if not w.slots[slot] then return slot end
+  end
+  return nil
+end
+
+-- sync ------------------------------------------------------------------------------------------------
+
+local function Send(kind, data)
+  if not ns.GameDKP.CanEdit() then return end
+  ns.GameDKP.Send(kind, data, "OFFICER")
+end
+
+local function Digest()
+  local d = {}
+  for id, plan in pairs(Plans() or {}) do
+    if type(plan) == "table" and IsInt(plan.ts) then d[id] = plan.ts end
+  end
+  return d
+end
+
+local lastDigest = 0
+local function SendDigest(force)
+  if not force and GetTime() - lastDigest < 20 then return end
+  lastDigest = GetTime()
+  Send("ROSD", { d = Digest() })
+end
+
+local function Stamp(old)
+  return math.max(ns.Now(), (type(old) == "table" and tonumber(old.ts) or 0) + 1)
+end
+
+local function Store(raw)
+  local plans = Plans()
+  if not plans or not ns.GameDKP.CanEdit() then return nil end
+  raw.ts, raw.by = Stamp(plans[raw.id]), ns.PlayerName()
+  local plan = RP.Validate(raw)
+  if not plan then return nil end
+  plans[plan.id] = plan
+  ns.Fire("ROSTERPLAN")
+  Send("ROSP", { p = { plan } })
+  return plan
+end
+
+-- Saves a plan being changed (RP.Open); returns the stored plan
+function RP.Save(w)
+  local s = {}
+  for slot, e in pairs(w.slots) do s[#s + 1] = { slot, e.n, e.r } end
+  table.sort(s, function(a, b) return a[1] < b[1] end)
+  return Store({ id = w.id, name = w.name, s = s, b = w.bench })
+end
+
+-- A plan changed by change(w) and saved
+function RP.Change(id, change)
+  local plan = RP.Get(id)
+  if not plan then return nil end
+  local w = RP.Open(plan)
+  change(w)
+  return RP.Save(w)
+end
+
+local function NewId()
+  return ns.Names.Key(ns.PlayerName()):gsub("[%s%-]", "") .. "-" .. ns.Now() .. "-" .. math.random(100, 999)
+end
+
+function RP.New(name)
+  return Store({ id = NewId(), name = name or ns.L.ROS_NEW_NAME, s = {}, b = {} })
+end
+
+function RP.Copy(id)
+  local plan = RP.Get(id)
+  if not plan then return nil end
+  local w = RP.Open(plan)
+  w.id, w.name = NewId(), ns.L.ROS_COPY_NAME:format(plan.name)
+  return RP.Save(w)
+end
+
+function RP.Delete(id)
+  local plans = Plans()
+  if not plans or not plans[id] or not ns.GameDKP.CanEdit() then return end
+  local plan = { id = id, ts = Stamp(plans[id]), by = ns.PlayerName(), deleted = true }
+  plans[id] = plan
+  ns.Fire("ROSTERPLAN")
+  Send("ROSP", { p = { plan } })
+end
+
+local GROUP = ns.GameDKP.GROUP
+local seen = {} -- id -> ts that went over the channel lately (one officer answers, not all)
+
+local function FromOfficer(sender)
+  return not ns.Names.Same(sender, ns.PlayerName()) and ns.GameDKP.CanEdit() and ns.Roster.IsOfficer(sender)
+end
+
+function GROUP.ROSD(d, sender)
+  if not FromOfficer(sender) or type(d.d) ~= "table" then return end
+  local plans = Plans()
+  if not plans then return end
+  local behind = false
+  for id, ts in pairs(d.d) do
+    local have = plans[id]
+    if tonumber(ts) and tonumber(ts) > ((type(have) == "table" and have.ts) or 0) then behind = true end
+  end
+  if behind then C_Timer.After(math.random(2, 6), function() SendDigest() end) end
+  C_Timer.After(1 + math.random() * 4, function()
+    local batch = {}
+    for id, plan in pairs(Plans() or {}) do
+      if type(plan) == "table" and IsInt(plan.ts) and plan.ts > (tonumber(d.d[id]) or 0) and (seen[id] or 0) < plan.ts then
+        seen[id] = plan.ts
+        batch[#batch + 1] = plan
+        if #batch == 3 then
+          Send("ROSP", { p = batch })
+          batch = {}
+        end
+      end
+    end
+    if #batch > 0 then Send("ROSP", { p = batch }) end
+  end)
+end
+
+function GROUP.ROSP(d, sender)
+  if not FromOfficer(sender) or type(d.p) ~= "table" then return end
+  local plans = Plans()
+  if not plans then return end
+  local taken = false
+  for _, raw in ipairs(d.p) do
+    local plan = RP.Validate(raw)
+    if plan and ns.Roster.IsOfficer(plan.by) then
+      seen[plan.id] = math.max(seen[plan.id] or 0, plan.ts)
+      local have = plans[plan.id]
+      if not (type(have) == "table" and IsInt(have.ts) and have.ts >= plan.ts) then
+        plans[plan.id] = plan
+        taken = true
+      end
+    end
+  end
+  if taken then ns.Fire("ROSTERPLAN") end
+end
+
+-- in the game -----------------------------------------------------------------------------------------
+
+-- Invites the planned (not the bench) who are online. Returns how many are invited, how many are offline.
+function RP.Invite(id)
+  local plan = RP.Get(id)
+  if not plan then return 0, 0 end
+  local names, offline = {}, 0
+  for _, e in ipairs(plan.s) do
+    local m = ns.Roster.Find(e[2])
+    if m and not m.online then offline = offline + 1 else names[#names + 1] = e[2] end
+  end
+  return ns.GameRaidGroups.InviteNames(names), offline
+end
+
+-- Moves the raid's members into the groups of the plan, one change at a time (the game answers each with
+-- a roster update). Needs the raid lead or an assistant. Returns false and why when it cannot start.
+local arranging
+function RP.Arrange(id)
+  local plan = RP.Get(id)
+  if not plan then return false, "none" end
+  if not (IsInRaid and IsInRaid()) then return false, "raid" end
+  if not ((UnitIsGroupLeader and UnitIsGroupLeader("player")) or (UnitIsGroupAssistant and UnitIsGroupAssistant("player"))) then
+    return false, "lead"
+  end
+  if InCombatLockdown() then return false, "combat" end
+  local want = {}
+  for _, e in ipairs(plan.s) do want[ns.Names.Key(e[2])] = math.floor((e[1] - 1) / 5) + 1 end
+  local setGroup = rawget(_G, "SetRaidSubgroup")
+  local swap = rawget(_G, "SwapRaidSubgroup")
+  if not setGroup or not swap then return false, "api" end
+  local function Step()
+    local cur, count = {}, {}
+    for i = 1, (GetNumGroupMembers and GetNumGroupMembers()) or 0 do
+      local name, _, sub = GetRaidRosterInfo(i)
+      if name and not ns.AnySecret(name) then
+        cur[i] = { key = ns.Names.Key(ns.Names.Normalize(name)), g = sub }
+        count[sub] = (count[sub] or 0) + 1
+      end
+    end
+    for i, c in pairs(cur) do
+      local g = want[c.key]
+      if g and g ~= c.g then
+        if (count[g] or 0) < 5 then
+          pcall(setGroup, i, g)
+          return true
+        end
+        for j, o in pairs(cur) do
+          if o.g == g and want[o.key] ~= g then
+            pcall(swap, i, j)
+            return true
+          end
+        end
+      end
+    end
+    return false
+  end
+  if arranging then arranging:Cancel() end
+  local steps = 0
+  arranging = C_Timer.NewTicker(0.4, function(self)
+    steps = steps + 1
+    local ok, moved = pcall(Step)
+    if not ok or not moved or steps >= 80 or InCombatLockdown() then
+      self:Cancel()
+      arranging = nil
+      ns.Print(ns.L.ROS_ARRANGED)
+    end
+  end)
+  return true
+end
+
+local frame = ns.CreateFrame("Frame")
+frame:RegisterEvent("PLAYER_LOGIN")
+frame:SetScript("OnEvent", function()
+  C_Timer.After(25, function() SendDigest(true) end)
+  C_Timer.NewTicker(DIGEST_EVERY, function() SendDigest() end)
+end)

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.22.0 (2026-12-06)
+
+- Neu: Rosterplaner (Reiter nur für Offiziere, neben der Verwaltung). Raid-Aufstellungen ohne Schlachtzug planen: 8 Gruppen à 5 Plätze plus Ersatzbank, Mitglieder rechts per Klick einsetzen (Suche, Filter Stufe 60 / online / alle), Plätze per Klick tauschen, Rechtsklick für Rolle, Ersatzbank oder herausnehmen. Oben stehen Anzahl, Tanks/Heiler/DD und die Klassen.
+- Mehrere Aufstellungen: neu, kopieren, umbenennen, löschen. Sie werden nur über den Offizierskanal an die anderen Offiziere verteilt.
+- „Einladen“ lädt alle Eingeplanten ein, die online sind. „Gruppen setzen“ schiebt im Schlachtzug alle in ihre geplante Gruppe.
+
 ## 1.21.0 (2026-12-06)
 
 - Reserves: Soft und Hard Reserves sind getrennt einstellbar. In der Verwaltung gibt es neben „Soft: je n“ jetzt „Hard: je n“ (0 = Hard Reserves vergibt nur die Raidleitung, wie bisher). Beim Öffnen einer Reserve-Runde kann die Raidleitung beide Zahlen für diesen Raid ändern.
