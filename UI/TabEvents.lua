@@ -293,7 +293,7 @@ local function BuildDetail(view, box)
     local item = view:PickedItem()
     if item and GE.Announce(item) then view:RenderDetail() end
   end, 200, { small = true })
-  -- invite the signed-up as a raid (more than 5 signed up); online guild members, the rest as they come
+  -- invite everyone signed up (a raid for more than 5); online guild members, the rest as they come
   d.Invite = W.Button(d, L.EV_INVITE_RAID, function()
     local item = view:PickedItem()
     local detail = item and GE.Detail(item.key)
@@ -309,12 +309,13 @@ local function BuildDetail(view, box)
           if m and not m.online then offline = offline + 1 else names[#names + 1] = invite.name end
         end
       end
-      local sent = RGs.InviteNames(names)
-      ns.Print(L.EV_INVITE_DONE:format(sent, offline))
+      local party = #names < 5
+      local sent = RGs.InviteNames(names, party)
+      ns.Print((party and L.EV_INVITE_DONE_PARTY or L.EV_INVITE_DONE):format(sent, offline))
     end
     view:RenderDetail()
   end, 170, { small = true })
-  W.Tooltip(d.Invite, L.EV_INVITE_RAID, L.EV_INVITE_RAID_TIP)
+  W.Tooltip(d.Invite, L.EV_INVITE_ALL, L.EV_INVITE_RAID_TIP)
   -- greyed out for a while after a post (GE.REPOST_WAIT): the tooltip names the wait, so it must work disabled
   if d.Announce.SetMotionScriptsWhileDisabled then d.Announce:SetMotionScriptsWhileDisabled(true) end
   W.Tooltip(d.Announce, L.EV_ANNOUNCE_BUTTON, function()
@@ -1034,8 +1035,8 @@ local function Build(panel)
     local leader = not (IsInGroup and IsInGroup()) or (UnitIsGroupLeader and UnitIsGroupLeader("player"))
       or (UnitIsGroupAssistant and UnitIsGroupAssistant("player"))
     local chatLeft = ns.GameRaidGroups.ChatLeft()
-    d.Invite:SetText(chatLeft > 0 and L.EV_INVITE_NEXT:format(chatLeft) or L.EV_INVITE_RAID)
-    local canInvite = yes > 5 and leader and true or false
+    d.Invite:SetText(chatLeft > 0 and L.EV_INVITE_NEXT:format(chatLeft) or (yes > 5 and L.EV_INVITE_RAID or L.EV_INVITE_ALL))
+    local canInvite = (yes > 0 or chatLeft > 0) and leader and true or false
     for _, entry in ipairs({ { d.Edit, canEdit }, { d.Announce, GE.CanAnnounce(item) }, { d.Invite, canInvite } }) do
       local button, shown = entry[1], entry[2] and true or false
       button:SetShown(shown)

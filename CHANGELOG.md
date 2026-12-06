@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.19.1 (2026-12-06)
+
+- Termine: Der Einladen-Knopf erscheint jetzt schon ab der ersten Anmeldung und heißt „Alle einladen“. Bis 5 Spieler bleibt es eine Gruppe, ab 6 heißt er „Als Schlachtzug einladen“ und die Gruppe wird zum Schlachtzug.
+
 ## 1.19.0 (2026-12-06)
 
 - Neu: Automatischer DKP-Decay. In den DKP-Regeln stellen Offiziere „Automatischer Decay am“ (Wochentag oder Aus) und „um“ (Uhrzeit) ein. Zu diesem Zeitpunkt verliert jeder Pool den eingestellten Decay-Prozentsatz.

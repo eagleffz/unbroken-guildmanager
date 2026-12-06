@@ -276,7 +276,10 @@ local function InviteMore()
   end
   local raid = IsInRaid and IsInRaid()
   local inGroup = InGroup()
-  if IsInGroup and IsInGroup() and not raid and UnitIsGroupLeader and UnitIsGroupLeader("player") then
+  -- a party is enough while everyone fits (inviting.party): a raid only for more than 5
+  local members = math.max((GetNumGroupMembers and GetNumGroupMembers()) or 0, 1)
+  local wantRaid = not inviting.party or members + #inviting.names - inviting.next + 1 > 5
+  if wantRaid and IsInGroup and IsInGroup() and not raid and UnitIsGroupLeader and UnitIsGroupLeader("player") then
     ConvertToRaid()
     return -- the next GROUP_ROSTER_UPDATE goes on
   end
@@ -316,7 +319,8 @@ end
 
 -- Invites a list of names, online and not in the group yet, as a raid (a group becomes a raid after the
 -- first invites). Returns how many are invited.
-function GameRG.InviteNames(list)
+-- party: stay a party while everyone fits in 5
+function GameRG.InviteNames(list, party)
   local me = ns.Names.Key(ns.PlayerName())
   local names, seen = {}, {}
   for _, name in ipairs(list or {}) do
@@ -328,7 +332,7 @@ function GameRG.InviteNames(list)
   end
   if #names == 0 then return 0 end
   chatQueue = nil
-  inviting = { names = names, next = 1 }
+  inviting = { names = names, next = 1, party = party }
   InviteMore()
   return #names
 end
