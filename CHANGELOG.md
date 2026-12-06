@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.37.1 (2026-12-06)
+
+- Tabs als Spalte links: Die Spalte beginnt jetzt unter dem Gildenwappen, der erste Tab rutscht nicht mehr darunter.
+
 ## 1.37.0 (2026-12-06)
 
 - Verwaltung: Wer den Reserves-Tab sieht, ist einstellbar (Alle / Nur Offiziere / Aus), wie bei DKP und Loot Council.

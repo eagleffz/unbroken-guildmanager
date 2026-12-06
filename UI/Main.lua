@@ -612,7 +612,8 @@ local function Build()
 
   -- the tabs' column on the left (TabsLeft)
   frame.Nav = ns.CreateFrame("Frame", nil, frame)
-  frame.Nav:SetPoint("TOPLEFT", 12, -30)
+  -- (below the guild emblem in the portrait, which reaches about 52 down; with EllesmereUI there is none)
+  frame.Nav:SetPoint("TOPLEFT", 12, ns.Skin.Active() and -30 or -58)
   frame.Nav:SetPoint("BOTTOMLEFT", 12, 12)
   frame.Nav:SetWidth(NAV_W)
 
