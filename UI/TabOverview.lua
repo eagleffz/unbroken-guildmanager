@@ -669,4 +669,4 @@ local function Build(panel)
   return view
 end
 
-UI.RegisterTab("overview", 4, "TAB_OVERVIEW", Build)
+UI.RegisterTab("overview", 6, "TAB_OVERVIEW", Build, nil, UI.TabShown("showOverview"))

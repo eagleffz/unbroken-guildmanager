@@ -647,6 +647,18 @@ function UI.Content()
   return frame.Content
 end
 
+-- Who sees a tab the officers set (the guild's settings, Core/DKP.lua show...): a visible function for
+-- UI.RegisterTab. "officers" are those who may edit DKP.
+function UI.TabShown(setting)
+  return function()
+    local G = ns.GameDKP
+    local who = G and G.Config and G.Config()[setting] or "all"
+    if who == "off" then return false end
+    if who == "officers" then return G.CanEdit() == true end
+    return true
+  end
+end
+
 local function TabVisible(tab)
   return not tab.visible or tab.visible() == true
 end

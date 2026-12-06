@@ -854,7 +854,7 @@ end
 -- the tab ---------------------------------------------------------------------------------------------------
 
 local tabInst
-UI.RegisterTab("market", 5.5, "MK_TITLE", function(panel)
+UI.RegisterTab("market", 4.5, "MK_TITLE", function(panel)
   tabInst = Build(W.Page(panel))
   return { Refresh = function() tabInst:Refresh() end }
 end)

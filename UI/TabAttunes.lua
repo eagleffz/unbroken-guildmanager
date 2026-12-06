@@ -178,4 +178,4 @@ local function Build(panel)
   return view
 end
 
-UI.RegisterTab("attunes", 5.3, "TAB_ATTUNES", Build)
+UI.RegisterTab("attunes", 7.5, "TAB_ATTUNES", Build, nil, UI.TabShown("showAttunes"))

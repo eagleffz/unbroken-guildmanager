@@ -1582,4 +1582,4 @@ local function MemberTable(titleText, cols, fill)
   return view
 end
 
-UI.RegisterTab("fame", 7, "TAB_FAME", Build)
+UI.RegisterTab("fame", 7, "TAB_FAME", Build, nil, UI.TabShown("showFame"))

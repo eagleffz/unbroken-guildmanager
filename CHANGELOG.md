@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.20.0 (2026-12-06)
+
+- Reiter neu angeordnet: Dashboard, Chat, Mitglieder, Termine, Berufe, Marktplatz, Bank vorne, danach Übersicht, Ruhmeshalle, Schlüssel, Info & Log, Ränge, Zu den Waffen und der Rest.
+- Neu: In der Verwaltung („Blacklist & wer welchen Reiter sieht“) stellen Offiziere per Auswahlmenü ein, wer Übersicht, Ruhmeshalle, Schlüssel, Info & Log und Ränge sieht: Alle, Nur Offiziere oder Aus. Gilt für die ganze Gilde.
+- Die Übersicht ist ab jetzt standardmäßig nur für Offiziere. Die bisherigen Häkchen für Ränge und Info & Log werden übernommen.
+
 ## 1.19.1 (2026-12-06)
 
 - Termine: Der Einladen-Knopf erscheint jetzt schon ab der ersten Anmeldung und heißt „Alle einladen“. Bis 5 Spieler bleibt es eine Gruppe, ab 6 heißt er „Als Schlachtzug einladen“ und die Gruppe wird zum Schlachtzug.

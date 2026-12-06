@@ -249,23 +249,39 @@ local function Build(panel)
   view.Blacklist.Label:SetPoint("LEFT", view.Blacklist, "RIGHT", 2, 0)
   view.Blacklist:SetScript("OnClick", function(self) SaveSetting("blacklist", self:GetChecked() and true or false) end)
   W.Tooltip(view.Blacklist, L.BL_MANAGE_TITLE, L.BL_MANAGE_ON_TIP)
-  -- the Ranks and Info & Log tabs: shown to the whole guild or not
-  local function TabCheck(key, label, tip, anchor, x)
-    local check = ns.Skin.Apply("Checkbox", ns.CreateFrame("CheckButton", nil, data, "UICheckButtonTemplate"))
-    check:SetSize(22, 22)
-    check:SetPoint("TOPLEFT", anchor, x and "TOPLEFT" or "BOTTOMLEFT", x or 0, x and 0 or -2)
-    check.Label = W.Text(data, "GameFontHighlightSmall", label)
-    check.Label:SetPoint("LEFT", check, "RIGHT", 2, 0)
-    check:SetScript("OnClick", function(self) SaveSetting(key, self:GetChecked() and true or false) end)
-    W.Tooltip(check, label, tip)
-    return check
+  -- who sees these tabs (UI.TabShown): everyone, the officers only or nobody; two to a row, the first
+  -- beside the blacklist switch
+  local SHOWS = { "all", "officers", "off" }
+  view.Shows = {}
+  local cells = {
+    { "showOverview", "TAB_OVERVIEW", 0, 1 }, { "showFame", "TAB_FAME", 1, 0 }, { "showAttunes", "TAB_ATTUNES", 1, 1 },
+    { "showInfo", "TAB_INFO", 2, 0 }, { "showRanks", "TAB_RANKS", 2, 1 },
+  }
+  for _, cell in ipairs(cells) do
+    local key, label, row, col = cell[1], L[cell[2]], cell[3], cell[4]
+    local x, y = col * 185, -4 - row * 26
+    local text = W.Text(data, "GameFontHighlightSmall", label)
+    text:SetPoint("TOPLEFT", blTitle, "BOTTOMLEFT", x, y - 5)
+    text:SetWidth(76)
+    text:SetJustifyH("LEFT")
+    text:SetWordWrap(false)
+    local menu
+    menu = W.MenuButton(data, "", function()
+      local items = { { text = label, isTitle = true } }
+      for _, who in ipairs(SHOWS) do
+        items[#items + 1] = { text = L["TABS_SHOW_" .. who:upper()], checked = G.Config()[key] == who,
+          onClick = function() SaveSetting(key, who) end }
+      end
+      return items
+    end, 100, 100)
+    menu:SetPoint("TOPLEFT", blTitle, "BOTTOMLEFT", x + 80, y)
+    menu.key = key
+    view.Shows[#view.Shows + 1] = menu
   end
-  view.TabRanks = TabCheck("tabRanks", L.TABS_MANAGE_RANKS, L.TABS_MANAGE_TIP, view.Blacklist)
-  view.TabInfo = TabCheck("tabInfo", L.TABS_MANAGE_INFO, L.TABS_MANAGE_TIP, view.TabRanks, 150)
 
   -- the full wipe
   local wipeTitle = W.Text(data, "GameFontNormal", L.WIPE_TITLE)
-  wipeTitle:SetPoint("TOPLEFT", view.TabRanks, "BOTTOMLEFT", 4, -14)
+  wipeTitle:SetPoint("TOPLEFT", blTitle, "BOTTOMLEFT", 0, -96)
   wipeTitle:SetTextColor(1, 0.35, 0.29)
   view.WipeInfo = W.Text(data, "GameFontHighlightSmall", L.WIPE_INFO)
   view.WipeInfo:SetPoint("TOPLEFT", wipeTitle, "BOTTOMLEFT", 0, -6)
@@ -510,10 +526,10 @@ local function Build(panel)
     self.CtaChat:SetEnabled(can and config.cta)
     self.Blacklist:SetChecked(config.blacklist)
     self.Blacklist:SetEnabled(can)
-    self.TabRanks:SetChecked(config.tabRanks)
-    self.TabRanks:SetEnabled(can)
-    self.TabInfo:SetChecked(config.tabInfo)
-    self.TabInfo:SetEnabled(can)
+    for _, menu in ipairs(self.Shows) do
+      menu:SetText(L["TABS_SHOW_" .. tostring(config[menu.key]):upper()] or "")
+      menu:SetEnabled(can)
+    end
 
     local ask = G.wipeAsk
     if ask then

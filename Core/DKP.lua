@@ -52,9 +52,20 @@ DKP.DEFAULTS = {
   decayDay = 0,     -- automatic decay (Game/DKPDecay.lua): weekday 1 = Monday .. 7 = Sunday, 0 = off
   decayHour = 20,   -- its hour (local time of the officer who runs it)
   decaySet = 0,     -- when day or hour was set: no decay is made up for before that
+  -- who sees these tabs (UI.TabShown): "all", "officers" (who may edit DKP) or "off"; showInfo and showRanks
+  -- take over tabInfo and tabRanks (still saved for older versions)
+  showOverview = "officers",
+  showFame = "all",
+  showAttunes = "all",
+  showInfo = "all",
+  showRanks = "all",
 }
 -- the choices of the text settings
-local CHOICES = { system = { dkp = true, sr = true }, ctaWho = { all = true, officers = true } }
+local SHOW = { all = true, officers = true, off = true }
+local CHOICES = {
+  system = { dkp = true, sr = true }, ctaWho = { all = true, officers = true },
+  showOverview = SHOW, showFame = SHOW, showAttunes = SHOW, showInfo = SHOW, showRanks = SHOW,
+}
 -- the bounds of each number in the settings (DKP.LIMITS: the rules window shows them)
 local LIMITS = {
   boss = { 0, 1000 }, ontime = { 0, 1000 }, finish = { 0, 1000 }, decay = { 0, 100 }, minBid = { 0, 10000 },
@@ -83,6 +94,12 @@ function DKP.Config(stored)
       config[key] = default
     end
   end
+  -- settings saved before showInfo and showRanks: the old switches
+  if stored.showInfo == nil and stored.tabInfo == false then config.showInfo = "off" end
+  if stored.showRanks == nil and stored.tabRanks == false then config.showRanks = "off" end
+  -- older versions only know the switches: off there unless shown to everyone here
+  config.tabInfo = config.showInfo == "all"
+  config.tabRanks = config.showRanks == "all"
   config.ts = IsInt(stored.ts) and stored.ts or 0
   config.by = type(stored.by) == "string" and stored.by or nil
   return config

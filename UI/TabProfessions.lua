@@ -1723,7 +1723,7 @@ local function Build(panel)
   return view
 end
 
-UI.RegisterTab("professions", 5, "TAB_PROFESSIONS", Build)
+UI.RegisterTab("professions", 4, "TAB_PROFESSIONS", Build)
 
 -- The professions tab searching for text (an item the marketplace names): its recipe and who crafts it.
 -- The guild window opens only through J (UI.Show says so) — without it, nothing but that hint.

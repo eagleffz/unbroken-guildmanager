@@ -374,7 +374,7 @@ local function Build(panel)
   return view
 end
 
-UI.RegisterTab("cta", 3.5, "TAB_CTA", Build, nil, function() return ns.GameCTA and ns.GameCTA.Enabled() end)
+UI.RegisterTab("cta", 9.5, "TAB_CTA", Build, nil, function() return ns.GameCTA and ns.GameCTA.Enabled() end)
 
 -- Opens the tab (the title bar button, /cta)
 function View.Show()
