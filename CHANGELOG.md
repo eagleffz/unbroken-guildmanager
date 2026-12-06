@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.25.0 (2026-12-06)
+
+- Loot Council als drittes Lootsystem (Management: DKP / Soft Reserve / Loot Council), mit Antwortzeit und Stimmen offen/anonym.
+- Lootmeister stellt Items einzeln („Zum Council“) oder alle auf einmal zur Wahl. Alle im Raid antworten im Antwortfenster mit BiS / Upgrade / Kleines Upgrade / Off-Spec / Passen plus Notiz; das getragene Item geht mit. Ohne Addon: „!lc <Nr> bis|up|small|os|pass“ an den Lootmeister flüstern.
+- Council-Fenster (/lc): pro Item die Kandidaten mit Antwort, getragenem Item, Raidteilnahme und Loot der letzten 4 Wochen, Kader/Bank (bei Raid aus dem Rosterplaner) und Stimmen; Council stimmt ab, der Lootmeister vergibt (Master Loot oder Handel). Vergabe landet als Loot (0 DKP) im Ledger.
+- Neuer Reiter „Loot Council“: Historie (mit Suche), Prioliste vor dem Raid (vom Council gepflegt, gildenweit synchronisiert, im Antwort- und Council-Fenster angezeigt) und Council-Verwaltung (zusätzliche Mitglieder, eigene Texte der Antworten).
+
 ## 1.24.0 (2026-12-06)
 
 - Kader-Reserves: Offiziere öffnen im Reserve-Fenster Reserves für eine Aufstellung des Rosterplaners („Für Kader öffnen“). Alle Geplanten (auch die Bank) reservieren schon vor dem Raid, ohne Gruppe; gildenweit synchronisiert wie die DKP.

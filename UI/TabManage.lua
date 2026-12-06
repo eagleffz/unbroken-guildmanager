@@ -178,9 +178,10 @@ local function Build(panel)
   lootTitle:SetPoint("TOPLEFT", view.DecayInfo, "BOTTOMLEFT", 0, -14)
   view.LootSystem = W.Segmented(data, {
     { value = "dkp", text = L.LOOT_SYSTEM_DKP }, { value = "sr", text = L.LOOT_SYSTEM_SR },
+    { value = "lc", text = L.LOOT_SYSTEM_LC },
   }, function(value)
     if value == G.Config().system then return end
-    UI.Confirm(L.LOOT_SYSTEM_CONFIRM:format(value == "sr" and L.LOOT_SYSTEM_SR or L.LOOT_SYSTEM_DKP),
+    UI.Confirm(L.LOOT_SYSTEM_CONFIRM:format(value == "sr" and L.LOOT_SYSTEM_SR or value == "lc" and L.LOOT_SYSTEM_LC or L.LOOT_SYSTEM_DKP),
       { run = function() SaveSetting("system", value) end }, L.LOOT_SYSTEM, false)
     view:Refresh()
   end)
@@ -205,6 +206,23 @@ local function Build(panel)
   end, 100, 220)
   view.HrMax:SetPoint("LEFT", view.SrMax, "RIGHT", 6, 0)
   W.Tooltip(view.HrMax, L.RES_HMAX_TITLE, L.RES_HMAX_TIP)
+  -- loot council (Game/LootCouncil.lua): the time to answer, whether the council sees who voted for whom
+  view.LcTime = W.MenuButton(data, "", function()
+    local items = { { text = L.LC_TIME_TITLE, isTitle = true } }
+    for _, n in ipairs({ 30, 45, 60, 90, 120, 180 }) do
+      items[#items + 1] = { text = L.LC_TIME:format(n), checked = G.Config().lcTime == n, onClick = function() SaveSetting("lcTime", n) end }
+    end
+    return items
+  end, 110, 220)
+  view.LcTime:SetPoint("LEFT", view.LootSystem, "RIGHT", 8, 0)
+  W.Tooltip(view.LcTime, L.LC_TIME_TITLE, L.LC_TIME_TIP)
+  view.LcVotes = W.MenuButton(data, "", function()
+    return { { text = L.LC_VOTES_TITLE, isTitle = true },
+      { text = L.LC_VOTES_OPEN, checked = G.Config().lcVotes == "open", onClick = function() SaveSetting("lcVotes", "open") end },
+      { text = L.LC_VOTES_ANON, checked = G.Config().lcVotes == "anon", onClick = function() SaveSetting("lcVotes", "anon") end } }
+  end, 150, 240)
+  view.LcVotes:SetPoint("LEFT", view.LcTime, "RIGHT", 6, 0)
+  W.Tooltip(view.LcVotes, L.LC_VOTES_TITLE, L.LC_VOTES_TIP)
   -- from which quality on the reserve window suggests items (a line of its own, under the loot system)
   local function QualityText(q)
     local colors = rawget(_G, "ITEM_QUALITY_COLORS")
@@ -551,11 +569,17 @@ local function Build(panel)
     self.SrQuality:SetText(L.RES_QUALITY:format(self.QualityText(config.srQuality)))
     self.SrQuality:SetShown(config.system == "sr")
     self.SrQuality:SetEnabled(can)
+    self.LcTime:SetText(L.LC_TIME:format(config.lcTime))
+    self.LcTime:SetShown(config.system == "lc")
+    self.LcTime:SetEnabled(can)
+    self.LcVotes:SetText(config.lcVotes == "open" and L.LC_VOTES_OPEN or L.LC_VOTES_ANON)
+    self.LcVotes:SetShown(config.system == "lc")
+    self.LcVotes:SetEnabled(can)
     -- the text under the loot system: below the quality menu while it shows
     self.LootInfo:ClearAllPoints()
     self.LootInfo:SetPoint("TOPLEFT", self.LootSystem, "BOTTOMLEFT", 2, config.system == "sr" and -32 or -6)
     self.LootInfo:SetPoint("RIGHT", -12, 0)
-    self.LootInfo:SetText(config.system == "sr" and L.LOOT_SYSTEM_SR_INFO or L.LOOT_SYSTEM_DKP_INFO)
+    self.LootInfo:SetText(config.system == "sr" and L.LOOT_SYSTEM_SR_INFO or config.system == "lc" and L.LOOT_SYSTEM_LC_INFO or L.LOOT_SYSTEM_DKP_INFO)
     self.Cta:SetChecked(config.cta)
     self.Cta:SetEnabled(can)
     self.CtaWho:SetText(L["CTA_WHO_" .. config.ctaWho:upper()])

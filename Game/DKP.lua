@@ -1001,6 +1001,7 @@ local function MarkOpen(key, done)
   local open = raid and key and raid.open[key]
   if open then open.done = done end
 end
+GameDKP.MarkOpen = MarkOpen -- (Game/LootCouncil.lua)
 
 -- An open item the loot master takes off the list by hand
 function GameDKP.DropOpen(key)
@@ -1022,6 +1023,7 @@ local function AddTrade(link, name)
   table.insert(raid.trades, { link = link, name = name, at = ns.Now() })
   RaidChanged()
 end
+GameDKP.AddTrade = AddTrade -- (Game/LootCouncil.lua)
 
 function GameDKP.RemoveTrade(index)
   local raid = GameDKP.Raid()

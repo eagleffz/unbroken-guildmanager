@@ -41,6 +41,8 @@ DKP.DEFAULTS = {
   negative = false, -- bids beyond the bidder's balance
   plusOne = true,   -- main spec rolls: who got no item in this raid yet comes first (the "+1" rule)
   system = "dkp",   -- the loot system: "dkp" (auctions and rolls) or "sr" (soft reserves, Game/SoftRes.lua)
+  lcTime = 60,      -- loot council (system "lc", Game/LootCouncil.lua): seconds to answer
+  lcVotes = "open", -- the council sees who voted for whom ("open") or only how many ("anon")
   srMax = 1,        -- soft reserves per player
   hrMax = 0,        -- hard reserves a player may set himself (0: only the host gives them)
   srQuality = 4,    -- the reserve window suggests items from this quality on (4 = epic)
@@ -65,14 +67,14 @@ DKP.DEFAULTS = {
 -- the choices of the text settings
 local SHOW = { all = true, officers = true, off = true }
 local CHOICES = {
-  system = { dkp = true, sr = true }, ctaWho = { all = true, officers = true },
+  system = { dkp = true, sr = true, lc = true }, lcVotes = { open = true, anon = true }, ctaWho = { all = true, officers = true },
   showOverview = SHOW, showFame = SHOW, showAttunes = SHOW, showInfo = SHOW, showRanks = SHOW,
 }
 -- the bounds of each number in the settings (DKP.LIMITS: the rules window shows them)
 local LIMITS = {
   boss = { 0, 1000 }, ontime = { 0, 1000 }, finish = { 0, 1000 }, decay = { 0, 100 }, minBid = { 0, 10000 },
   step = { 1, 1000 }, bidTime = { 5, 300 }, rollTime = { 5, 300 }, rollPrice = { 0, 10000 }, quality = { 0, 5 },
-  srMax = { 1, 10 }, hrMax = { 0, 5 }, srQuality = { 2, 5 }, ctaPause = { 0, 60 }, decayDay = { 0, 7 }, decayHour = { 0, 23 }, decaySet = { 0, 2147483647 },
+  srMax = { 1, 10 }, lcTime = { 20, 300 }, hrMax = { 0, 5 }, srQuality = { 2, 5 }, ctaPause = { 0, 60 }, decayDay = { 0, 7 }, decayHour = { 0, 23 }, decaySet = { 0, 2147483647 },
 }
 DKP.LIMITS = LIMITS
 

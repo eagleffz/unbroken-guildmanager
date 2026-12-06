@@ -132,7 +132,9 @@ local function BuildLootMaster()
   lm.Standings = W.Button(lm, L.ST_BUTTON, function() UI.DKPStandings.Toggle() end, 56, { small = true })
   lm.Standings:SetPoint("RIGHT", lm.Channel, "LEFT", -4, 0)
   W.Tooltip(lm.Standings, L.ST_TITLE, L.ST_TIP)
-  lm.Reserves = W.Button(lm, L.RES_BUTTON, function() UI.SoftRes.Toggle() end, 70, { small = true })
+  lm.Reserves = W.Button(lm, L.RES_BUTTON, function()
+    if ns.GameLC.Enabled() then UI.LootCouncil.Toggle() else UI.SoftRes.Toggle() end
+  end, 70, { small = true })
   lm.Reserves:SetPoint("RIGHT", lm.Standings, "LEFT", -4, 0)
   W.Tooltip(lm.Reserves, L.RES_TITLE, L.RES_BUTTON_TIP)
 
@@ -176,6 +178,12 @@ local function BuildLootMaster()
   end
   local function Start(row, mode)
     local s = G.session
+    -- loot council (Game/LootCouncil.lua): the item goes to the council, its window opens
+    if ns.GameLC.Enabled() then
+      Say(ns.GameLC.Start(row.item.link, row.item.key, row.item.slot))
+      UI.LootCouncil.Show()
+      return
+    end
     if ns.GameSR.Enabled() then
       -- a hard reserve of someone here: theirs, without a roll (counted as their roll, closed at once)
       local hard = ns.GameSR.Hard(row.item.link)
@@ -544,8 +552,9 @@ function LM.Refresh()
   lm.Channel:SetText(L.DKP_CHANNEL_SHORT:format(L[CHANNEL_LABELS[ns.Settings().dkpChannel or "auto"] or "DKP_CHANNEL_AUTO"]))
   lm.Countdown:SetText(ns.Settings().dkpTicks == false and L.DKP_COUNTDOWN_OFF or L.DKP_COUNTDOWN_ON)
   -- soft reserves: no DKP standings button, the reserves button in its place
-  local srMode = ns.GameSR.Enabled()
+  local srMode = ns.GameSR.Enabled() or ns.GameLC.Enabled()
   lm.Reserves:SetShown(srMode)
+  lm.Reserves:SetText(ns.GameLC.Enabled() and L.LC_BUTTON or L.RES_BUTTON)
   lm.Standings:SetShown(not srMode)
   lm.Reserves:ClearAllPoints()
   lm.Reserves:SetPoint("RIGHT", srMode and lm.Channel or lm.Standings, "LEFT", -4, 0)
@@ -562,9 +571,10 @@ function LM.Refresh()
       local done = item.done
       row.Done:SetShown(done ~= nil)
       local sr = ns.GameSR.Enabled()
-      row.Bid:SetShown(not done and not sr)
+      local lc = ns.GameLC.Enabled()
+      row.Bid:SetShown(not done and not sr and not lc)
       row.Roll:SetShown(not done)
-      row.Roll:SetWidth(sr and 146 or 70)
+      row.Roll:SetWidth((sr or lc) and 146 or 70)
       -- soft reserves: one tag what happens (HR / SR among n / free), who reserved but is not here
       local hard, kind
       if sr and not done then
@@ -595,7 +605,7 @@ function LM.Refresh()
       end
       row.Drop:SetShown(not done and item.key ~= nil)
       if done then
-        row.Done:SetText((done.name and (sr and L.RES_GIVEN_TO:format(Colored(done.name)) or L.DKP_GIVEN_TO:format(Colored(done.name), done.price or 0)))
+        row.Done:SetText((done.name and ((sr or lc) and L.RES_GIVEN_TO:format(Colored(done.name)) or L.DKP_GIVEN_TO:format(Colored(done.name), done.price or 0)))
           or (done.none and ("|cff888888" .. L.DKP_NOBODY .. "|r")) or ("|cff888888" .. L.DKP_DROPPED .. "|r"))
       else
         local mine = busy and s.openKey ~= nil and s.openKey == item.key
@@ -608,6 +618,14 @@ function LM.Refresh()
         if sr then
           row.Roll:SetEnabled(not busy)
           row.Roll:SetText((kind == "hard" and L.RES_GIVE) or (kind == "sr" and L.RES_ROLL_SR) or L.RES_ROLL_FREE)
+        end
+        if lc then
+          local up = false
+          for _, it in pairs(ns.GameLC.Items()) do
+            if item.key and it.key == item.key and not it.done then up = true end
+          end
+          row.Roll:SetEnabled(not up)
+          row.Roll:SetText(up and L.LC_ROW_UP or L.LC_ROW_START)
         end
       end
     end
