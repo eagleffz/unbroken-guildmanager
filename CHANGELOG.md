@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.34.2 (2026-12-06)
+
+- DKP-Tab: Die obere Leiste schiebt sich nicht mehr ineinander. Lootmaster, Raid erstellen, Raidplaner, die Boni (Pünktlich/Raidende) und Decay stecken jetzt im Menü „Raid-Werkzeuge ▾“; „Raid starten“, „Einstellungen“ und „CSV“ bleiben als Buttons.
+
 ## 1.34.1 (2026-12-06)
 
 - Raidplaner: „Raid starten“, „Einladen“ und „Raidgruppen setzen“ stehen jetzt in einer eigenen dritten Zeile über den Gruppen, statt sich in der oberen Leiste mit „Neu“, „Kopieren“ und „Löschen“ zu überlagern.

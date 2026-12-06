@@ -217,14 +217,15 @@ local function Build(panel)
   end, 50, { small = true }))
   W.Tooltip(view.ExportButton, L.EXPORT_BUTTON, L.EXPORT_BUTTON_TIP)
   view.SettingsButton = page:Right(W.Button(page.Bar, L.DKP_SETTINGS, OpenSettings, 90, { small = true }))
-  view.DecayButton = page:Right(W.Button(page.Bar, L.DKP_DECAY, function()
+  -- the decay of the pool picked (from the tools menu)
+  local function Decay()
     local percent = GameDKP.Config().decay
     local pool = view:Pool()
     if percent <= 0 then return end
     if pool == "*" then ns.Print(L.DKP_POOL_PICK) return end
     UI.Confirm(L.DKP_DECAY_CONFIRM_POOL:format(percent, GameDKP.PoolName(pool)), { run = function() GameDKP.Decay(percent, pool) end },
       L.DKP_DECAY, true)
-  end, 70, { small = true }))
+  end
   -- a raid for whoever is in the group, or for one of the planned raid groups
   -- start: the raid group first (UI.DKPStartRaid); end: twice, with the raid end bonus when it is missing
   view.RaidButton = page:Right(W.Button(page.Bar, L.DKP_RAID_START, function(self)
@@ -241,20 +242,30 @@ local function Build(panel)
       C_Timer.After(3, function() if self.armedUntil and GetTime() >= self.armedUntil then self.armedUntil = nil; view:Refresh() end end)
     end
   end, 110, { small = true, maxWidth = 220, fit = { L.DKP_RAID_START, L.DKP_RAID_END } }))
-  view.GroupsButton = page:Right(W.Button(page.Bar, L.RG_TITLE, function() UI.RaidGroups.Toggle() end, 90, { small = true }))
-  W.Tooltip(view.GroupsButton, L.RG_TITLE, L.RG_TIP)
-  -- a raid set up and saved in one small window, without opening the raid groups or starting it
-  view.CreateRaidButton = page:Right(W.Button(page.Bar, L.RG_CREATE, function() UI.RaidGroups.Create() end, 90, { small = true }))
-  W.Tooltip(view.CreateRaidButton, L.RG_CREATE, L.RG_CREATE_TIP)
-  view.LootButton = page:Right(W.Button(page.Bar, L.DKP_LOOTMASTER, function() UI.DKPLootMaster.Toggle() end, 90, { small = true }))
-  -- the bonuses only while a raid runs: last in the row, so they leave no gap when hidden
-  view.FinishButton = page:Right(W.Button(page.Bar, L.DKP_FINISH, function() GameDKP.Bonus("finish") end, 90, { small = true }))
-  view.OnTimeButton = page:Right(W.Button(page.Bar, L.DKP_ONTIME, function() GameDKP.Bonus("ontime") end, 90, { small = true }))
-  W.Tooltip(view.OnTimeButton, L.DKP_ONTIME, function() return L.DKP_BONUS_TIP:format(GameDKP.Config().ontime) end)
-  W.Tooltip(view.FinishButton, L.DKP_FINISH, function() return L.DKP_BONUS_TIP:format(GameDKP.Config().finish) end)
-  W.Tooltip(view.DecayButton, L.DKP_DECAY, function() return L.DKP_DECAY_TIP:format(GameDKP.Config().decay) end)
   W.Tooltip(view.RaidButton, L.DKP_RAID_START, L.DKP_RAID_TIP)
-  W.Tooltip(view.LootButton, L.DKP_LOOTMASTER, L.DKP_LOOTMASTER_TIP)
+  -- the rest in one menu (one button each ran into the search and the pool in the bar): the loot master
+  -- window, a raid set up and saved, the raid planner, the bonuses while a raid runs, the decay
+  local function Gray(text) return "|cff888888" .. text .. "|r" end
+  view.ToolsButton = page:Right(W.MenuButton(page.Bar, L.DKP_TOOLS, function()
+    local can, raid, config = GameDKP.CanEdit(), GameDKP.Raid(), GameDKP.Config()
+    local items = { { text = L.DKP_TOOLS, isTitle = true } }
+    if can then
+      items[#items + 1] = { text = L.DKP_LOOTMASTER, onClick = function() UI.DKPLootMaster.Toggle() end }
+      items[#items + 1] = { text = L.RG_CREATE, onClick = function() UI.RaidGroups.Create() end }
+    end
+    items[#items + 1] = { text = L.RG_TITLE, onClick = function() UI.RaidGroups.Toggle() end }
+    if can and raid then
+      items[#items + 1] = { text = L.DKP_ONTIME .. " +" .. config.ontime, onClick = function() GameDKP.Bonus("ontime") end }
+      items[#items + 1] = { text = L.DKP_FINISH .. " +" .. config.finish, onClick = function() GameDKP.Bonus("finish") end }
+    end
+    if can and config.decay > 0 then
+      local overview = view:Pool() == "*"
+      items[#items + 1] = { text = overview and Gray(L.DKP_DECAY .. " " .. config.decay .. "%  · " .. L.DKP_POOL_PICK_SHORT)
+        or (L.DKP_DECAY .. " " .. config.decay .. "%"), onClick = Decay }
+    end
+    return items
+  end, 120, 240))
+  W.Tooltip(view.ToolsButton, L.DKP_TOOLS, L.DKP_TOOLS_TIP)
 
   -- standings (left) ------------------------------------------------------------------------------------
   local left = W.Box(page.Body)
@@ -670,16 +681,11 @@ local function Build(panel)
     if not (self.RaidButton.armedUntil and GetTime() < self.RaidButton.armedUntil) then
       self.RaidButton:SetText(raid and L.DKP_RAID_END or L.DKP_RAID_START)
     end
-    for _, button in ipairs({ self.SettingsButton, self.DecayButton, self.RaidButton, self.LootButton, self.CreateRaidButton }) do button:SetShown(can) end
-    self.OnTimeButton:SetShown(can and raid ~= nil)
-    self.FinishButton:SetShown(can and raid ~= nil)
-    self.OnTimeButton:SetText(L.DKP_ONTIME .. " +" .. config.ontime)
-    self.FinishButton:SetText(L.DKP_FINISH .. " +" .. config.finish)
+    for _, button in ipairs({ self.SettingsButton, self.RaidButton }) do button:SetShown(can) end
     local pool = self:Pool()
     local overview = pool == "*"
     self.GroupFilter:SetText(overview and L.DKP_POOL_ALL or L.DKP_POOL_SHORT:format(GameDKP.PoolName(pool)))
     self.Actions:SetShown(can and not overview)
-    self.DecayButton:SetEnabled(not overview)
     self.Standings:SetPoint("BOTTOMRIGHT", -26, can and 64 or 6)
     self.Header:SetShown(not overview)
     self.Standings:SetShown(not overview)
@@ -769,7 +775,6 @@ local function Build(panel)
     if #mine > 0 then title = title .. "   |cff999999" .. L.RG_YOU_IN:format(table.concat(mine, ", ")) .. "|r" end
     if GameDKP.demo then title = "|cffff9933" .. L.DKP_DEMO_BANNER .. "|r  " .. title end
     self.LedgerTitle:SetText(title)
-    self.GroupsButton:SetShown(true)
   end
 
   function view:OnShow() GameDKP.SendSummary() end
