@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.18.1 (2026-12-06)
+
+- „Meine Chars“ → „Main & Twinks“: Die Zeile „Charakter: [Name] Anzeigen / Ich“ ist dort weg, die Liste rückt nach oben. Wessen Charaktere gezeigt werden, wählen Offiziere weiter oben in der Leiste der Seite. Im eigenen Twink-Fenster (Rechtsklick auf ein Mitglied → Main & Twinks) bleibt die Zeile.
+
 ## 1.18.0 (2026-12-06)
 
 - Aus Guildy 1.26.0 und 1.27.0 von Conoar übernommen (upstream):

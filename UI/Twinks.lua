@@ -61,8 +61,10 @@ local ROW_H = 22
 -- below 32 px from its top. One list: all characters of the player, the main first ("Main"), every
 -- other one a twink of it; "Make main" picks another main, X takes a twink out, the box below adds one.
 -- Returns win with win:Select(name) and win:Refresh().
-function T.Panel(win)
+-- opts.noPicker: without the character box (the profile tab picks whose characters show in its toolbar)
+function T.Panel(win, opts)
   local L = ns.L
+  local noPicker = opts and opts.noPicker
 
   -- the character whose player is shown
   local label = W.Text(win, "GameFontHighlightSmall", L.TWINK_CHAR)
@@ -77,10 +79,13 @@ function T.Panel(win)
   win.ShowButton:SetPoint("LEFT", win.Who, "RIGHT", 6, 0)
   win.Me = W.Button(win, L.TWINK_ME, function() win:Select(ns.PlayerName()) end, 60, { small = true })
   win.Me:SetPoint("LEFT", win.ShowButton, "RIGHT", 4, 0)
+  if noPicker then
+    for _, part in ipairs({ label, win.Who, win.ShowButton, win.Me }) do part:Hide() end
+  end
 
   -- the player's characters
   win.Head = W.Text(win, "GameFontNormal")
-  win.Head:SetPoint("TOPLEFT", 14, -72)
+  win.Head:SetPoint("TOPLEFT", 14, noPicker and -40 or -72)
   win.Head:SetPoint("RIGHT", -14, 0)
   win.Head:SetJustifyH("LEFT")
   win.Head:SetWordWrap(false)

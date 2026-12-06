@@ -199,7 +199,7 @@ local function Build(panel)
   twinks:SetPoint("TOPLEFT", discord, "TOPRIGHT", W.GAP, 0)
   twinks:SetPoint("BOTTOMLEFT", discord, "BOTTOMRIGHT", W.GAP, 0)
   twinks:SetWidth(TWINKS_W)
-  view.Twinks = UI.Twinks.Panel(twinks)
+  view.Twinks = UI.Twinks.Panel(twinks, { noPicker = true })
 
   -- popups and notices: every switch of this player in one place (the same settings the marketplace, the
   -- options and the call to arms window set). on = true means "default on" (~= false), else opt-in (== true).
