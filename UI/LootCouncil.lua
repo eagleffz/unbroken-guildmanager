@@ -421,6 +421,7 @@ function LCW.Refresh()
   local L = ns.L
   local LC = ns.GameLC
   local list = LC.List(false)
+  cw.Title:SetText((ns.GameDKP.demo and ("|cffff9933" .. L.DKP_DEMO_BANNER .. "|r  ") or "") .. L.LC_COUNCIL_TITLE)
   local item = cwSid and LC.Get(cwSid)
   if not item then
     item = LC.List(true)[1] or list[#list]
@@ -497,7 +498,14 @@ end)
 
 SLASH_UNBROKENGMLOOTCOUNCIL1 = "/lc"
 SLASH_UNBROKENGMLOOTCOUNCIL2 = "/lootcouncil"
-SlashCmdList.UNBROKENGMLOOTCOUNCIL = function() LCW.Open() end
+SlashCmdList.UNBROKENGMLOOTCOUNCIL = function(msg)
+  -- /lc demo: the loot council demo (Game/DKPDemo.lua; again: off)
+  if (msg or ""):lower():match("^%s*demo") then
+    if ns.GameDKP.demo and ns.GameDKP.Config().system == "lc" then ns.GameDKPDemo.Toggle() else ns.GameDKPDemo.Command("lc") end
+    return
+  end
+  LCW.Open()
+end
 
 -- the tab: history, priority list, council --------------------------------------------------------------
 
@@ -545,6 +553,11 @@ local function BuildTab(panel)
     view:Refresh()
   end))
   view.Open = page:Right(W.Button(page.Bar, L.LC_OPEN_WINDOW, function() LCW.Open() end, 130, { small = true }))
+  -- the demo (Game/DKPDemo.lua): officers try the loot council alone, nothing is stored or sent
+  view.Demo = page:Right(W.Button(page.Bar, L.LC_DEMO, function()
+    if ns.GameDKP.demo then ns.GameDKPDemo.Toggle() else ns.GameDKPDemo.LC() end
+  end, 110, { small = true }))
+  W.Tooltip(view.Demo, L.LC_DEMO, L.LC_DEMO_TIP)
   view.Search = page:Right(Hinted(W.EditBox(page.Bar, 160), L.LC_SEARCH))
   view.Search:HookScript("OnTextChanged", function() view:Refresh() end)
   view.Info = page:Fill(W.Text(page.Bar, "GameFontDisableSmall"))
@@ -726,6 +739,8 @@ local function BuildTab(panel)
     council:SetShown(self.show == "council")
     self.Search:SetShown(self.show == "history")
     local can, vote = ns.GameDKP.CanEdit(), LC.CanVote()
+    self.Demo:SetShown(ns.GameDKPDemo.Allowed() or ns.GameDKP.demo ~= nil)
+    self.Demo:SetText(ns.GameDKP.demo and L.LC_DEMO_OFF or L.LC_DEMO)
     if self.show == "history" then
       local filter = (self.Search:GetText() or ""):lower()
       local list = {}

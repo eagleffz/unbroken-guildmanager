@@ -2,6 +2,7 @@
 --   /dkp demo        on / off
 --   /dkp demo loot   a corpse with epic items opens the loot master window
 --   /dkp demo boss   a boss kill (DKP to the demo raid)
+--   /dkp demo lc     the same with the loot council (also /lc demo): invented answers and votes
 -- While it is on, GameDKP.Data() is a ledger of its own in memory (Game/DKP.lua): nothing is stored or
 -- sent to the guild, the group messages stay on this client, the player may do what officers do, and
 -- invented raiders bid in auctions and roll in rolls. Off again, everything is as before.
@@ -153,6 +154,8 @@ function Demo.Command(rest)
   end
   if rest == "loot" then
     Demo.Loot()
+  elseif rest == "lc" or rest == "council" then
+    Demo.LC()
   elseif rest == "boss" then
     Demo.Boss()
   elseif rest == "wipe" then
@@ -250,3 +253,62 @@ ns.On("DKP_SESSION", function()
   lastSid = s.sid
   if s.mode == "bid" then Auction(s) else Roll(s) end
 end)
+
+-- the loot council demo ---------------------------------------------------------------------------------
+-- /dkp demo lc (or /lc demo): the demo with the loot council as its loot system (a setting of the demo's
+-- own, demo.config: the guild's stays as it is), three invented raiders in its council and a corpse.
+-- An item put up for the council: the invented raiders answer within its time, the council votes.
+
+local NOTES = { "", "", "", "2/8 T2", "BiS", "Main spec", "for my tank set", "upgrade over the blue one" }
+
+function Demo.LC()
+  if not GameDKP.demo then Demo.Toggle() end
+  local demo = GameDKP.demo
+  if not demo then return end
+  demo.config = { system = "lc", lcTime = 45, lcPoints = true }
+  -- the council: the player (an officer) and three invented raiders
+  demo.lcouncil = { council = { ts = ns.Now(), by = "Demo", names = { PEOPLE[1][1], PEOPLE[6][1], PEOPLE[9][1] }, resp = {} },
+    prio = {} }
+  GameDKP.Changed()
+  ns.Fire("LC")
+  ns.Print(ns.L.DKP_DEMO_LC_ON)
+  Demo.Loot()
+end
+
+local function LcLive(sid)
+  local item = GameDKP.demo and ns.GameLC.Get(sid)
+  return item and not item.done and item or nil
+end
+
+-- An item up for the council: most invented raiders answer (some pass), each now and then with a note and
+-- the item they wear; then the invented council votes for one of the best answers
+function Demo.Council(item)
+  local seconds = math.max(8, ns.GameLC.Left(item) * 0.7)
+  local sid = item.sid
+  for _, person in ipairs(PEOPLE) do
+    local luck = math.random()
+    local r = luck < 0.15 and 1 or luck < 0.45 and 2 or luck < 0.65 and 3 or luck < 0.85 and 4 or 5
+    local worn = math.random() < 0.6 and { ITEMS[math.random(#ITEMS)][1] } or {}
+    C_Timer.After(1 + math.random() * seconds, function()
+      if not LcLive(sid) then return end
+      GameDKP.Dispatch("LCR", { i = sid, r = r, t = r < 5 and NOTES[math.random(#NOTES)] or nil, e = worn },
+        person[1], "SELF", false)
+    end)
+  end
+  local council = GameDKP.demo and GameDKP.demo.lcouncil and GameDKP.demo.lcouncil.council
+  for _, voter in ipairs(council and council.names or {}) do
+    C_Timer.After(seconds + 1 + math.random() * 5, function()
+      local live = LcLive(sid)
+      if not live then return end
+      -- one of the best answers (a vote among the top two answer kinds)
+      local list = ns.GameLC.Candidates(live)
+      local pick = {}
+      local best = list[1] and list[1].r
+      for _, cand in ipairs(list) do
+        if cand.r < ns.GameLC.PASS and best and cand.r <= best + 1 then pick[#pick + 1] = cand.name end
+      end
+      if #pick == 0 then return end
+      GameDKP.Dispatch("LCV", { i = sid, c = pick[math.random(#pick)] }, voter, "SELF", false)
+    end)
+  end
+end

@@ -397,6 +397,12 @@ end
 --   { name, r, t, e = { ids }, ts } }, votes = { [voterKey] = { voter, cand } }, mine (own answer), done }
 
 local function Items()
+  -- (the demo, Game/DKPDemo.lua: items of its own in memory, the real ones stay as they are)
+  local demo = ns.GameDKP.demo
+  if demo then
+    if type(demo.lcItems) ~= "table" then demo.lcItems = {} end
+    return demo.lcItems
+  end
   local settings = ns.Settings()
   if type(settings.lcItems) ~= "table" then settings.lcItems = {} end
   return settings.lcItems
@@ -535,6 +541,8 @@ function LC.Start(link, key, slot)
   Send("LCO", { i = item.sid, l = link, e = seconds, n = item.n, pl = item.plan }, "GROUP")
   Announce(L().LC_SAY:format(item.n, link, item.n))
   Changed()
+  -- (the demo: its invented raiders answer, its invented council votes)
+  if ns.GameDKP.demo and ns.GameDKPDemo then ns.GameDKPDemo.Council(item) end
   return true, item
 end
 

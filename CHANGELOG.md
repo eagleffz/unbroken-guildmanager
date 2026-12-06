@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.32.0 (2026-12-06)
+
+- Loot-Council-Demo: `/lc demo` oder der Knopf „Demo“ im Loot-Council-Tab (nur Offiziere). Startet die DKP-Demo mit Loot Council als Lootsystem und öffnet eine Leiche mit epischen Items.
+- Im Lootmeister-Fenster „Zum Council“ klicken: 14 erfundene Raider antworten innerhalb der Antwortzeit (BiS, Upgrade, Off-Spec, Passen; manche mit Notiz und getragenem Item). Drei erfundene Council-Mitglieder stimmen danach für eine der besten Antworten. Du kannst selbst antworten, abstimmen und vergeben.
+- Nichts wird gespeichert oder gesendet: eigene Items, eigenes Buch, eigene Council-Liste. Das Council-Fenster zeigt „DEMO“ im Titel. `/dkp demo loot` öffnet eine weitere Leiche, `/lc demo` oder „Demo beenden“ beendet die Demo.
+
 ## 1.31.0 (2026-12-06)
 
 - Lootsystem „Pro Raid“: Die Einstellungen gehören jetzt in den Raid. Im Management steht bei „Pro Raid“ nur noch eine Erklärung, kein Einstellungskasten mehr.
