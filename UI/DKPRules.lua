@@ -13,9 +13,10 @@ local WIDTH, PAD, ROW = 440, 16, 26
 -- the numbers, in this order: key, locale key
 local NUMBERS = {
   { "boss", "DKP_CFG_BOSS" }, { "ontime", "DKP_CFG_ONTIME" }, { "finish", "DKP_CFG_FINISH" },
-  { "decay", "DKP_CFG_DECAY" }, { "minBid", "DKP_CFG_MINBID" }, { "step", "DKP_CFG_STEP" },
+  { "decay", "DKP_CFG_DECAY" }, { "decayDay", "DKP_CFG_DECAY_DAY", menu = "day" },
+  { "decayHour", "DKP_CFG_DECAY_HOUR", menu = "hour" }, { "minBid", "DKP_CFG_MINBID" }, { "step", "DKP_CFG_STEP" },
   { "bidTime", "DKP_CFG_BIDTIME" }, { "rollTime", "DKP_CFG_ROLLTIME" }, { "rollPrice", "DKP_CFG_ROLLPRICE" },
-  { "quality", "DKP_CFG_QUALITY" },
+  { "quality", "DKP_CFG_QUALITY", menu = "quality" },
 }
 local SWITCHES = { { "negative", "DKP_CFG_NEGATIVE" }, { "plusOne", "DKP_CFG_PLUSONE", "DKP_CFG_PLUSONE_TIP" } }
 
@@ -36,6 +37,15 @@ local function QualityText(q)
   return hex and (hex .. name .. "|r") or name
 end
 
+-- the texts of a menu's values: quality, weekday (0 off, 1 Monday .. 7 Sunday), hour
+local MENU_TEXT = {
+  quality = QualityText,
+  day = function(v)
+    if v == 0 then return ns.L.DKP_DECAY_OFF end
+    return ns.L["DKP_DAY_" .. v] or tostring(v)
+  end,
+  hour = function(v) return ("%02d:00"):format(v) end,
+}
 local function Build()
   local L = ns.L
   local G = ns.GameDKP
@@ -75,19 +85,20 @@ local function Build()
     label:SetWordWrap(false)
     local limits = ns.DKP.LIMITS and ns.DKP.LIMITS[key]
     local box
-    if key == "quality" then
-      -- the loot quality as a menu of the game's qualities, each in its color (box.value holds it)
+    if def.menu then
+      -- a menu of the values (the loot quality in its colors, the decay's weekday and hour); box.value holds it
+      local Show = MENU_TEXT[def.menu]
       box = W.MenuButton(f, "", function()
         local items = { { text = L[def[2]], isTitle = true } }
         for q = limits and limits[1] or 0, limits and limits[2] or 5 do
-          items[#items + 1] = { text = QualityText(q), checked = box.value == q, onClick = function() box:SetValue(q) end }
+          items[#items + 1] = { text = Show(q), checked = box.value == q, onClick = function() box:SetValue(q) end }
         end
         return items
       end, 150)
       box:SetPoint("TOPRIGHT", f, "TOPRIGHT", -PAD, top - (i - 1) * ROW + 2)
       function box:SetValue(q)
         self.value = tonumber(q)
-        self:SetText(self.value and QualityText(self.value) or "")
+        self:SetText(self.value and Show(self.value) or "")
       end
     else
       box = W.EditBox(f, 70, true)
@@ -143,6 +154,9 @@ local function Build()
       end
     end
     for _, check in ipairs(f.Checks) do values[check.key] = check:GetChecked() and true or false end
+    -- the automatic decay's day or hour changed: from now on (nothing made up for before)
+    local old = G.Config()
+    if values.decayDay ~= old.decayDay or values.decayHour ~= old.decayHour then values.decaySet = ns.Now() end
     if #bad > 0 then
       ns.Print(L.DKP_RULES_BAD)
       Rules.Refresh(true)

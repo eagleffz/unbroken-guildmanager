@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.19.0 (2026-12-06)
+
+- Neu: Automatischer DKP-Decay. In den DKP-Regeln stellen Offiziere „Automatischer Decay am“ (Wochentag oder Aus) und „um“ (Uhrzeit) ein. Zu diesem Zeitpunkt verliert jeder Pool den eingestellten Decay-Prozentsatz.
+  - Ausgeführt wird er von einem Offizier, der dann online ist (oder bis zu 3 Tage später als erster online kommt), nach seiner Ortszeit.
+  - Pro Termin zählt er nur einmal, auch wenn zwei Offiziere ihn gleichzeitig schreiben. Ein zurückgenommener automatischer Decay wird nicht wiederholt. Vor dem Einstellen liegende Termine werden nicht nachgeholt.
+  - Er steht wie jeder Decay im Ledger („Automatischer Decay 10 %“) und lässt sich dort zurücknehmen; im Chat erscheint eine Zeile.
+- Neu: Verwaltung → DKP-Daten: Knopf „Decay-Protokoll“ mit allen Decays (Datum, Prozent, Pool, wer, automatisch oder von Hand, zurückgenommen) und darunter eine Zeile mit Plan, nächstem Termin und letztem Decay.
+- Wichtig: Den automatischen Decay verstehen erst Versionen ab 1.19.0. Alle mit älteren Versionen sehen ihn nicht in ihren Kontoständen, bis sie aktualisieren.
+- Neue Datei im TOC: das Spiel neu starten, `/reload` reicht nicht.
+
 ## 1.18.2 (2026-12-06)
 
 - DKP-Regeln: „Lootmaster ab Qualität“ ist jetzt ein Auswahlmenü mit den Qualitätsstufen des Spiels in ihren Farben (Schlecht bis Legendär) statt eines Zahlenfelds.

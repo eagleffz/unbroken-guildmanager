@@ -127,6 +127,44 @@ local function Build(panel)
   view.Reset:SetPoint("LEFT", view.Decay, "RIGHT", 8, 0)
   W.Tooltip(view.Reset, L.RESET_BUTTON, L.RESET_TIP)
 
+  -- the decay log: every decay of the ledger (by hand or automatic), newest first
+  view.DecayLog = W.Button(data, L.DKP_DECAY_LOG, function(self)
+    local items = { { text = L.DKP_DECAY_LOG, isTitle = true } }
+    for _, row in ipairs(ns.GameDKPDecay.Log(15)) do
+      local e = row.entry
+      local m = G.Member and G.Member(e.by)
+      local who = m and W.ClassName(m.name, m.classFile) or e.by
+      local where = e.g == "*" and L.RESET_ALL or G.PoolName(e.g or "")
+      local text = ("%s  -%d%%  %s  ·  %s%s"):format(date("%d.%m.%Y %H:%M", e.ts), e.p or 0, where, who,
+        e.ak and ("  |cff8fbfff" .. L.DKP_DECAY_AUTO_MARK .. "|r") or "")
+      if row.undone then text = "|cff808080" .. text .. "  (" .. L.DKP_DECAY_UNDONE .. ")|r" end
+      items[#items + 1] = { text = text, disabled = true }
+    end
+    if #items == 1 then items[2] = { text = L.DKP_DECAY_LOG_NONE, disabled = true } end
+    W.OpenMenu(self, items, 380)
+  end, 150, { small = true })
+  view.DecayLog:SetPoint("TOPLEFT", view.Decay, "BOTTOMLEFT", 0, -6)
+  -- the schedule: off, or the day and hour with the next and the last time
+  view.DecayInfo = W.Text(data, "GameFontDisableSmall")
+  view.DecayInfo:SetPoint("TOPLEFT", view.DecayLog, "BOTTOMLEFT", 2, -5)
+  view.DecayInfo:SetPoint("RIGHT", data, "RIGHT", -12, 0)
+  view.DecayInfo:SetJustifyH("LEFT")
+  view.DecayInfo:SetWordWrap(true)
+  function view:RefreshDecay()
+    local config = G.Config()
+    local D = ns.GameDKPDecay
+    local last = D.Log(1)[1]
+    local lastText = last and L.DKP_DECAY_LAST:format(date("%d.%m. %H:%M", last.entry.ts),
+      last.entry.ak and L.DKP_DECAY_AUTO_MARK or L.DKP_DECAY_HAND) or L.DKP_DECAY_LAST_NONE
+    if (config.decayDay or 0) < 1 or (config.decay or 0) <= 0 then
+      self.DecayInfo:SetText(L.DKP_DECAY_AUTO_OFF .. "  ·  " .. lastText)
+    else
+      local nextDue = D.NextDue(config, time())
+      self.DecayInfo:SetText(L.DKP_DECAY_AUTO_ON:format(config.decay, L["DKP_DAY_" .. config.decayDay],
+        config.decayHour, date("%d.%m. %H:%M", nextDue)) .. "  ·  " .. lastText)
+    end
+  end
+
   -- the loot system: DKP auctions and rolls, or soft reserves (Game/SoftRes.lua), for the whole guild
   local function SaveSetting(key, value)
     if not G.CanEdit() then Say("rights") return end
@@ -137,7 +175,7 @@ local function Build(panel)
     view:Refresh()
   end
   local lootTitle = W.Text(data, "GameFontNormal", L.LOOT_SYSTEM)
-  lootTitle:SetPoint("TOPLEFT", view.Decay, "BOTTOMLEFT", 2, -18)
+  lootTitle:SetPoint("TOPLEFT", view.DecayInfo, "BOTTOMLEFT", 0, -14)
   view.LootSystem = W.Segmented(data, {
     { value = "dkp", text = L.LOOT_SYSTEM_DKP }, { value = "sr", text = L.LOOT_SYSTEM_SR },
   }, function(value)
@@ -456,6 +494,7 @@ local function Build(panel)
     self.Sync:SetEnabled(not G.demo)
     self.Decay:SetEnabled(can and G.Config().decay > 0)
     self.Reset:SetEnabled(can)
+    self:RefreshDecay()
     local config = G.Config()
     self.LootSystem:SetValue(config.system)
     self.SrMax:SetText(L.RES_MAX:format(config.srMax))

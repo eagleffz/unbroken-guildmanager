@@ -49,6 +49,9 @@ DKP.DEFAULTS = {
   blacklist = true, -- the guild's blacklist (Game/Blacklist.lua): tab, warnings, tooltip line, menu entry
   tabRanks = true,  -- the Ranks tab for everyone (officers switch it off in the management tab)
   tabInfo = true,   -- the Info & Log tab for everyone
+  decayDay = 0,     -- automatic decay (Game/DKPDecay.lua): weekday 1 = Monday .. 7 = Sunday, 0 = off
+  decayHour = 20,   -- its hour (local time of the officer who runs it)
+  decaySet = 0,     -- when day or hour was set: no decay is made up for before that
 }
 -- the choices of the text settings
 local CHOICES = { system = { dkp = true, sr = true }, ctaWho = { all = true, officers = true } }
@@ -56,7 +59,7 @@ local CHOICES = { system = { dkp = true, sr = true }, ctaWho = { all = true, off
 local LIMITS = {
   boss = { 0, 1000 }, ontime = { 0, 1000 }, finish = { 0, 1000 }, decay = { 0, 100 }, minBid = { 0, 10000 },
   step = { 1, 1000 }, bidTime = { 5, 300 }, rollTime = { 5, 300 }, rollPrice = { 0, 10000 }, quality = { 0, 5 },
-  srMax = { 1, 10 }, ctaPause = { 0, 60 },
+  srMax = { 1, 10 }, ctaPause = { 0, 60 }, decayDay = { 0, 7 }, decayHour = { 0, 23 }, decaySet = { 0, 2147483647 },
 }
 DKP.LIMITS = LIMITS
 
@@ -116,6 +119,8 @@ function DKP.Validate(raw, now)
   if raw.k == "decay" then
     if not IsInt(raw.p) or raw.p < 1 or raw.p > 100 then return nil end
     e.p = raw.p
+    -- the automatic decay's day ("2026-12-07"): one per day counts, whoever of the officers wrote it
+    if type(raw.ak) == "string" and raw.ak:match("^%d%d%d%d%-%d%d%-%d%d$") then e.ak = raw.ak end
   elseif raw.k == "undo" then
     if not DKP.SplitId(raw.u) then return nil end
     e.u = raw.u
@@ -209,8 +214,17 @@ function DKP.Pools(dkp)
   local list = DKP.Sorted(dkp)
   local undone = DKP.Undone(list)
   local books = {}
+  local autoDone = {} -- automatic decays counted: the first of a day counts, a second (two officers) not
   for _, entry in ipairs(list) do
-    if not undone[entry.id] and entry.k == "reset" then
+    if not undone[entry.id] and entry.k == "decay" and entry.ak and autoDone[entry.ak] then
+      -- (the same day's automatic decay again: nothing)
+    elseif not undone[entry.id] and entry.k == "decay" and entry.g == "*" then
+      -- a decay of every pool (the automatic one)
+      if entry.ak then autoDone[entry.ak] = true end
+      for _, book in pairs(books) do
+        for _, rec in pairs(book) do rec.dkp = Round(rec.dkp * (100 - entry.p) / 100) end
+      end
+    elseif not undone[entry.id] and entry.k == "reset" then
       -- a reset: the balances of its pool (or of every pool) start again from 0
       for pool, book in pairs(books) do
         if entry.g == "*" or DKP.Pool(entry) == pool then
@@ -231,6 +245,7 @@ function DKP.Pools(dkp)
         return rec
       end
       if entry.k == "decay" then
+        if entry.ak then autoDone[entry.ak] = true end
         for _, rec in pairs(book) do rec.dkp = Round(rec.dkp * (100 - entry.p) / 100) end
       elseif entry.k == "loot" then
         local rec = Of(entry.n[1])
