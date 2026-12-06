@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.35.1 (2026-12-06)
+
+- Mitgliederliste: Die Zusatzspalten sind wieder da: Raidready, Discord, Main, Spec, Verzauberungen und die eigenen Offiziersspalten. Seit 1.30.0 hatte der auxLoot-Anschluss die öffentliche API-Tabelle ersetzt statt sie zu ergänzen, dadurch meldeten sich die Spalten-Plugins nicht mehr an.
+
 ## 1.35.0 (2026-12-06)
 
 - Raidplaner: In der Mitgliederliste rechts gibt es neben der Namenssuche ein Häkchen „Raidready“. Es zeigt nur die Charaktere, die die Offiziere als raidready markiert haben, zusammen mit Level 60 / Online / Alle. Die Wahl bleibt gespeichert.

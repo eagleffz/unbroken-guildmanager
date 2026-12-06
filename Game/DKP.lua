@@ -2139,14 +2139,18 @@ local function OwnRaidInGroup()
   if GameDKP.demo then return GameDKP.Raid() ~= nil end
   return GameDKP.Raid() ~= nil and IsInGroup ~= nil and IsInGroup() == true
 end
-_G.UnbrokenGMAPI = {
-  version = 2,
-  RaidRunning = function() return OwnRaidInGroup() or GameDKP.raidInfo ~= nil end,
-  -- the same test OnLootOpened makes before it lists the loot
-  HandlesLoot = function() return OwnRaidInGroup() and GameDKP.CanEdit() end,
-  LootMode = function() return GameDKP.LootMode() end,
-  Listen = function(fn) if type(fn) == "function" then listeners[#listeners + 1] = fn end end,
-}
+-- (added to the API table of Core/API.lua - never a new table: that one carries the member columns,
+-- name formatters and more, and the plugins of Plugins/ found it empty when it was replaced here)
+local API = _G.UnbrokenGMAPI
+if type(API) ~= "table" then
+  API = {}
+  _G.UnbrokenGMAPI = API
+end
+API.RaidRunning = function() return OwnRaidInGroup() or GameDKP.raidInfo ~= nil end
+-- the same test OnLootOpened makes before it lists the loot
+API.HandlesLoot = function() return OwnRaidInGroup() and GameDKP.CanEdit() end
+API.LootMode = function() return GameDKP.LootMode() end
+API.Listen = function(fn) if type(fn) == "function" then listeners[#listeners + 1] = fn end end
 ns.On("DKP_RAID", function()
   for _, fn in ipairs(listeners) do pcall(fn) end
 end)
