@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.35.0 (2026-12-06)
+
+- Raidplaner: In der Mitgliederliste rechts gibt es neben der Namenssuche ein Häkchen „Raidready“. Es zeigt nur die Charaktere, die die Offiziere als raidready markiert haben, zusammen mit Level 60 / Online / Alle. Die Wahl bleibt gespeichert.
+
 ## 1.34.2 (2026-12-06)
 
 - DKP-Tab: Die obere Leiste schiebt sich nicht mehr ineinander. Lootmaster, Raid erstellen, Raidplaner, die Boni (Pünktlich/Raidende) und Decay stecken jetzt im Menü „Raid-Werkzeuge ▾“; „Raid starten“, „Einstellungen“ und „CSV“ bleiben als Buttons.

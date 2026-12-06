@@ -285,7 +285,20 @@ local function Build(panel)
   end)
   view.Show:SetPoint("TOPLEFT", 8, -8)
   view.Show:SetValue(view.show)
-  view.Search = W.EditBox(right, RIGHT_W - 28)
+  view.Search = W.EditBox(right, RIGHT_W - 120)
+  -- only the characters the officers marked raid ready (Game/Profile.lua), with any of the three above;
+  -- kept in settings.rosReady
+  view.Ready = ns.Skin.Apply("Checkbox", ns.CreateFrame("CheckButton", nil, right, "UICheckButtonTemplate"))
+  view.Ready:SetSize(22, 22)
+  view.Ready:SetPoint("LEFT", view.Search, "RIGHT", 6, 0)
+  view.Ready:SetChecked(ns.Settings().rosReady == true)
+  view.Ready:SetScript("OnClick", function(self)
+    ns.Settings().rosReady = self:GetChecked() and true or nil
+    view:Refresh()
+  end)
+  view.Ready.Label = W.Text(right, "GameFontHighlightSmall", L.READY_FACT)
+  view.Ready.Label:SetPoint("LEFT", view.Ready, "RIGHT", 0, 0)
+  W.Tooltip(view.Ready, L.READY_FACT, L.ROS_READY_TIP)
   view.Search:SetPoint("TOPLEFT", 14, -36)
   view.Search.Hint = W.Text(view.Search, "GameFontDisableSmall", L.AT_SEARCH)
   view.Search.Hint:SetPoint("LEFT", 2, 0)
@@ -860,6 +873,7 @@ local function Build(panel)
     local items = {}
     for _, m in ipairs(ns.Roster.Members()) do
       local fits = (self.show == "all") or (self.show == "60" and (m.level or 0) >= 60) or (self.show == "online" and m.online)
+      if fits and ns.Settings().rosReady and not (ns.GameProfile and ns.GameProfile.Ready(m.name) == "y") then fits = false end
       if fits and (query == "" or ns.Names.Lower(m.name):find(query, 1, true)) then
         local where, at = RP.Locate(w, m.name)
         items[#items + 1] = { m = m, role = RoleOf(m.name), placed = where ~= nil,
