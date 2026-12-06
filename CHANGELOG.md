@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.36.0 (2026-12-06)
+
+- Die Anbindung an auxLoot ist wieder entfernt (aus 1.30.0/1.30.1). Der Guildmanager stellt keine Raid-/Loot-Funktionen für auxLoot mehr bereit; auxLoot 0.13.0 macht Master Loot wieder selbst wie vorher.
+
 ## 1.35.1 (2026-12-06)
 
 - Mitgliederliste: Die Zusatzspalten sind wieder da: Raidready, Discord, Main, Spec, Verzauberungen und die eigenen Offiziersspalten. Seit 1.30.0 hatte der auxLoot-Anschluss die öffentliche API-Tabelle ersetzt statt sie zu ergänzen, dadurch meldeten sich die Spalten-Plugins nicht mehr an.
