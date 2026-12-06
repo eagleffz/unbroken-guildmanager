@@ -7,6 +7,7 @@
 --   Group = { id, ts, by, name, size, raid = raid id, when = text, members = { { n = name, r = role } },
 --             s = { { slot, name, role } } (the raid planner's places, UI/TabRoster.lua), b = { names } (bench),
 --             pool = nil (its own DKP pool) | "~" (the general pool) | another group's id,
+--             loot = nil (the guild's loot system) | "dkp" | "sr" | "lc" (with the loot system "both": how its raid's loot goes),
 --             deleted = true (a removed group stays as a marker, so the sync does not bring it back) }
 local _, ns = ...
 
@@ -17,6 +18,7 @@ RG.SIZES = { 10, 20, 40 }
 RG.ROLES = { "tank", "heal", "dps" }
 RG.MAX_TEXT = 40
 RG.BENCH = 15
+RG.LOOT_OK = { dkp = true, sr = true, lc = true }
 -- what a guild starts with until an officer changes it (Forever's raids as UnbrokenGM knows them; the sizes
 -- are a guess to correct in the game)
 RG.DEFAULT_RAIDS = {
@@ -150,7 +152,8 @@ function RG.Validate(raw, now)
   if raw.deleted then return { id = id, ts = raw.ts, by = raw.by, deleted = true } end
   if not SIZE_OK[raw.size] then return nil end
   local group = { id = id, ts = raw.ts, by = raw.by, size = raw.size, name = Text(raw.name) or "?",
-    raid = Text(raw.raid, 24), when = Text(raw.when), members = {}, s = {}, b = {}, pool = Text(raw.pool, 40) }
+    raid = Text(raw.raid, 24), when = Text(raw.when), members = {}, s = {}, b = {}, pool = Text(raw.pool, 40),
+    loot = RG.LOOT_OK[raw.loot] and raw.loot or nil }
   local seen = {}
   for _, entry in ipairs(type(raw.members) == "table" and raw.members or {}) do
     local name = type(entry) == "table" and Text(entry.n, 60)

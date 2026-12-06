@@ -111,7 +111,7 @@ function GameRG.Change(id, change)
   local group = GameRG.Get(id)
   if not group then return nil end
   local copy = { id = group.id, size = group.size, name = group.name, raid = group.raid, when = group.when, members = {},
-    s = {}, b = {}, pool = group.pool }
+    s = {}, b = {}, pool = group.pool, loot = group.loot }
   for i, entry in ipairs(group.members) do copy.members[i] = { n = entry.n, r = entry.r } end
   for i, e in ipairs(group.s or {}) do copy.s[i] = { e[1], e[2], e[3] } end
   for i, n in ipairs(group.b or {}) do copy.b[i] = n end
@@ -169,7 +169,7 @@ function GameRG.SaveLayout(w)
     end
     members[#members + 1] = { n = e[2], r = role }
   end
-  local group = GameRG.Save({ id = w.id, name = w.name, size = w.size, raid = w.raid, when = w.when, pool = w.pool,
+  local group = GameRG.Save({ id = w.id, name = w.name, size = w.size, raid = w.raid, when = w.when, pool = w.pool, loot = w.loot,
     s = s, b = w.bench, members = members })
   if group then ns.Fire("ROSTERPLAN_SAVED", group.id) end
   return group
@@ -400,12 +400,12 @@ frame:SetScript("OnEvent", function(_, event, addon, func)
 end)
 
 -- Starts the DKP raid for a group (Game/DKP.lua): the group's members get its boss kills and bonuses.
--- loot: with the loot system "both", "dkp" or "lc" (Game/DKP.lua StartRaid)
+-- loot: with the loot system "both", "dkp", "sr" or "lc" (Game/DKP.lua StartRaid), else the group's own (group.loot)
 function GameRG.StartRaid(id, loot)
   local group = GameRG.Get(id)
   if not group then return false end
   local pool = GameRG.PoolOf(group)
-  local ok = ns.GameDKP.StartRaid(pool ~= "" and pool or nil, GameRG.RaidName(group) or group.name, loot)
+  local ok = ns.GameDKP.StartRaid(pool ~= "" and pool or nil, GameRG.RaidName(group) or group.name, loot or group.loot)
   -- (another pool than its own: the DKP go to everyone of the guild in the group, not a group's list)
   local raid = ok and pool ~= group.id and ns.GameDKP.Raid()
   if raid then raid.plan = group.id end

@@ -777,16 +777,21 @@ end
 
 UI.RegisterTab("lootcouncil", 10.52, "TAB_LOOTCOUNCIL", BuildTab, nil, function() return ns.GameLC.Available() end)
 
--- With the loot system "both" (DKP + loot council): asks how a raid's loot goes, DKP or the loot council,
--- then run(loot) ("dkp" | "lc"); with any other system run(nil) at once. (The raid start: the raid planner,
--- the start window.)
-function UI.PickLoot(anchor, run)
+-- With the loot system "both" (picked per raid): how a raid's loot goes, DKP, soft reserves or the loot council,
+-- then run(loot) ("dkp" | "sr" | "lc"). preset: the raid's own choice (the raid planner), taken without asking.
+-- With any other system run(nil) at once. (The raid start: the raid planner, the start window.)
+function UI.PickLoot(anchor, run, preset)
   if ns.GameDKP.Config().system ~= "both" then
     run(nil)
+    return
+  end
+  if preset then
+    run(preset)
     return
   end
   local L = ns.L
   W.OpenMenu(anchor, { { text = L.LOOT_PICK_TITLE, isTitle = true },
     { text = L.LOOT_PICK_DKP, onClick = function() run("dkp") end },
+    { text = L.LOOT_PICK_SR, onClick = function() run("sr") end },
     { text = L.LOOT_PICK_LC, onClick = function() run("lc") end } }, 220)
 end

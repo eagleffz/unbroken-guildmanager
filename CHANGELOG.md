@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.28.0 (2026-12-06)
+
+- Lootsystem „DKP + Loot Council“ heißt jetzt „Pro Raid“ und kann zusätzlich Soft Reserve: Jeder Raid wird per DKP, Soft Reserve oder Loot Council verteilt. Alle drei Tabs sind sichtbar; Bosse und Boni geben immer DKP.
+- Raidplaner: neues Feld „Loot“ über den Gruppen (DKP / Soft Reserve / Loot Council / Beim Start fragen). „Raid starten“ übernimmt die Wahl ohne Rückfrage; das Start-Fenster nutzt die Wahl des Raids oder fragt nach. Bei Soft Reserve wird die Liste vor dem Raid übernommen.
+- Die Raidmitglieder bekommen die Loot-Art des laufenden Raids mitgeteilt (Lootmeister-Fenster, HUD und Reservierungen richten sich danach).
+- Management: Bei „Pro Raid“ stehen die Einstellungen für Soft Reserve und Loot Council gemeinsam im Kasten.
+- Raidplaner: Das Symbol vor Raids, in denen du eingeplant bist, war kaputt (★ gibt es in der WoW-Schrift nicht). Jetzt steht dort das Raid-Stern-Symbol. Die Zeile über den Gruppen ist kompakter, damit sie auch in schmalen Fenstern passt.
+
 ## 1.27.0 (2026-12-06)
 
 - Raidplaner: Raidgruppen-Fenster und Rosterplaner sind zu einem Tab „Raidplaner“ zusammengelegt. Links stehen die Entwürfe (nur Offiziere) und die veröffentlichten Raids, jeweils mit Datum; ★ markiert Raids, in denen du eingeplant bist.

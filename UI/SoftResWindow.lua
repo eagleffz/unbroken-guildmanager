@@ -659,7 +659,7 @@ function SR.Toggle()
   if popup and popup:IsShown() then popup:Hide() else SR.Show() end
 end
 
-UI.RegisterTab("reserves", 10.51, "TAB_RESERVES", BuildTab, nil, function() return ns.GameSR.Enabled() end)
+UI.RegisterTab("reserves", 10.51, "TAB_RESERVES", BuildTab, nil, function() return ns.GameSR.Available() end)
 
 ns.On("SOFTRES", function() SR.Refresh() end)
 ns.On("DKP", function() SR.Refresh() end)

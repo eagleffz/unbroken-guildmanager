@@ -40,7 +40,7 @@ function RP.Validate(raw)
   if raw.deleted then return { id = id, ts = raw.ts, by = by, deleted = true } end
   local size = SIZE_OK[raw.size] and raw.size or RP.SLOTS
   local plan = { id = id, ts = raw.ts, by = by, name = Text(raw.name) or "?", size = size, raid = Text(raw.raid, 24),
-    when = Text(raw.when), pool = Text(raw.pool, 40), s = {}, b = {} }
+    when = Text(raw.when), pool = Text(raw.pool, 40), loot = ns.RaidGroups.LOOT_OK[raw.loot] and raw.loot or nil, s = {}, b = {} }
   local seen, used = {}, {}
   for _, e in ipairs(type(raw.s) == "table" and raw.s or {}) do
     local slot, name = type(e) == "table" and e[1], type(e) == "table" and Text(e[2], 60)
@@ -65,7 +65,7 @@ end
 -- before the planner (members, no places) has its members in the first places, in order.
 local function FromGroup(group)
   local plan = { id = group.id, ts = group.ts, by = group.by, name = group.name, size = group.size, raid = group.raid,
-    when = group.when, pool = group.pool, s = {}, b = {}, published = true }
+    when = group.when, pool = group.pool, loot = group.loot, s = {}, b = {}, published = true }
   if group.s and #group.s > 0 then
     for i, e in ipairs(group.s) do plan.s[i] = { e[1], e[2], e[3] } end
   else
@@ -108,7 +108,7 @@ end
 -- A plan to change: { id, name, slots = { [slot] = { n, r } }, bench = { names } }
 function RP.Open(plan)
   local w = { id = plan.id, name = plan.name, size = plan.size or RP.SLOTS, raid = plan.raid, when = plan.when,
-    pool = plan.pool, published = plan.published, slots = {}, bench = {} }
+    pool = plan.pool, loot = plan.loot, published = plan.published, slots = {}, bench = {} }
   for _, e in ipairs(plan.s) do w.slots[e[1]] = { n = e[2], r = e[3] } end
   for i, n in ipairs(plan.b) do w.bench[i] = n end
   return w
@@ -215,7 +215,8 @@ function RP.Save(w)
   local s = {}
   for slot, e in pairs(w.slots) do s[#s + 1] = { slot, e.n, e.r } end
   table.sort(s, function(a, b) return a[1] < b[1] end)
-  return Store({ id = w.id, name = w.name, size = w.size, raid = w.raid, when = w.when, pool = w.pool, s = s, b = w.bench })
+  return Store({ id = w.id, name = w.name, size = w.size, raid = w.raid, when = w.when, pool = w.pool, loot = w.loot,
+    s = s, b = w.bench })
 end
 
 -- A plan changed by change(w) and saved
@@ -348,7 +349,8 @@ end
 -- Starts the DKP raid for a line-up (Game/DKP.lua StartRaid) in the plan's DKP pool (RP.PoolOf). The raid's DKP go to everyone of the guild in the group (the line-up
 -- decides who comes, not the raid group's member list). With soft reserves and a list before the raid
 -- for the line-up (Game/SoftResPre.lua) and none running, the loot master takes the list over.
--- loot: with the loot system "both", "dkp" or "lc" (Game/DKP.lua StartRaid). Returns true, or false and why.
+-- loot: with the loot system "both", "dkp", "sr" or "lc" (Game/DKP.lua StartRaid), else the line-up's own (plan.loot).
+-- Returns true, or false and why.
 function RP.StartRaid(id, loot)
   local plan = RP.Get(id)
   if not plan then return false, "none" end
@@ -357,11 +359,11 @@ function RP.StartRaid(id, loot)
   if DKP.Raid() then return false, "running" end
   local pool = RP.PoolOf(plan)
   if pool == "" then pool = nil end
-  if not DKP.StartRaid(pool, plan.name, loot) then return false, "rights" end
+  if not DKP.StartRaid(pool, plan.name, loot or plan.loot) then return false, "rights" end
   local raid = DKP.Raid()
   if raid then raid.plan = plan.id end
   local list = ns.GameSRPre and ns.GameSRPre.ForPlan(plan.id)
-  if list and DKP.Config().system == "sr" and not ns.GameSR.State() then
+  if list and DKP.LootMode() == "sr" and not ns.GameSR.State() then
     local ok, why = ns.GameSRPre.ToLive(list.id)
     if not ok and why then ns.Print(ns.L["RES_ERR_" .. tostring(why):upper()] or tostring(why)) end
   end

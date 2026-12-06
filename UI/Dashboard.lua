@@ -730,7 +730,7 @@ function D.Refresh()
         if not ok and ns.Debug then ns.Debug("dashboard: " .. tostring(err)) end
       end
       v.OnStart:SetChecked(ns.Settings().dashOnStart ~= false)
-      v.Reserves:SetShown(ns.GameSR.Enabled())
+      v.Reserves:SetShown(ns.GameSR.Available())
     end
   end
 end

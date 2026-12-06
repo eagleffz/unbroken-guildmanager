@@ -31,12 +31,20 @@ local LABEL_MAX = 60
 
 local function L() return ns.L end
 
--- whether the guild uses soft reserves (the officers' switch, Management tab)
+-- whether the loot goes by soft reserves now: the loot system "sr" (the officers' switch, Management tab),
+-- or "both" (picked per raid) in a raid started with soft reserves (Game/DKP.lua LootMode)
 function GameSR.Enabled()
   local s = ns.Settings().srState
   if type(s) == "table" and s.demo then return true end
-  return ns.GameDKP.Config().system == "sr"
+  return ns.GameDKP.LootMode() == "sr"
 end
+
+-- whether soft reserves are one of the guild's loot systems (the Reserves tab, the lists before a raid)
+function GameSR.Available()
+  local system = ns.GameDKP.Config().system
+  return GameSR.Enabled() or system == "sr" or system == "both"
+end
+
 
 function GameSR.Max()
   return math.max(1, math.min(MAX_RES, ns.GameDKP.Config().srMax or 1))

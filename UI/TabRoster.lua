@@ -15,6 +15,8 @@ local W = ns.Widgets
 
 local LEFT_W, RIGHT_W, GAP = 210, 250, 8
 local ROLE_ORDER = { tank = 1, heal = 2, dps = 3 }
+-- the raid mark star (the game's font has no ★): before the raids the player is planned in
+local STAR = "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_1:12:12:0:0|t "
 
 local function Gray(text) return "|cff9a917f" .. text .. "|r" end
 
@@ -151,12 +153,13 @@ local function Build(panel)
   -- the DKP raid for this line-up, in its DKP pool (the pool picked above the groups)
   view.StartRaid = page:Right(W.Button(page.Bar, L.ROS_START_RAID, function(self)
     if not view.id then return end
-    -- (DKP + loot council: DKP or the loot council for this raid, asked first)
+    -- (loot system "both": the loot type picked above the groups, else asked here)
+    local plan = RP.Get(view.id)
     UI.PickLoot(self, function(loot)
       if not view.id then return end
       Say(RP.StartRaid(view.id, loot))
       view:Refresh()
-    end)
+    end, plan and plan.loot)
   end, 110, { small = true }))
   W.Tooltip(view.StartRaid, L.ROS_START_RAID, L.ROS_START_RAID_TIP)
   view.Counts = page:Fill(W.Text(page.Bar, "GameFontHighlightSmall"))
@@ -229,7 +232,7 @@ local function Build(panel)
     for _, n in ipairs(plan.b) do
       if ns.Names.Same(n, ns.PlayerName()) then mine = true end
     end
-    row.Name:SetText("  " .. (mine and "|cff40e040★|r " or "") .. plan.name .. (plan.when and Gray("  " .. plan.when) or ""))
+    row.Name:SetText("  " .. (mine and STAR or "") .. plan.name .. (plan.when and Gray("  " .. plan.when) or ""))
     row.Count:SetText(#plan.s .. "/" .. (plan.size or RP.SLOTS))
   end)
   view.Plans:Place(6, -28, -6, 230)
@@ -341,9 +344,9 @@ local function Build(panel)
   view.State = W.Text(strip, "GameFontNormalSmall")
   view.State:SetPoint("LEFT", 2, 0)
   local whenLabel = W.Text(strip, "GameFontNormalSmall", L.ROS_WHEN)
-  whenLabel:SetPoint("LEFT", view.State, "RIGHT", 14, 0)
-  view.When = W.EditBox(strip, 110)
-  view.When:SetPoint("LEFT", whenLabel, "RIGHT", 8, 0)
+  whenLabel:SetPoint("LEFT", view.State, "RIGHT", 12, 0)
+  view.When = W.EditBox(strip, 80)
+  view.When:SetPoint("LEFT", whenLabel, "RIGHT", 6, 0)
   view.When:SetMaxLetters(40)
   view.When:SetScript("OnEnterPressed", function(self)
     self:ClearFocus()
@@ -356,7 +359,7 @@ local function Build(panel)
   end)
   W.Tooltip(view.When, L.ROS_WHEN, L.ROS_WHEN_TIP)
   local poolLabel = W.Text(strip, "GameFontNormalSmall", L.ROS_POOL)
-  poolLabel:SetPoint("LEFT", view.When, "RIGHT", 14, 0)
+  poolLabel:SetPoint("LEFT", view.When, "RIGHT", 12, 0)
   -- the pool's text: its own (a draft: the general one until it is published), the general one, another's
   local function PoolText(plan)
     if not plan then return "" end
@@ -383,9 +386,32 @@ local function Build(panel)
       end
     end
     return items
-  end, 150, 240)
-  view.PoolButton:SetPoint("LEFT", poolLabel, "RIGHT", 8, 0)
+  end, 125, 240)
+  view.PoolButton:SetPoint("LEFT", poolLabel, "RIGHT", 6, 0)
   W.Tooltip(view.PoolButton, L.ROS_POOL, L.ROS_POOL_PICK_TIP)
+  -- how the raid's loot goes (the loot system "both": picked per raid; else the guild's loot system)
+  local LOOT_TEXT = { dkp = L.LOOT_PICK_DKP, sr = L.LOOT_PICK_SR, lc = L.LOOT_PICK_LC }
+  local lootLabel = W.Text(strip, "GameFontNormalSmall", L.ROS_LOOT)
+  lootLabel:SetPoint("LEFT", view.PoolButton, "RIGHT", 12, 0)
+  view.LootButton = W.MenuButton(strip, "", function()
+    local plan = view.id and RP.Get(view.id)
+    if not plan then return {} end
+    local items = { { text = L.LOOT_PICK_TITLE, isTitle = true },
+      { text = L.ROS_LOOT_ASK, checked = not plan.loot, onClick = function() view:Change(function(w) w.loot = nil end) end } }
+    for _, key in ipairs({ "dkp", "sr", "lc" }) do
+      items[#items + 1] = { text = LOOT_TEXT[key], checked = plan.loot == key,
+        onClick = function() view:Change(function(w) w.loot = key end) end }
+    end
+    return items
+  end, 125, 240)
+  view.LootButton:SetPoint("LEFT", lootLabel, "RIGHT", 6, 0)
+  W.Tooltip(view.LootButton, L.ROS_LOOT, L.ROS_LOOT_TIP)
+  -- the button's text: the raid's choice, or (another loot system than "both") the guild's, fixed
+  function view.LootText(plan)
+    local system = ns.GameDKP.Config().system
+    if system ~= "both" then return Gray(LOOT_TEXT[system] or system) end
+    return plan and plan.loot and LOOT_TEXT[plan.loot] or L.ROS_LOOT_ASK
+  end
   view.Csv = W.Button(strip, L.EXPORT_BUTTON, function()
     local plan = view.id and RP.Get(view.id)
     if not plan then return end
@@ -409,7 +435,7 @@ local function Build(panel)
       end
       view:Refresh()
     end }, L.ROS_PUBLISH)
-  end, 110, { small = true })
+  end, 100, { small = true })
   view.Publish:SetPoint("RIGHT", view.Csv, "LEFT", -6, 0)
   W.Tooltip(view.Publish, L.ROS_PUBLISH, L.ROS_PUBLISH_TIP)
   view.PoolText = PoolText
@@ -616,6 +642,8 @@ local function Build(panel)
         or ("|cffffd100" .. L.ROS_STATE_DRAFT .. "|r"))
       if not self.When:HasFocus() then self.When:SetText(plan.when or "") end
       self.PoolButton:SetText(self.PoolText(plan))
+      self.LootButton:SetText(self.LootText(plan))
+      self.LootButton:SetEnabled(can and ns.GameDKP.Config().system == "both")
       self.Publish:SetShown(can and not plan.published)
     end
     local raid = plan and self.RaidOf(plan.raid)

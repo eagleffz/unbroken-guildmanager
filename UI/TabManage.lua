@@ -275,8 +275,8 @@ local function Build(panel)
   function view:LayoutLoot(system)
     local n = 0
     for _, button in ipairs(self.LootRows) do
-      -- (DKP + loot council: the council's settings; DKP for bosses is always on there)
-      local shown = button.key == system or (system == "both" and button.key == "lc" and button ~= self.LcPoints)
+      -- (per raid: the soft reserve and loot council settings; DKP for bosses is always on there)
+      local shown = button.key == system or (system == "both" and button.key ~= "dkp" and button ~= self.LcPoints)
       button:SetShown(shown)
       button.Label:SetShown(shown)
       if shown then

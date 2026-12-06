@@ -781,4 +781,6 @@ end
 
 -- (before the communities, 11: a side tab without a button in the bottom row, which the buttons after it
 -- would be anchored to)
-UI.RegisterTab("dkp", 10.5, "TAB_DKP", Build, nil, function() return not (ns.GameSR and ns.GameSR.Enabled()) and ns.GameDKP.Points() end)
+UI.RegisterTab("dkp", 10.5, "TAB_DKP", Build, nil, function()
+  return not (ns.GameSR and ns.GameSR.Enabled() and ns.GameDKP.Config().system ~= "both") and ns.GameDKP.Points()
+end)
