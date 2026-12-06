@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.29.0 (2026-12-06)
+
+- Tabs als Spalte links: Statt der Reihe unten (die nie ganz ins Fenster passte) stehen die Tabs jetzt untereinander links im Fenster. Der aktive Tab ist gold markiert, Tabs mit Neuigkeiten pulsieren.
+- Optionen → Allgemein: „Tabs als Spalte links“ ist standardmäßig an. Ausgeschaltet kommt die Reihe unten zurück.
+
 ## 1.28.0 (2026-12-06)
 
 - Lootsystem „DKP + Loot Council“ heißt jetzt „Pro Raid“ und kann zusätzlich Soft Reserve: Jeder Raid wird per DKP, Soft Reserve oder Loot Council verteilt. Alle drei Tabs sind sichtbar; Bosse und Boni geben immer DKP.

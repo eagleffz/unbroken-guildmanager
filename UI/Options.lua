@@ -239,9 +239,16 @@ local function BuildGeneral(panel)
   scaleTip:EnableMouse(true)
   W.Tooltip(scaleTip, L.OPTIONS_SCALE, L.OPTIONS_SCALE_TIP)
 
+  -- the tabs as a column on the left (UI/Main.lua), else the row at the bottom
+  panel.TabsLeft = Check(panel, L.OPTIONS_TABS_LEFT, function(self)
+    ns.Settings().tabsLeft = Off(self)
+    UI.RelayoutTabs()
+  end)
+  panel.TabsLeft:SetPoint("TOPLEFT", scaleLabel, "BOTTOMLEFT", -4, -18)
+
   -- a guild member reaches the top level (Game/Ding.lua): the banner
   panel.Ding = Check(panel, L.OPTIONS_DING, function(self) ns.Settings().ding60 = Off(self) end)
-  panel.Ding:SetPoint("TOPLEFT", scaleLabel, "BOTTOMLEFT", -4, -18)
+  panel.Ding:SetPoint("TOPLEFT", panel.TabsLeft, "BOTTOMLEFT", 0, -4)
 
   -- someone from the guild's blacklist shows up (Game/Blacklist.lua): chat line and sound
   panel.BlacklistAlert = Check(panel, L.OPTIONS_BLACKLIST_ALERT, function(self) ns.Settings().blacklistAlert = Off(self) end)
@@ -299,6 +306,7 @@ local function BuildGeneral(panel)
     self.Start:SetText(StartText(ns.Settings().startTab))
     self.Scale:Set(UI.Scale())
     self.ScaleValue:SetText(Percent(UI.Scale()))
+    self.TabsLeft:SetChecked(ns.Settings().tabsLeft ~= false)
     self.Ding:SetChecked(ns.Settings().ding60 ~= false)
     self.Away:SetText(UI.AwayModeText(ns.Away.Mode(ns.Settings())))
     self.BlacklistAlert:SetChecked(ns.Settings().blacklistAlert ~= false)

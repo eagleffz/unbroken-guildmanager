@@ -919,6 +919,7 @@ ns.LocaleTables.enUS = {
   MEMBER_FORGET_PROFS = "Discard professions and read anew",
   MEMBER_FORGOT_PROFS = "Discarded what Guildmanager knew of %s's professions. The next scan reads them anew.",
   DING_TEXT = "has reached the highest level",
+  OPTIONS_TABS_LEFT = "Tabs as a column on the left (instead of the row at the bottom)",
   OPTIONS_DING = "Banner when a guild member reaches level 60",
   OPTIONS_AWAY = "After logging in",
   OPTIONS_AWAY_TIP = "What happened while you were away: who joined, left or changed rank, level 60s, epic drops and the bank's movements since you last logged out. Shown once other Guildmanager users have shared what they saw, half a minute to two minutes after logging in, and only when something happened. /ugm away opens the window at any time, /ugm away test shows the last 48 hours.",

@@ -35,6 +35,79 @@ local lastTab -- this session's; the first opening after a login or reload goes 
 local noGuild, forcedCommunities -- without a guild only the communities (UpdateGuildState)
 local bankMode, tabBeforeBank    -- shown at the guild banker without Blizzard's window (UI.ShowAtBank)
 
+-- The tabs as a column on the left of the window (ns.Settings().tabsLeft, on unless switched off in the
+-- options): the bottom row never had room for all of them. Each guild tab gets a button here (tab.nav)
+-- beside its bottom tab (tab.button); LayoutTabs shows the one or the other.
+local NAV_W, NAV_H = 132, 22
+
+local function TabsLeft()
+  return ns.Settings().tabsLeft ~= false
+end
+
+local function NavButton(parent, text, onClick)
+  local button = ns.CreateFrame("Button", nil, parent)
+  button:SetHeight(NAV_H)
+  button:RegisterForClicks("LeftButtonUp")
+  button.Bg = button:CreateTexture(nil, "BACKGROUND")
+  button.Bg:SetAllPoints()
+  button.Bg:SetColorTexture(1, 1, 1, 0.03)
+  button.Selected = button:CreateTexture(nil, "BORDER")
+  button.Selected:SetAllPoints()
+  button.Selected:SetColorTexture(W.GOLD[1], W.GOLD[2], W.GOLD[3], 0.22)
+  button.Selected:Hide()
+  button.Bar = button:CreateTexture(nil, "ARTWORK")
+  button.Bar:SetPoint("TOPLEFT")
+  button.Bar:SetPoint("BOTTOMLEFT")
+  button.Bar:SetWidth(3)
+  button.Bar:SetColorTexture(W.GOLD[1], W.GOLD[2], W.GOLD[3], 1)
+  button.Bar:Hide()
+  -- a tab with something new (UI.SetTabFlash): a pulsing glow
+  button.Flash = button:CreateTexture(nil, "BORDER")
+  button.Flash:SetAllPoints()
+  button.Flash:SetColorTexture(1, 0.82, 0, 0.25)
+  button.Flash:Hide()
+  local highlight = button:CreateTexture(nil, "HIGHLIGHT")
+  highlight:SetAllPoints()
+  highlight:SetColorTexture(1, 1, 1, 0.08)
+  button.Text = W.Text(button, "GameFontNormalSmall", text)
+  button.Text:SetPoint("LEFT", 10, 0)
+  button.Text:SetPoint("RIGHT", -4, 0)
+  button.Text:SetJustifyH("LEFT")
+  button.Text:SetWordWrap(false)
+  button:SetScript("OnClick", onClick)
+  local pulse = ns.CreateFrame("Frame", nil, button)
+  pulse.elapsed = 0
+  pulse:SetScript("OnUpdate", function(self, elapsed)
+    self.elapsed = (self.elapsed + (elapsed or 0)) % 1.6
+    button.Flash:SetAlpha(0.3 + 0.7 * math.abs(math.sin(self.elapsed / 1.6 * math.pi)))
+  end)
+  pulse:SetScript("OnShow", function() button.Flash:Show() end)
+  pulse:SetScript("OnHide", function() button.Flash:Hide() end)
+  pulse:Hide()
+  button.Pulse = pulse
+  return button
+end
+
+-- the column's buttons: the tab shown is marked
+local function MarkNav()
+  for _, tab in ipairs(tabs) do
+    local nav = tab.nav
+    if nav then
+      local on = tab == current
+      nav.Selected:SetShown(on)
+      nav.Bar:SetShown(on)
+      nav.Text:SetFontObject(on and "GameFontHighlightSmall" or "GameFontNormalSmall")
+    end
+  end
+end
+
+-- the button that stands for a tab now: its button in the column, else its bottom tab
+local function TabButton(tab)
+  if not tab then return nil end
+  if tab.nav and tab.nav:IsShown() then return tab.nav end
+  return tab.button
+end
+
 local page    -- a page shown instead of a tab (UI.ShowPage); kept while the window is closed, so
               -- opening it again in this session comes back to the page
 
@@ -537,6 +610,12 @@ local function Build()
   frame.Version:SetScript("OnLeave", function() GameTooltip:Hide() end)
   UI.UpdateVersion()
 
+  -- the tabs' column on the left (TabsLeft)
+  frame.Nav = ns.CreateFrame("Frame", nil, frame)
+  frame.Nav:SetPoint("TOPLEFT", 12, -30)
+  frame.Nav:SetPoint("BOTTOMLEFT", 12, 12)
+  frame.Nav:SetWidth(NAV_W)
+
   local buttons = 0
   for _, tab in ipairs(tabs) do
     tab.panel = ns.CreateFrame("Frame", nil, frame.Content)
@@ -548,6 +627,11 @@ local function Build()
       tab.button = W.Tab(frame, buttons, ns.L[tab.label], function() UI.SelectTab(tab.key) end)
       UI.OptionalAction(tab.button, function()
         if bankMode then return nil end -- no Blizzard window to pick the guild in
+        return UI.Action.SelectGuild(function() UI.SelectTab(tab.key) end)
+      end)
+      tab.nav = NavButton(frame.Nav, ns.L[tab.label], function() UI.SelectTab(tab.key) end)
+      UI.OptionalAction(tab.nav, function()
+        if bankMode then return nil end
         return UI.Action.SelectGuild(function() UI.SelectTab(tab.key) end)
       end)
     end
@@ -706,6 +790,7 @@ function UI.SelectTab(key)
     if #history > 20 then table.remove(history, 1) end
   end
   current = tab
+  MarkNav()
   if frame.BackButton then frame.BackButton:SetEnabled(#history > 0) end
   if not tab.side then UI.lastGuildTab = key end
   if frame.GuildTab then frame.GuildTab:SetChecked(not tab.side) end
@@ -764,6 +849,7 @@ function UI.SetTabFlash(key, on)
   on = on and true or nil
   UI.tabFlash[key] = on
   local tab = byKey[key]
+  if tab and tab.nav then tab.nav.Pulse:SetShown(on == true) end
   local button = tab and tab.button
   if not button then return end
   if on and not rawget(button, "guildyGlow") then
@@ -810,13 +896,39 @@ local function LayoutTabs()
   else
     frame.CommunitiesTab:SetPoint("TOPLEFT", frame.GuildTab, "BOTTOMLEFT", 0, -8)
   end
-  -- bottom row: hidden without a guild; the shown ones side by side (tabs for some ranks or one loot
-  -- system only leave no gap)
+  -- the column on the left (TabsLeft): the shown tabs one below the other, the view right of it; the
+  -- bottom row then stays hidden
+  local left = TabsLeft() and not noGuild
+  frame.Nav:SetShown(left)
+  frame.Content:ClearAllPoints()
+  frame.Content:SetPoint("TOPLEFT", left and (12 + NAV_W + 8) or 12, -30)
+  frame.Content:SetPoint("BOTTOMRIGHT", -10, 12)
+  local above
+  for _, tab in ipairs(tabs) do
+    local nav = tab.nav
+    if nav then
+      local shown = left and TabVisible(tab)
+      nav:SetShown(shown)
+      if shown then
+        nav:ClearAllPoints()
+        if above then
+          nav:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -2)
+        else
+          nav:SetPoint("TOPLEFT", frame.Nav, "TOPLEFT", 0, -4)
+        end
+        nav:SetPoint("RIGHT", frame.Nav, "RIGHT", 0, 0)
+        above = nav
+      end
+    end
+  end
+  MarkNav()
+  -- bottom row: hidden without a guild or with the column; the shown ones side by side (tabs for some
+  -- ranks or one loot system only leave no gap)
   local previous
   for _, tab in ipairs(tabs) do
     local button = tab.button
     if button then
-      local shown = not noGuild and TabVisible(tab)
+      local shown = not noGuild and not left and TabVisible(tab)
       button:SetShown(shown)
       if shown then
         button:ClearAllPoints()
@@ -895,6 +1007,7 @@ end
 -- the chat's input line above (seen 2026-11-24). Set whenever the window opens, for the tabs shown then.
 local function LinkTabsForGamepad()
   if not (frame and ns.Pad.Active()) then return end
+  if TabsLeft() then return end -- (the column: the game's own up and down)
   local buttons = {}
   for _, tab in ipairs(tabs) do buttons[#buttons + 1] = tab.button end
   ns.Pad.Row(buttons)
@@ -907,11 +1020,13 @@ end
 local function LinkUpForGamepad(view)
   if not (frame and ns.Pad.Active()) then return end
   local entry = view and (rawget(view, "GamepadEntry") or rawget(view, "Input"))
-  for _, tab in ipairs(tabs) do
-    if tab.button then ns.Pad.Jump(tab.button, "UP", entry) end
+  if not TabsLeft() then
+    for _, tab in ipairs(tabs) do
+      if tab.button then ns.Pad.Jump(tab.button, "UP", entry) end
+    end
   end
   local tab = current
-  local button = tab and (tab.button or (tab.key == "communities" and frame.CommunitiesTab))
+  local button = tab and (TabButton(tab) or (tab.key == "communities" and frame.CommunitiesTab))
   if entry then ns.Pad.Jump(entry, "DOWN", button) end
 end
 UI.LinkUpForGamepad = LinkUpForGamepad
@@ -930,7 +1045,7 @@ UI.RefreshGamepad = RefreshGamepad
 local function FocusGamepad()
   if blizzardMode or not (frame and frame:IsShown()) then return end
   local tab = current
-  local button = tab and (tab.button or (tab.key == "communities" and frame.CommunitiesTab))
+  local button = tab and (TabButton(tab) or (tab.key == "communities" and frame.CommunitiesTab))
   if button and button:IsShown() then ns.Pad.Target(Host(), button) end
 end
 UI.FocusGamepad = FocusGamepad
@@ -1260,4 +1375,11 @@ function UI.FilterMembers(filter)
   UI.SelectTab("members")
   local tab = byKey.members
   if tab and tab.view and tab.view.SetFilter then tab.view:SetFilter(filter) end
+end
+
+-- The tabs on the left or at the bottom again (the options' switch, ns.Settings().tabsLeft)
+function UI.RelayoutTabs()
+  if not frame then return end
+  LayoutTabs()
+  LinkTabsForGamepad()
 end

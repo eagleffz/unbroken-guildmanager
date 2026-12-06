@@ -918,6 +918,7 @@ ns.LocaleTables.deDE = {
   MEMBER_FORGET_PROFS = "Berufe verwerfen und neu lesen",
   MEMBER_FORGOT_PROFS = "Guildmanagers Wissen über die Berufe von %s ist verworfen. Der nächste Scan liest sie neu.",
   DING_TEXT = "hat die höchste Stufe erreicht",
+  OPTIONS_TABS_LEFT = "Tabs als Spalte links (statt der Reihe unten)",
   OPTIONS_DING = "Banner, wenn ein Gildenmitglied Stufe 60 erreicht",
   OPTIONS_AWAY = "Nach dem Einloggen",
   OPTIONS_AWAY_TIP = "Was passiert ist, während du weg warst: wer beigetreten ist, gegangen ist oder den Rang gewechselt hat, Level 60, epische Beute und die Bewegungen der Bank seit deinem letzten Logout. Kommt, sobald andere Guildmanager-Nutzer geteilt haben, was sie gesehen haben, eine halbe bis zwei Minuten nach dem Einloggen, und nur wenn etwas passiert ist. /ugm away öffnet das Fenster jederzeit, /ugm away test zeigt die letzten 48 Stunden.",
