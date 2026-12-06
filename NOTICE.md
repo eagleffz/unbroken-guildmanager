@@ -62,3 +62,17 @@ handler, luacheck fixes. New files `Core/News.lua`, `Game/News.lua`, `Core/FameS
 `UI/TabInfo.lua`, `UI/TabOverview.lua`, `UI/Widgets.lua`, `Locales/*.lua`. Not taken over: the date order
 option, the Class column and the event sign-up order and roles of 1.25.0 (Unbroken Guildmanager has its
 own event roles).
+
+## 2026-12-06 · version 1.18.0
+
+Upstream changes of Guildy 1.26.0 and 1.27.0 by Conoar taken over (renamed as above): own notes on
+members kept only on this computer, the summary of what happened while the player was away, the tab the
+window opens on, crowns before the guild master's and officers' names, copying the bank ledger as a
+table, since when an item lies in the bank, the throttle message reported only after repeated asks.
+New files `Core/MyNotes.lua`, `Core/Away.lua`, `Game/Away.lua`, `UI/Away.lua`; changed `Core/Asks.lua`,
+`Core/Bank.lua`, `Core/Init.lua`, `Core/News.lua`, `Core/Runtime.lua`, `Core/Search.lua`,
+`Game/Roster.lua`, `Game/Sync.lua`, `UI/BankContents.lua`, `UI/CharacterPage.lua`, `UI/Main.lua`,
+`UI/Options.lua`, `UI/Popups.lua`, `UI/TabBank.lua`, `UI/TabChat.lua`, `UI/TabInfo.lua`,
+`UI/TabMembers.lua`, `Locales/*.lua`, `UnbrokenGuildmanager.toc`. Dates in the new code are written
+day.month.year, as everywhere in Unbroken Guildmanager. Not taken over: the main set by hand of 1.27.0
+(`Core/Family.lua`, `Game/Activity.lua`; Unbroken Guildmanager has its own shared main and twink links).

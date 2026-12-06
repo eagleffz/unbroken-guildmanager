@@ -57,6 +57,7 @@ local HANDLERS = {
     ns.GameStats.Start()
     ns.GameDing.Start()
     ns.GameEvents.Start()
+    ns.GameAway.Start()
     C_Timer.After(9, function() ns.SafeCall(ns.GameGear.Start) end)
     -- items, stats and the index of the guild upgrades in before the character page is opened
     C_Timer.After(ns.GameGear.WARM_DELAY, function() ns.SafeCall(ns.GameGear.WarmUp) end)
@@ -358,6 +359,10 @@ SlashCmdList.UNBROKENGM = function(msg)
     for _, line in ipairs(ns.GameEvents.Debug()) do ns.Print(line) end
   elseif msg == "ding" then
     ns.GameDing.Test()
+  elseif msg == "away test" then
+    ns.GameAway.Report("test")
+  elseif msg == "away" then
+    ns.GameAway.Report("open")
   elseif msg == "activity" then
     ns.Print(ns.GameActivity.Report())
   elseif msg == "statmouse" then

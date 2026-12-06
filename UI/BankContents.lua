@@ -21,6 +21,19 @@ local function ItemName(e)
   return type(name) == "string" and name or e.nm or e.i or "?"
 end
 
+-- Since when an item lies in its slot (Bank.Since) as a line: the date, how long ago and who put it there
+-- when the log says so; "or longer" when it lay there at the tab's first reading
+local function SinceText(ts, how, who)
+  if not ts then return nil end
+  local L = ns.L
+  local date = rawget(_G, "date") or os.date
+  local day, ago = date("%d.%m.%Y", ts), UI.Bank.Ago(ts)
+  if how == "log" then return L.BANK_SINCE_LOG:format(day, ago, UI.Bank.Who(who)) end
+  if how == "least" then return L.BANK_SINCE_LEAST:format(day, ago) end
+  return L.BANK_SINCE_SEEN:format(day, ago)
+end
+UI.BankSinceText = SinceText
+
 -- The game's grid of one tab: 14 columns of 7 slots in pairs of columns, slot 1 top left, the slots
 -- running down the columns. onPick(slot entry) on a click on a filled slot.
 local function SlotGrid(parent, onPick)
@@ -51,10 +64,15 @@ local function SlotGrid(parent, onPick)
     button.Count = button:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
     button.Count:SetPoint("BOTTOMRIGHT", -2, 2)
     button:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+    button.slot = slot
     button:SetScript("OnEnter", function(self)
       if not (self.item and self.item.i) then return end
       GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-      if pcall(GameTooltip.SetHyperlink, GameTooltip, self.item.i) then GameTooltip:Show() end
+      if pcall(GameTooltip.SetHyperlink, GameTooltip, self.item.i) then
+        local since = grid.bank and SinceText(B.Since(grid.bank, grid.tab, self.slot))
+        if since then GameTooltip:AddLine(since, 0.6, 0.6, 0.6, true) end
+        GameTooltip:Show()
+      end
     end)
     button:SetScript("OnLeave", function() GameTooltip:Hide() end)
     button:SetScript("OnClick", function(self)
@@ -108,8 +126,10 @@ local function SlotGrid(parent, onPick)
   end
 
   -- slots: the tab's { [slot] = entry }; hit(key): whether the search found it (nil: no search);
-  -- picked: the item key whose slots get the gold edge
-  function grid:Fill(slots, hit, picked)
+  -- picked: the item key whose slots get the gold edge; bank, tab: whose slots they are (the tooltip's
+  -- "in this slot since")
+  function grid:Fill(slots, hit, picked, bank, tab)
+    self.bank, self.tab = bank, tab
     for slot, button in ipairs(self.Buttons) do
       local s = slots and slots[slot]
       button.item = s
@@ -370,7 +390,7 @@ function UI.BankContents(parent, view)
           for _, e in ipairs(list) do found[e.key] = true end
           hit = function(key) return found[key] == true end
         end
-        self.Grid:Fill(bank.tabs[shown].slots, hit, view.pickItem)
+        self.Grid:Fill(bank.tabs[shown].slots, hit, view.pickItem, bank, shown)
       end
       return
     end
@@ -486,6 +506,12 @@ function UI.BankContents(parent, view)
     local sum = L.BANK_WHERE_SUM:format(total, stacks)
     local each = ctx.prices and ns.Prices.Get(ctx.prices, sample)
     if each then sum = sum .. GREY .. "  ·  " .. L.BANK_COL_VALUE .. "|r  " .. H.Money(each * total) end
+    -- how long the oldest of its stacks lies in the bank (the slots' tooltips say it for each)
+    local oldest, how = B.OldestOf(bank, key)
+    if oldest then
+      local day = (rawget(_G, "date") or os.date)("%d.%m.%Y", oldest)
+      sum = sum .. GREY .. "  ·  " .. (how == "least" and L.BANK_OLDEST_LEAST or L.BANK_OLDEST):format(day) .. "|r"
+    end
     self.Sum:SetText(sum)
     local shown = tabs[1].index
     for _, t in ipairs(tabs) do
@@ -507,7 +533,7 @@ function UI.BankContents(parent, view)
     self.Grid:Place(size)
     self.Grid:ClearAllPoints()
     self.Grid:SetPoint("TOP", self, "TOP", 0, -top - 4)
-    self.Grid:Fill(bank.tabs[shown].slots, nil, key)
+    self.Grid:Fill(bank.tabs[shown].slots, nil, key, bank, shown)
   end
   widgets.where = where
 

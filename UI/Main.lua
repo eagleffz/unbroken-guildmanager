@@ -31,7 +31,7 @@ local placingHost  -- UnbrokenGM itself is moving Blizzard's window (its hooks i
 local hostGeometry -- Blizzard's window's anchors and size before UnbrokenGM moved it
 local returnTab    -- side tab on Blizzard's own window back to UnbrokenGM (UI.ShowBlizzard)
 local lockdownTold -- the hint for Blizzard's window in battlegrounds was printed (HookHost)
-local lastTab -- session only, on purpose not in UnbrokenGMDB
+local lastTab -- this session's; the first opening after a login or reload goes to UI.StartTab()
 local noGuild, forcedCommunities -- without a guild only the communities (UpdateGuildState)
 local bankMode, tabBeforeBank    -- shown at the guild banker without Blizzard's window (UI.ShowAtBank)
 
@@ -54,6 +54,43 @@ function UI.RegisterTab(key, order, label, builder, side, visible)
   tabs[#tabs + 1] = tab
   byKey[key] = tab
   table.sort(tabs, function(a, b) return a.order < b.order end)
+end
+
+-- The tab the first opening after a login or reload shows (settings.startTab, Options, General): a tab's
+-- key, or "last" for the tab the window was left on, also in an earlier session (settings.leftTab, kept
+-- only while "last" is chosen; settings.lastTab of older versions is dropped by Core/Store.lua).
+-- Chat when nothing (else that exists) is chosen. Opening the window again in a session comes back to
+-- where it was left, whatever is chosen.
+function UI.StartTab()
+  local settings = ns.Settings()
+  local key = settings.startTab
+  if key == "last" then key = settings.leftTab end
+  local tab = type(key) == "string" and byKey[key]
+  return (tab and not tab.side) and key or "chat"
+end
+
+-- Selects tab key: at once while the window is shown, else UnbrokenGM opens on it with the next J (the window
+-- after a login, UI/Away.lua: Blizzard's guild window cannot be opened from addon code)
+function UI.SelectTabLater(key)
+  if not byKey[key] then return end
+  if frame and frame:IsVisible() then
+    UI.SelectTab(key)
+    return
+  end
+  if page then
+    page:Hide()
+    page = nil
+  end
+  lastTab = key
+end
+
+-- The tabs of the bottom row in their order: { key, label } (label: the key of the name)
+function UI.GuildTabs()
+  local list = {}
+  for _, tab in ipairs(tabs) do
+    if not tab.side then list[#list + 1] = { key = tab.key, label = tab.label } end
+  end
+  return list
 end
 
 -- Blizzard's guild window, UnbrokenGM's host (load on demand: nil until the player opened it once)
@@ -661,7 +698,8 @@ function UI.SelectTab(key)
   if not tab.side then UI.lastGuildTab = key end
   if frame.GuildTab then frame.GuildTab:SetChecked(not tab.side) end
   if frame.CommunitiesTab then frame.CommunitiesTab:SetChecked(key == "communities") end
-  lastTab = key -- opening the window again in this session comes back here; a login or reload starts on chat
+  lastTab = key -- opening the window again in this session comes back here; a login or reload: UI.StartTab
+  if not tab.side and not bankMode and ns.Settings().startTab == "last" then ns.Settings().leftTab = key end
   ns.Perf.Mark("tab " .. tostring(key) .. ": panel shown")
   tab.panel:Show()
   -- a side tab (communities) leaves no bottom tab selected
@@ -955,7 +993,7 @@ local function Open()
     if page.Render then ns.SafeCall(page.Render, page) end
     return
   end
-  UI.SelectTab(byKey[lastTab] and lastTab or "chat")
+  UI.SelectTab(byKey[lastTab] and lastTab or UI.StartTab())
 end
 
 -- Hooks Blizzard's window once it exists (Blizzard_Communities loads on demand)
@@ -1157,7 +1195,7 @@ function UI.FlushRefresh()
   syncTimer = nil
   if pending then Refresh(pending.event) end
 end
-for _, event in ipairs({ "ROSTER", "PROFS", "CHAT", "INFO", "HARVEST", "STATS", "USERS", "FAMILY", "PROFILE", "GUILD", "COMMUNITY", "BANK", "BLACKLIST", "NEWS", "EVENTS", "NAMES", "FAME" }) do
+for _, event in ipairs({ "ROSTER", "PROFS", "CHAT", "INFO", "HARVEST", "STATS", "USERS", "FAMILY", "PROFILE", "GUILD", "COMMUNITY", "BANK", "BLACKLIST", "NEWS", "EVENTS", "NAMES", "FAME", "MYNOTE" }) do
   if SYNC_EVENTS[event] then
     ns.On(event, function(...)
       if ns.Sync and ns.Sync.receiving then RefreshLater(event) else Refresh(event, ...) end

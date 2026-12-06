@@ -28,12 +28,17 @@ local function EventLines()
       end
       local ago = ns.Census.DaysOffline(years, months, days, hours)
       local m = { online = false, daysOffline = ago }
+      -- p1: who did it, p2: to whom (invite, remove, promote, demote), rank: the new rank (Core/Away.lua)
       lines[#lines + 1] = { kind = kind, text = text, when = ago and ns.Roster.LastOnlineText(m) or "",
-        at = ago and math.floor(ns.Now() - ago * 86400) or 0 }
+        at = ago and math.floor(ns.Now() - ago * 86400) or 0,
+        p1 = player1 and ns.Names.Normalize(player1) or nil, p2 = player2 and ns.Names.Normalize(player2) or nil,
+        rank = rank }
     end
   end
   return lines
 end
+
+UI.EventLines = EventLines -- (the summary after a login, Game/Away.lua)
 
 -- The mark before a log line, drawn from two small bars (the game font has no arrows): + joined,
 -- > invited, ^ promoted, v demoted, - left, x removed. Each shape: the two bars as
@@ -79,6 +84,7 @@ local function Mark(row)
   end
   return mark
 end
+UI.LogMark = Mark -- (the window after a login, UI/Away.lua)
 
 -- The news rows ----------------------------------------------------------------------------------------------
 
@@ -97,6 +103,8 @@ local function QualityColor(q)
   local hex = QualityHex(q)
   return tonumber(hex:sub(1, 2), 16) / 255, tonumber(hex:sub(3, 4), 16) / 255, tonumber(hex:sub(5, 6), 16) / 255
 end
+
+UI.QualityHex, UI.QualityColor = QualityHex, QualityColor
 
 -- A member's name in class color, made up in pictures (Core/Anon.lua)
 local function NameText(name)
@@ -152,6 +160,10 @@ local function RowText(row)
   if row.row == "block" then return BlockText(row) end
   if row.row == "seen" then return SeenText(row.w) end
   if row.row == "hint" then return "|cff808080" .. L.NEWS_HINT .. "|r" end
+  if row.row == "since" then
+    local ago = ns.Roster.LastOnlineText({ online = false, daysOffline = math.max(0, ns.Now() - row.at) / 86400 })
+    return "|cff6fc3ff" .. L.AWAY_DIVIDER:format(ago) .. "|r"
+  end
   if row.row == "log" then return row.line.text end
   if e.k == "loot" then
     local text = L.NEWS_LOOTED:format(NameText(e.p), ItemText(e))
@@ -452,7 +464,8 @@ local function Build(panel)
     local e = item.e
     local loot = e and e.k == "loot"
     row.Text:ClearAllPoints()
-    row.Text:SetPoint("LEFT", (item.row == "day" or item.row == "block" or item.row == "seen" or item.row == "hint")
+    row.Text:SetPoint("LEFT", (item.row == "day" or item.row == "block" or item.row == "seen" or item.row == "hint"
+      or item.row == "since")
       and 6 + indent or 24 + indent, 0)
     row.Text:SetPoint("RIGHT", -52, 0)
     row.Text:SetText(RowText(item))
@@ -543,7 +556,10 @@ local function Build(panel)
     self.Log:SetPoint("BOTTOMRIGHT", -28, 8)
     self.LogEmpty:ClearAllPoints()
     self.LogEmpty:SetPoint("TOPLEFT", 14, top - 6)
-    local rows = ns.News.Feed(entries, lines, self.newsFilter, DayOf)
+    -- a line where what is new since the last visit ends (Core/Away.lua)
+    local since = ns.Chat.SeenMark()
+    if not (type(since) == "number" and ns.Now() - since >= ns.Away.SHORTEST) then since = nil end
+    local rows = ns.News.Feed(entries, lines, self.newsFilter, DayOf, since)
     -- without any news yet, one line says where it comes from (the guild log alone must not look broken)
     if #entries == 0 and self.newsFilter ~= "guild" and (#rows > 0 or self.newsFilter == "all") then
       table.insert(rows, 1, { row = "hint" })

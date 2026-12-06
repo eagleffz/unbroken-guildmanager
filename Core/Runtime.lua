@@ -140,15 +140,20 @@ function ns.NoteAsk(name)
 end
 
 -- UI_ERROR_MESSAGE: the server's throttle message, reported to the error handler (BugGrabber shows it)
--- when UnbrokenGM had just asked for something
+-- when UnbrokenGM had asked for the same thing more than once just before (Core/Asks.lua). A message right
+-- after a single request of UnbrokenGM's is only remembered for /ugm sync (ns.lastThrottle): it may be
+-- anyone's.
 function ns.OnUiError(_, message)
   if ns.AnySecret(message) or type(message) ~= "string" or not ns.asks then return end
   local throttle = rawget(_G, "ERR_GENERIC_THROTTLE")
   if type(throttle) ~= "string" or message ~= throttle then return end
-  local report = ns.Asks.Blame(ns.asks, GetTime(), message)
+  local text, fault = ns.Asks.Blame(ns.asks, GetTime(), message)
+  if not text then return end
+  ns.lastThrottle = text
+  if not fault then return end
   local getHandler = rawget(_G, "geterrorhandler")
-  local handler = report and getHandler and getHandler()
-  if handler then pcall(handler, report) end
+  local handler = getHandler and getHandler()
+  if handler then pcall(handler, text) end
 end
 
 -- Internal events: "ROSTER" (roster changed), "PROFS" (profession data changed), "CHAT" (new chat line),

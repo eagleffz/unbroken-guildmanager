@@ -341,7 +341,8 @@ end
 -- dayOf(at) -> a value that is equal for the same day (the UI's local date).
 --   { row = "day", day, at } | { row = "entry", e } | { row = "block", z, first, last, q4, q5, mounts }
 --   | { row = "item", e } | { row = "seen", w } | { row = "log", line }
-function News.Feed(entries, logLines, filter, dayOf)
+-- since (optional): a { row = "since", at = since } line after the rows newer than it.
+function News.Feed(entries, logLines, filter, dayOf, since)
   filter = filter or "all"
   local units, loot = {}, {}
   for _, entry in ipairs(entries) do
@@ -360,9 +361,14 @@ function News.Feed(entries, logLines, filter, dayOf)
     if a.at ~= b.at then return a.at > b.at end
     return a.order < b.order
   end)
-  local rows, day = {}, nil
+  local rows, day, marked = {}, nil, since == nil
   for _, unit in ipairs(units) do
     if filter == "all" or unit.kind == filter then
+      -- since: where what is new since then ends (only after something new)
+      if not marked and unit.at < since then
+        marked = true
+        if #rows > 0 then rows[#rows + 1] = { row = "since", at = since } end
+      end
       local d = dayOf(unit.at)
       if d ~= day then
         day = d

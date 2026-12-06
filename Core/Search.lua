@@ -94,7 +94,7 @@ function Search.Members(members, filter, query, profsOf)
     end
     if keep and q ~= "" then
       keep = Contains(m.name, q) or Contains(m.zone, q) or Contains(m.note, q) or Contains(m.rank, q)
-        or Contains(m.officerNote, q)
+        or Contains(m.officerNote, q) or Contains(m.myNote, q)
     end
     if keep then out[#out + 1] = m end
   end

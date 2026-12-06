@@ -11,6 +11,7 @@ Roster.version = 0
 
 local members, byKey, byGuid = {}, {}, {}
 local joined = {} -- nameKey -> days ago (from the event log)
+local officerRanks = {} -- rank index -> officer or not, until the next scan (Roster.IsOfficerRank)
 local pending = false
 local lastRequest = 0
 local emptyRetries = 0 -- requests again after an empty roster while in a guild
@@ -297,6 +298,7 @@ function Roster.Scan()
   end
   lap("scan roster:", "notes")
   -- every scan, changed or not: the days members were seen online go by the date too (Game/Activity.lua)
+  officerRanks = {} -- rank rights may have changed (Guild Control)
   ns.Fire("ROSTER_SCAN")
   if not joinsChanged and Unchanged(before[1], members) then
     -- the same as before: the old members stay (what the tabs noted on them included), nothing redraws
@@ -367,14 +369,26 @@ end
 -- Whether a member holds an officer rank: the rank's flags allow reading officer chat (flag 3 of
 -- C_GuildInfo.GuildControlGetRankFlags, rank order = rank index + 1). Where the game gives no flags, the
 -- guild master and the rank below count. Decides who may remove names from the blacklist (Game/Blacklist.lua).
-function Roster.IsOfficer(name)
-  local m = Roster.Find(name)
-  local rank = m and tonumber(m.rankIndex)
-  if not rank then return false end
+local function OfficerRank(rank)
   local getFlags = C_GuildInfo and C_GuildInfo.GuildControlGetRankFlags
   local flags = ns.Try(getFlags, rank + 1)
   if type(flags) == "table" and type(flags[3]) == "boolean" then return flags[3] end
   return rank <= 1
+end
+
+function Roster.IsOfficer(name)
+  local m = Roster.Find(name)
+  local rank = m and tonumber(m.rankIndex)
+  return rank ~= nil and OfficerRank(rank)
+end
+
+-- The same for a rank index, for the marks before names (UI.RankMark): kept per rank until the next
+-- roster scan, since the lists ask for every row. Rights (who may remove, publish) ask Roster.IsOfficer.
+function Roster.IsOfficerRank(rankIndex)
+  local rank = tonumber(rankIndex)
+  if not rank then return false end
+  if officerRanks[rank] == nil then officerRanks[rank] = OfficerRank(rank) end
+  return officerRanks[rank]
 end
 
 -- The guild's message of the day. C_GuildInfo.GetMOTD is protected on Forever (ADDON_ACTION_BLOCKED

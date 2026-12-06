@@ -219,6 +219,20 @@ function Bank.Apply(bank, reading)
       if tab.text ~= nil and known.text ~= tab.text then known.text, changed = tab.text, true end
       if tab.slots then
         if not known.slots or not SameSlots(known.slots, tab.slots) then changed = true end
+        -- since when each item lies in its slot, as far as the readings tell (Bank.Since): kept while
+        -- the same item stays there, else the time of this reading. f: it was there at the tab's first
+        -- reading, so it may lie there longer. Kept here only, never shared (Bank.PackSlots).
+        local old = known.slots
+        for slot, s in pairs(tab.slots) do
+          local was = old and old[slot]
+          local same = was and Bank.ItemKey(was) == Bank.ItemKey(s)
+          if same and was.s then
+            s.s, s.f = was.s, was.f
+          else
+            -- (the same item in a slot read before this was kept: there longer, too)
+            s.s, s.f = at, (old == nil or same) or nil
+          end
+        end
         known.slots = tab.slots
         known.at = at
       end
@@ -444,6 +458,44 @@ function Bank.Ledger(bank, filter)
     return x.index > y.index
   end)
   return rows
+end
+
+-- Ledger rows (Bank.Ledger) as a table to paste into a spreadsheet: one line per entry, the cells split
+-- by tabs (Excel, LibreOffice and Google Sheets split pasted text at tabs, whatever the language), the
+-- headings first, oldest entry last as in the ledger. Gaps are left out. The gold is in gold with four
+-- decimals, the counts and the gold signed by what they did to the bank (in +, out -, moved unsigned).
+-- t = { heads = { when, who, action, item, count, gold, tab }, when = fn(ts), verb = fn(kind),
+--       tab = fn(index), guild = text for entries without a name, decimal = mark ("." or ","),
+--       item = fn(entry) -> the item's name or nil (optional; else the name read with it, else its id) }
+local function Cell(value)
+  return (tostring(value or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("[\t\r\n]", " "))
+end
+local TAB, LINE = "\t", "\n"
+
+function Bank.Export(rows, t)
+  local lines = { table.concat({ Cell(t.heads[1]), Cell(t.heads[2]), Cell(t.heads[3]), Cell(t.heads[4]),
+    Cell(t.heads[5]), Cell(t.heads[6]), Cell(t.heads[7]) }, TAB) }
+  for _, row in ipairs(rows) do
+    local e = row.e
+    if e.k ~= "gap" then
+      local money = row.log == Bank.MONEY
+      local sign = ""
+      if (money and Bank.MINUS[e.k]) or (not money and e.k == "withdraw") then sign = "-" end
+      local item, count, gold, tab = "", "", "", ""
+      if money then
+        local c = abs(e.c or 0)
+        gold = sign .. ("%d.%04d"):format(floor(c / 10000), c % 10000):gsub("%.", t.decimal or ".")
+      else
+        item = (t.item and t.item(e)) or e.nm or (e.id and ("item:" .. e.id)) or e.i or ""
+        count = (e.k == "move" and "" or sign) .. (e.n or 1)
+        tab = t.tab(e.a)
+        if e.k == "move" and e.b and e.b ~= e.a then tab = tab .. " > " .. t.tab(e.b) end
+      end
+      lines[#lines + 1] = table.concat({ Cell(t.when(e.ts or 0)), Cell(e.w or t.guild), Cell(t.verb(e.k)),
+        Cell(item), Cell(count), Cell(gold), Cell(tab) }, TAB)
+    end
+  end
+  return table.concat(lines, LINE)
 end
 
 -- Sums over the last `days`: { paid, taken, repairs, itemsIn, itemsOut }
@@ -701,6 +753,45 @@ function Bank.Worth(list, price)
     if entry.value then total = total + entry.value else missing = missing + 1 end
   end
   return total, missing
+end
+
+-- Since when the item in slot `slot` of tab `index` lies there: ts, how it is known, and who put it
+-- there when the log says so. How: "log" (the newest deposit of this item into the tab, or a move into
+-- it, no later than the slot was first seen holding it), "seen" (first seen there by a reading) or
+-- "least" (there since the tab's first reading: maybe longer). nil when the slot is empty or unread.
+function Bank.Since(bank, index, slot)
+  local tab = bank.tabs[index]
+  local s = tab and type(tab.slots) == "table" and tab.slots[slot]
+  if not s then return nil end
+  local key, seen = Bank.ItemKey(s), s.s
+  local best
+  for _, e in ipairs(bank.logs[tostring(index)] or {}) do
+    local into = (e.k == "deposit" and e.a == index) or (e.k == "move" and e.b == index and e.a ~= index)
+    if into and e.ts and Bank.ItemKey(e) == key and (not seen or e.ts <= seen + 3600) then
+      if not best or e.ts > best.ts then best = e end
+    end
+  end
+  if best then return best.ts, "log", best.w end
+  if not seen then return nil end
+  return seen, s.f and "least" or "seen"
+end
+
+-- The longest any slot holding item `key` has held it (Bank.Since), over all read tabs: ts, how, who
+function Bank.OldestOf(bank, key)
+  local ts, how, who
+  for index = 1, Bank.MAX_TABS do
+    local tab = bank.tabs[index]
+    if tab and type(tab.slots) == "table" then
+      for slot = 1, Bank.SLOTS do
+        local s = tab.slots[slot]
+        if s and Bank.ItemKey(s) == key then
+          local t, h, w = Bank.Since(bank, index, slot)
+          if t and (not ts or t < ts) then ts, how, who = t, h, w end
+        end
+      end
+    end
+  end
+  return ts, how, who
 end
 
 -- Where a slot of a tab stands in the game's grid: the slots run down the columns, seven to a column,

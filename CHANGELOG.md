@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.18.0 (2026-12-06)
+
+- Aus Guildy 1.26.0 und 1.27.0 von Conoar übernommen (upstream):
+  - Neu: Eigene Notizen zu Gildenmitgliedern, nur auf diesem Rechner gespeichert und nie verschickt. Rechtsklick auf ein Mitglied → „Meine Notiz…“ oder auf der Charakterseite. Die Notiz steht im Tooltip, auf der Charakterseite und in der Spalte „Meine Notiz“ (über das + am Ende der Spaltenköpfe hinzufügen); die Mitgliedersuche findet sie.
+  - Neu: Was passiert ist, während du weg warst. Sobald andere Guildmanager-Nutzer geteilt haben, was sie gesehen haben, zeigt ein Fenster nach dem Einloggen Beitritte, Austritte, Beförderungen, neue 60er, epische Beute und das Bankgold seit dem letzten Ausloggen. Optionen → Allgemein → „Nach dem Einloggen“: Fenster, eine Chatzeile oder aus. Im Tab Info & Log markiert eine Linie, wo das Neue seit dem letzten Besuch endet. `/ugm away` öffnet das Fenster jederzeit, `/ugm away test` zeigt die letzten 48 Stunden.
+  - Neu: Optionen → Allgemein → „Öffnet mit“: der Tab, mit dem das Fenster nach dem Einloggen öffnet, oder „Wo ich aufgehört habe“.
+  - Neu: Gildenmeister (volle Krone) und Offiziere (hohle Krone) haben Blizzards Krone vor dem Namen, in der Mitgliederliste und in der Online-Liste neben dem Chat.
+  - Neu: Knopf „Kopieren“ im Bankbuch: die angezeigten Einträge als Tabelle zum Einfügen in Excel, LibreOffice oder Google Sheets.
+  - Neu: Der Tooltip eines Bankplatzes sagt, seit wann der Gegenstand dort liegt und wer ihn eingelegt hat, sofern das Banklog es noch weiß; „Wo es liegt“ nennt den ältesten Stapel.
+  - Behoben: „Ihr macht das zu schnell“ wird nur noch als Fehler gemeldet, wenn Guildmanager kurz zuvor dasselbe mehrfach angefragt hat. `/ugm sync` nennt die letzte Meldung.
+  - Nicht übernommen: „Main festlegen…“ aus 1.27.0. Guildmanager hat dafür schon seine eigenen, mit der Gilde geteilten Main-/Twink-Verknüpfungen.
+- Neue Dateien im TOC: das Spiel neu starten, `/reload` reicht nicht.
+
 ## 1.17.0 (2026-12-05)
 
 - Neu: Tab „Schlüssel“ mit Raid-Einstimmungen und Dungeon-Schlüsseln aller Mitglieder: Geschmolzener Kern, Onyxia (Drachenfeueramulett), Pechschwingenhort, Naxxramas sowie Siegel des Aufstiegs, Quintessenz, Skelettschlüssel, Schlüssel zur Stadt, Schattenschmiedeschlüssel, Mondsichelschlüssel, Heiliger Hammer, Scharlachroter Schlüssel und Werkstattschlüssel.

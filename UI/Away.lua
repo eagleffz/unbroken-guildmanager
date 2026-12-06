@@ -1,0 +1,363 @@
+-- The window after a login: what happened in the guild while the player was away (Core/Away.lua,
+-- Game/Away.lua). Six tiles with the counts (joined, left, promoted, level 60, epic loot, the bank's gold),
+-- under them who came and went with the rank changes, and what was reached and looted, then the bank in one
+-- line. A click on a name opens that member's page in UnbrokenGM (with the guild window, J: Blizzard's window
+-- cannot be opened from addon code). A window of its own under UIParent, like the options, shown whether or
+-- not UnbrokenGM is open.
+local _, ns = ...
+
+local UI = ns.UI
+local W = ns.Widgets
+
+local WIDTH, HEIGHT = 980, 600
+local ROW = 24
+local PAD = 14
+local LIST_H = HEIGHT - 60 - 14 - 100 - 96 -- the lists' height: the window less title, tiles and bank line
+local GREEN, RED, GOLD_HEX, GREY = "|cff5ae65a", "|cffff5050", "|cffffd100", "|cff999999"
+local EPIC = "a335ee"
+local win
+
+local function Ago(at)
+  return ns.Roster.LastOnlineText({ online = false, daysOffline = math.max(0, ns.Now() - (at or 0)) / 86400 })
+end
+
+local function NameText(name)
+  local m = name and ns.Roster.Find(name)
+  return m and W.ClassName(m.name, m.classFile) or ns.Anon.Name(name or "?")
+end
+
+-- A member's page in UnbrokenGM: at once when the guild window is open, else on the next J (UI.ShowMember
+-- keeps the page; UnbrokenGM opens on it)
+local function OpenMember(name)
+  local m = name and ns.Roster.Find(name)
+  if not m then return end
+  local shown = UI.IsShown()
+  UI.ShowMember(m)
+  if not shown then ns.Print(ns.L.AWAY_PRESS_J_MEMBER:format(W.ClassName(m.name, m.classFile))) end
+end
+
+-- One line of a list: a mark (Info & Log's) or an item icon, the name, what happened, how long ago.
+-- A click on the name opens the member's page; over an item its tooltip.
+local function Line(parent)
+  local row = ns.CreateFrame("Button", nil, parent)
+  row:SetHeight(ROW)
+  local glow = row:CreateTexture(nil, "HIGHLIGHT")
+  glow:SetAllPoints()
+  glow:SetColorTexture(1, 0.82, 0, 0.08)
+  row.Mark = UI.LogMark(row)
+  row.Mark:SetPoint("LEFT", 6, 0)
+  row.Icon = W.Icon(row, 18)
+  row.Icon.Border:SetPoint("LEFT", 5, 0)
+  row.Name = W.Text(row, "GameFontHighlightSmall")
+  row.Name:SetPoint("LEFT", 30, 0)
+  row.Name:SetWordWrap(false)
+  row.When = W.Text(row, "GameFontDisableSmall")
+  row.When:SetPoint("RIGHT", -8, 0)
+  row.When:SetJustifyH("RIGHT")
+  row.What = W.Text(row, "GameFontHighlightSmall")
+  row.What:SetPoint("LEFT", row.Name, "RIGHT", 8, 0)
+  row.What:SetPoint("RIGHT", row.When, "LEFT", -8, 0)
+  row.What:SetWordWrap(false)
+  row:SetScript("OnClick", function(self) OpenMember(self.member) end)
+  row:SetScript("OnEnter", function(self)
+    if not self.link then return end
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    if pcall(GameTooltip.SetHyperlink, GameTooltip, self.link) then GameTooltip:Show() end
+  end)
+  row:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  -- e: { name, mark = kind | nil, icon = texture | nil, q = quality, what, at, link }
+  function row:Set(e)
+    self.member, self.link = e.name, e.link
+    self.Mark:SetShown(e.mark ~= nil)
+    if e.mark then self.Mark:SetKind(e.mark) end
+    self.Icon:SetShown(e.icon ~= nil)
+    self.Icon.Border:SetShown(e.icon ~= nil)
+    if e.icon then
+      self.Icon:SetTexture(e.icon)
+      local r, g, b = UI.QualityColor(e.q or 4)
+      self.Icon.Border:SetColorTexture(r, g, b, 1)
+    end
+    self.Name:SetText(NameText(e.name))
+    self.What:SetText(e.what or "")
+    self.When:SetText(e.at and Ago(e.at) or "")
+    self:Show()
+  end
+  return row
+end
+
+-- A box with a title and lines; Fill(entries) shows as many as fit, the last line saying how many more
+local function ListBox(parent, title, hint, empty)
+  local box = W.Box(parent)
+  box.Title = W.Text(box, "GameFontNormal", title)
+  box.Title:SetPoint("TOPLEFT", PAD, -12)
+  if hint then
+    box.Hint = W.Text(box, "GameFontDisableSmall", hint)
+    box.Hint:SetPoint("LEFT", box.Title, "RIGHT", 8, -1)
+  end
+  box.Empty = W.Text(box, "GameFontDisableSmall", empty)
+  box.Empty:SetPoint("TOPLEFT", PAD, -42)
+  box.Rows, box.Heads = {}, {}
+  box.More = W.Text(box, "GameFontDisableSmall")
+  -- entries: { e, ... } and { head = text } for a heading between them
+  function box:Fill(entries)
+    -- (the window has one size: its lists' height is known before the first layout)
+    local room = math.max(1, math.floor((LIST_H - 46) / ROW))
+    local y, rows, heads = -38, 0, 0
+    local total = 0
+    for _, e in ipairs(entries) do if not e.head then total = total + 1 end end
+    local shown = 0
+    for index, e in ipairs(entries) do
+      local left = room - (rows + heads)
+      local needMore = (total - shown) > left
+      if left <= 0 or (needMore and left <= 1) then break end
+      if e.head then
+        -- a heading only with a line after it
+        if left <= 2 or not entries[index + 1] then break end
+        heads = heads + 1
+        local head = self.Heads[heads] or W.Text(self, "GameFontNormalSmall")
+        self.Heads[heads] = head
+        head:ClearAllPoints()
+        head:SetPoint("TOPLEFT", PAD, y - 8)
+        head:SetText(e.head)
+        head:Show()
+      else
+        rows = rows + 1
+        shown = shown + 1
+        local row = self.Rows[rows] or Line(self)
+        self.Rows[rows] = row
+        row:ClearAllPoints()
+        row:SetPoint("TOPLEFT", 6, y)
+        row:SetPoint("RIGHT", -6, 0)
+        row:Set(e)
+      end
+      y = y - ROW
+    end
+    for n = rows + 1, #self.Rows do self.Rows[n]:Hide() end
+    for n = heads + 1, #self.Heads do self.Heads[n]:Hide() end
+    self.Empty:SetShown(total == 0)
+    local more = total - shown
+    self.More:SetShown(more > 0)
+    if more > 0 then
+      self.More:ClearAllPoints()
+      self.More:SetPoint("TOPLEFT", PAD, y - 6)
+      self.More:SetText(ns.L.AWAY_MORE:format(more))
+    end
+  end
+  return box
+end
+
+-- Big number tile, as on the character page
+local function Tile(parent, label)
+  local tile = W.Box(parent)
+  tile.Label = W.Text(tile, "GameFontDisableSmall", label)
+  tile.Label:SetPoint("TOPLEFT", 12, -10)
+  tile.Value = W.Text(tile, "GameFontHighlightHuge")
+  tile.Value:SetPoint("TOPLEFT", tile.Label, "BOTTOMLEFT", 0, -6)
+  tile.Line = W.Text(tile, "GameFontNormalSmall")
+  tile.Line:SetPoint("TOPLEFT", tile.Value, "BOTTOMLEFT", 0, -5)
+  tile.Line:SetPoint("RIGHT", -10, 0)
+  tile.Line:SetWordWrap(false)
+  return tile
+end
+
+local function Build()
+  local L = ns.L
+  win = ns.CreateFrame("Frame", "UnbrokenGMAway", UIParent, "ButtonFrameTemplate")
+  win:Hide()
+  ns.Pad.Popup(win)
+  ns.Skin.Apply("Window", win)
+  win:SetSize(WIDTH, HEIGHT)
+  if win.SetScale then win:SetScale(UI.Scale()) end
+  win:SetFrameStrata("DIALOG")
+  if win.SetToplevel then win:SetToplevel(true) end
+  win:EnableMouse(true)
+  win:SetMovable(true)
+  win:SetClampedToScreen(true)
+  win:RegisterForDrag("LeftButton")
+  win:SetScript("OnDragStart", win.StartMoving)
+  win:SetScript("OnDragStop", win.StopMovingOrSizing)
+  win:SetPoint("CENTER", UIParent, "CENTER", 0, 40)
+  if win.SetPortraitToAsset then pcall(win.SetPortraitToAsset, win, W.LOGO) end
+  if rawget(_G, "ButtonFrameTemplate_HideButtonBar") then ButtonFrameTemplate_HideButtonBar(win) end
+  if win.Inset then win.Inset:Hide() end
+  if win.SetTitle then win:SetTitle(L.AWAY_TITLE) elseif win.TitleText then win.TitleText:SetText(L.AWAY_TITLE) end
+  local close = win.CloseButton or rawget(_G, "UnbrokenGMAwayCloseButton")
+  ns.Skin.Apply("CloseButton", close)
+  if type(close) == "table" and close.SetScript then close:SetScript("OnClick", function() win:Hide() end) end
+  tinsert(UISpecialFrames, "UnbrokenGMAway")
+
+  local body = ns.CreateFrame("Frame", nil, win)
+  body:SetPoint("TOPLEFT", 16, -60)
+  body:SetPoint("BOTTOMRIGHT", -14, 14)
+  win.Since = W.Text(win, "GameFontDisableSmall")
+  win.Since:SetPoint("TOPLEFT", 70, -38)
+  win.Since:SetPoint("RIGHT", -40, 0)
+  win.Since:SetWordWrap(false)
+
+  -- the tiles
+  win.Tiles = {}
+  local keys = { "joined", "left", "promoted", "levels", "loot", "gold" }
+  local labels = { L.AWAY_TILE_JOINED, L.AWAY_TILE_LEFT, L.AWAY_TILE_PROMOTED, L.AWAY_TILE_LEVELS, L.AWAY_TILE_LOOT,
+    L.AWAY_TILE_GOLD }
+  local gap = 10
+  local tileW = (WIDTH - 30 - gap * 5) / 6
+  for i, key in ipairs(keys) do
+    local tile = Tile(body, labels[i])
+    tile:SetSize(tileW, 88)
+    tile:SetPoint("TOPLEFT", (i - 1) * (tileW + gap), 0)
+    win.Tiles[key] = tile
+  end
+
+  -- the two lists
+  local listTop, listBottom = -100, 96
+  win.People = ListBox(body, L.AWAY_PEOPLE, L.AWAY_CLICK_HINT, L.AWAY_PEOPLE_NONE)
+  win.People:SetPoint("TOPLEFT", 0, listTop)
+  win.People:SetPoint("BOTTOMRIGHT", body, "BOTTOM", -5, listBottom)
+  win.Deeds = ListBox(body, L.AWAY_DEEDS, nil, L.AWAY_DEEDS_NONE)
+  win.Deeds:SetPoint("TOPLEFT", body, "TOP", 5, listTop)
+  win.Deeds:SetPoint("BOTTOMRIGHT", 0, listBottom)
+
+  -- the bank in one line
+  win.Bank = W.Box(body)
+  win.Bank:SetPoint("BOTTOMLEFT", 0, 46)
+  win.Bank:SetPoint("BOTTOMRIGHT", 0, 46)
+  win.Bank:SetHeight(40)
+  local bankTitle = W.Text(win.Bank, "GameFontNormal", L.TAB_BANK)
+  bankTitle:SetPoint("LEFT", PAD, 0)
+  win.BankText = W.Text(win.Bank, "GameFontHighlightSmall")
+  win.BankText:SetPoint("LEFT", bankTitle, "RIGHT", 16, 0)
+  win.BankText:SetPoint("RIGHT", -PAD, 0)
+  win.BankText:SetWordWrap(false)
+
+  -- below: shown after every login, and the way to Info & Log
+  win.ShowCheck = ns.Skin.Apply("Checkbox", ns.CreateFrame("CheckButton", nil, body, "UICheckButtonTemplate"))
+  win.ShowCheck:SetSize(24, 24)
+  win.ShowCheck:SetPoint("BOTTOMLEFT", -2, 6)
+  win.ShowLabel = W.Text(body, "GameFontHighlightSmall", L.AWAY_SHOW_AFTER_LOGIN)
+  win.ShowLabel:SetPoint("LEFT", win.ShowCheck, "RIGHT", 2, 0)
+  win.ShowCheck:SetScript("OnClick", function(self)
+    -- off here: the chat line instead (Options, General, for no summary at all)
+    ns.Settings().awayMode = self:GetChecked() and "window" or "chat"
+    if UI.RefreshOptions then UI.RefreshOptions() end
+  end)
+  W.Tooltip(win.ShowCheck, L.AWAY_SHOW_AFTER_LOGIN, L.AWAY_SHOW_TIP)
+  win.Close = W.Button(body, L.BATCH_CLOSE, function() win:Hide() end, 120)
+  win.Close:SetPoint("BOTTOMRIGHT", 0, 8)
+  win.Log = W.Button(body, L.AWAY_OPEN_LOG, function()
+    win:Hide()
+    local shown = UI.IsShown()
+    UI.SelectTabLater("info")
+    if not shown then ns.Print(L.AWAY_PRESS_J_LOG) end
+  end, 160)
+  win.Log:SetPoint("RIGHT", win.Close, "LEFT", -8, 0)
+  win.Test = W.Text(body, "GameFontDisableSmall")
+  win.Test:SetPoint("LEFT", win.ShowLabel, "RIGHT", 16, 0)
+  win.Test:SetPoint("RIGHT", win.Log, "LEFT", -12, 0)
+  win.Test:SetWordWrap(false)
+end
+
+local function Count(tile, value, line, color)
+  tile.Value:SetText(value > 0 and tostring(value) or (GREY .. "0|r"))
+  tile.Line:SetText(line and ((color or "") .. line .. "|r") or "")
+end
+
+-- Shows summary s (Away.Summary) of the time since `since`. test: the test run (/ugm away test).
+function UI.ShowAway(s, since, test)
+  local L = ns.L
+  if not win then Build() end
+  win.shown = { since, test } -- worked out and drawn anew when news or bank data arrive (below)
+  local money = UI.BankMoney
+  local guild = ns.Try(rawget(_G, "GetGuildInfo"), "player")
+  local date = rawget(_G, "date") or os.date
+  local when = date("%d.%m.%Y" .. ", %H:%M", since)
+  -- (a test is no visit: it names the start of its 48 hours)
+  win.Since:SetText((test and L.AWAY_SINCE_TEST or L.AWAY_SINCE):format(ns.Anon.Guild(guild or ""), when, Ago(since)))
+  win.Test:SetText(test and L.AWAY_TEST_NOTE or "")
+
+  local tiles = win.Tiles
+  Count(tiles.joined, s.joined, s.invited > 0 and L.AWAY_LINE_INVITED:format(s.invited) or nil, GREEN)
+  local removed = 0
+  for _, e in ipairs(s.list.left) do if e.kind == "remove" then removed = removed + 1 end end
+  Count(tiles.left, s.left, removed > 0 and L.AWAY_LINE_REMOVED:format(removed) or nil, RED)
+  Count(tiles.promoted, s.promoted, s.demoted > 0 and L.AWAY_LINE_DEMOTED:format(s.demoted) or nil, GOLD_HEX)
+  local at60 = 0
+  for _, m in ipairs(ns.Roster.Members()) do if (m.level or 0) >= 60 then at60 = at60 + 1 end end
+  Count(tiles.levels, s.levels, L.AWAY_LINE_AT60:format(at60), GOLD_HEX)
+  local zone, inZone = ns.Away.TopZone(s)
+  Count(tiles.loot, s.loot, zone and L.AWAY_LINE_ZONE:format(inZone, zone) or nil,
+    "|cff" .. EPIC)
+  local net = s.goldIn - s.goldOut
+  tiles.gold.Value:SetText((net == 0 and (s.goldIn == 0)) and (GREY .. "0|r")
+    or ((net >= 0 and GREEN .. "+" or RED .. "-") .. "|r" .. money(math.abs(net))))
+  tiles.gold.Line:SetText(s.repairs > 0 and (GREY .. L.AWAY_LINE_REPAIRS:format(money(s.repairs)) .. "|r") or "")
+
+  -- who came and went, then the ranks
+  local people = {}
+  for _, e in ipairs(s.list.joined) do
+    local m = ns.Roster.Find(e.name)
+    people[#people + 1] = { name = e.name, mark = "join", at = e.at,
+      what = m and m.level and (GREY .. L.AWAY_LEVEL:format(m.level) .. "|r") or nil }
+  end
+  for _, e in ipairs(s.list.left) do
+    people[#people + 1] = { name = e.name, mark = e.kind, at = e.at,
+      what = GREY .. (e.kind == "remove" and L.AWAY_REMOVED_BY:format(NameText(e.by)) .. GREY or L.AWAY_QUIT) .. "|r" }
+  end
+  if #s.list.ranks > 0 then
+    people[#people + 1] = { head = L.AWAY_RANKS }
+    for _, e in ipairs(s.list.ranks) do
+      people[#people + 1] = { name = e.name, mark = e.up and "promote" or "demote", at = e.at,
+        what = (e.up and L.AWAY_PROMOTED_TO or L.AWAY_DEMOTED_TO):format("|cffffff3c" .. ns.Anon.Rank(e.rank or "?") .. "|r") }
+    end
+  end
+  win.People:Fill(people)
+
+  -- what was reached and looted
+  local deeds = {}
+  for _, e in ipairs(s.list.levels) do
+    deeds[#deeds + 1] = { name = e.name, mark = "level", at = e.at, what = L.AWAY_REACHED:format(e.i or 60) }
+  end
+  -- the loot before the legacy challenges: a guild completes many of those (in game 2026-12-05: eleven in two
+  -- days pushed the one epic drop under "and 3 more")
+  for _, e in ipairs(s.list.loot) do
+    local item = ns.GameNews.ItemName(e.i) or ("item:" .. tostring(e.i))
+    deeds[#deeds + 1] = { name = e.name, icon = ns.GameNews.ItemIcon(e.i) or "Interface\\Icons\\INV_Misc_QuestionMark",
+      q = e.q, at = e.at, link = "item:" .. tostring(e.i),
+      what = "|cff" .. UI.QualityHex(e.q or 4) .. "[" .. item .. "]|r" }
+  end
+  for _, e in ipairs(s.list.legacy) do
+    local title = ns.GameNews.ChallengeName(e.i) or tostring(e.i)
+    deeds[#deeds + 1] = { name = e.name, mark = "legacy", at = e.at, what = GOLD_HEX .. "[" .. title .. "]|r" }
+  end
+  win.Deeds:Fill(deeds)
+
+  -- the bank
+  local parts = {}
+  if s.goldIn > 0 or s.goldOut > 0 then
+    parts[#parts + 1] = GREEN .. "+|r" .. money(s.goldIn) .. "   " .. RED .. "-|r" .. money(s.goldOut)
+  end
+  if s.itemsIn > 0 or s.itemsOut > 0 then
+    parts[#parts + 1] = L.AWAY_BANK_ITEMS:format(s.itemsIn, s.itemsOut)
+  end
+  if s.topItem and s.topItem.nm then
+    parts[#parts + 1] = L.AWAY_BANK_TOP:format(s.topItem.nm, (s.topItem.net > 0 and "+" or "") .. s.topItem.net)
+  end
+  win.BankText:SetText(#parts > 0 and table.concat(parts, GREY .. "   ·   |r") or (GREY .. L.AWAY_BANK_NONE .. "|r"))
+
+  win.ShowCheck:SetChecked(ns.Away.Mode(ns.Settings()) == "window")
+  win:Show()
+end
+
+function UI.AwayWindow()
+  return win
+end
+
+-- Anew while it is open: news other UnbrokenGM users still send after the login, the bank's logs, and the
+-- name of an item the client did not have yet (Game/News.lua asks for it and fires "NEWS"; the window shows
+-- it instead of "item:12345")
+local function Redraw()
+  if not (win and win:IsShown() and win.shown) then return end
+  local since, test = win.shown[1], win.shown[2]
+  UI.ShowAway(ns.GameAway.Summary(since), since, test)
+end
+ns.On("NEWS", Redraw)
+ns.On("BANK", Redraw)

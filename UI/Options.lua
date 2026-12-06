@@ -97,6 +97,53 @@ function UI.OverviewPhaseItems()
   return items
 end
 
+-- Where the window opens after a login (UI.StartTab): a tab of the bottom row, or where it was left
+local function StartText(key)
+  if key == "last" then return ns.L.OPTIONS_START_LAST end
+  for _, tab in ipairs(UI.GuildTabs()) do
+    if tab.key == key then return ns.L[tab.label] end
+  end
+  return ns.L.TAB_CHAT
+end
+
+function UI.StartTabItems()
+  local chosen = ns.Settings().startTab
+  local items = {}
+  local function Item(key)
+    items[#items + 1] = { text = StartText(key), checked = (chosen or "chat") == key, onClick = function()
+      ns.Settings().startTab = key ~= "chat" and key or nil
+      ns.Settings().leftTab = nil -- "last" starts from the next tab shown
+      if options and options.Panels and options.Panels.general then options.Panels.general:Refresh() end
+    end }
+  end
+  for _, tab in ipairs(UI.GuildTabs()) do Item(tab.key) end
+  Item("last")
+  return items
+end
+
+-- How the summary after a login shows (Away.Mode): window, chat line or not at all
+function UI.AwayModeText(mode)
+  local L = ns.L
+  return ({ window = L.OPTIONS_AWAY_WINDOW, chat = L.OPTIONS_AWAY_CHAT, off = L.OPTIONS_AWAY_OFF })[mode]
+end
+
+function UI.AwayModeItems()
+  local chosen = ns.Away.Mode(ns.Settings())
+  local items = {}
+  for _, mode in ipairs(ns.Away.MODES) do
+    items[#items + 1] = { text = UI.AwayModeText(mode), checked = chosen == mode, onClick = function()
+      ns.Settings().awayMode = mode ~= "window" and mode or nil
+      ns.Settings().awaySummary = nil
+      UI.RefreshOptions()
+    end }
+  end
+  return items
+end
+
+-- The options' General page anew, when something outside it changed what it shows
+function UI.RefreshOptions()
+  if options and options.Panels and options.Panels.general then options.Panels.general:Refresh() end
+end
 local function Percent(scale)
   return math.floor(scale * 100 + 0.5) .. "%"
 end
@@ -155,9 +202,25 @@ local function BuildGeneral(panel)
   panel.Phase:SetPoint("TOP", phaseLabel, "TOP", 0, 6)
   W.Tooltip(panel.Phase, L.OPTIONS_PHASE, L.OPTIONS_PHASE_TIP)
 
-  -- how large the window and its texts are, under the overview choice and in line with it
+  -- which tab the window opens on after a login, under the overview choice and in line with it
+  local startLabel = W.Text(panel, "GameFontHighlightSmall", L.OPTIONS_START)
+  startLabel:SetPoint("TOPLEFT", phaseLabel, "BOTTOMLEFT", 0, -24)
+  panel.Start = W.MenuButton(panel, "", UI.StartTabItems, 190, 240)
+  panel.Start:SetPoint("LEFT", panel.Tooltip, "LEFT", 0, 0)
+  panel.Start:SetPoint("TOP", startLabel, "TOP", 0, 6)
+  W.Tooltip(panel.Start, L.OPTIONS_START, L.OPTIONS_START_TIP)
+
+  -- what happened while the player was away (Game/Away.lua): a window or a chat line after the login
+  local awayLabel = W.Text(panel, "GameFontHighlightSmall", L.OPTIONS_AWAY)
+  awayLabel:SetPoint("TOPLEFT", startLabel, "BOTTOMLEFT", 0, -24)
+  panel.Away = W.MenuButton(panel, "", UI.AwayModeItems, 190, 240)
+  panel.Away:SetPoint("LEFT", panel.Tooltip, "LEFT", 0, 0)
+  panel.Away:SetPoint("TOP", awayLabel, "TOP", 0, 6)
+  W.Tooltip(panel.Away, L.OPTIONS_AWAY, L.OPTIONS_AWAY_TIP)
+
+  -- how large the window and its texts are, under the summary choice and in line with it
   local scaleLabel = W.Text(panel, "GameFontHighlightSmall", L.OPTIONS_SCALE)
-  scaleLabel:SetPoint("TOPLEFT", phaseLabel, "BOTTOMLEFT", 0, -24)
+  scaleLabel:SetPoint("TOPLEFT", awayLabel, "BOTTOMLEFT", 0, -24)
   -- a slider up to the largest size that fits the screen. The size changes when the mouse lets go:
   -- this window grows with UnbrokenGM's, and a slider that moves under the mouse cannot be dragged
   panel.ScaleValue = W.Text(panel, "GameFontNormalSmall")
@@ -212,6 +275,7 @@ local function BuildGeneral(panel)
     settings.memberOrder, settings.memberWidths = nil, nil
     settings.memberColumns, settings.memberTwinks, settings.chatProfs, settings.tooltipAnchor = nil, nil, nil, nil
     settings.overviewPhase, settings.bank, settings.bankOpen = nil, nil, nil
+    settings.startTab, settings.leftTab, settings.awaySummary, settings.awayMode = nil, nil, nil, nil
     settings.ding60, settings.ding60Post = nil, nil -- ding60Post: the guild chat line of 1.9.4 and before
     UI.SetScale(nil)
     RefreshTab("bank")
@@ -232,9 +296,11 @@ local function BuildGeneral(panel)
     self.Language:SetText(LanguageText(ns.Settings().language))
     local phase = ns.Settings().overviewPhase
     self.Phase:SetText(phase == "level" and L.PHASE_LEVEL or phase == "endgame" and L.PHASE_ENDGAME or L.OPTIONS_PHASE_AUTO)
+    self.Start:SetText(StartText(ns.Settings().startTab))
     self.Scale:Set(UI.Scale())
     self.ScaleValue:SetText(Percent(UI.Scale()))
     self.Ding:SetChecked(ns.Settings().ding60 ~= false)
+    self.Away:SetText(UI.AwayModeText(ns.Away.Mode(ns.Settings())))
     self.BlacklistAlert:SetChecked(ns.Settings().blacklistAlert ~= false)
     self.EventRemind:SetChecked(ns.Settings().eventRemind ~= false)
     self.EventPost:SetChecked(ns.Settings().eventPost ~= false)

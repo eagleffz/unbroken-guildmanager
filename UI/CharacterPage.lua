@@ -22,6 +22,7 @@ local UPGRADE_TOP = 28  -- the heading line above the upgrade rows
 local UPGRADE_ICON = 32 -- the icon with its quality border
 local FACTS = { "ready", "since", "last", "guildy", "pvp" }
 local NOTE_LINES = 3
+local NOTE_KEYS = { "note", "officer", "mine" } -- the note blocks from the top
 local MODEL_SHARE = 0.6 -- the model area takes at most this share of the card
 local MODEL_MIN = 120   -- and at least this, the notes give up lines first
 local MODEL_INSET = 9   -- the picture's distance from the card's edge, room for its gold frame
@@ -725,7 +726,7 @@ local function Build()
   end
   -- notes: a small heading, the text under it, at most NOTE_LINES lines
   hero.NoteBlocks = {}
-  for key, title in pairs({ note = L.NOTE, officer = L.OFFICER_NOTE }) do
+  for key, title in pairs({ note = L.NOTE, officer = L.OFFICER_NOTE, mine = L.MY_NOTE }) do
     local block = ns.CreateFrame("Frame", nil, hero)
     block.Heading = W.Text(block, "GameFontNormalSmall", title)
     block.Heading:SetTextColor(W.GOLD[1], W.GOLD[2], W.GOLD[3])
@@ -735,6 +736,12 @@ local function Build()
     block:Hide()
     hero.NoteBlocks[key] = block
   end
+  -- the player's own note (Core/MyNotes.lua): a click on it edits it
+  local myNote = hero.NoteBlocks.mine
+  myNote:EnableMouse(true)
+  myNote:SetScript("OnMouseUp", function() if page.member then UI.EditMyNote(page.member) end end)
+  myNote:SetScript("OnEnter", function(self) self.Heading:SetTextColor(1, 1, 1) end)
+  myNote:SetScript("OnLeave", function(self) self.Heading:SetTextColor(W.GOLD[1], W.GOLD[2], W.GOLD[3]) end)
   hero.Whisper = W.Button(hero, L.WHISPER, function() if page.member then UI.Whisper(page.member.fullName) end end, 110)
   hero.Invite = W.Button(hero, L.GROUP_INVITE_SHORT, function() if page.member then ns.Roster.GroupInvite(page.member) end end, 110)
   -- rank and notes: Blizzard's own member panel beside the page shows once Blizzard picked the member.
@@ -1039,8 +1046,12 @@ local function Build()
     local notes = {
       note = m.note ~= nil and m.note ~= "" and m.note or nil,
       officer = can.viewOfficer and m.officerNote ~= nil and m.officerNote ~= "" and m.officerNote or nil,
+      -- always there, so a note can be written: without one only its heading with the hint to click
+      mine = ns.MyNotes.Get(ns.DB(), m.key) or "",
     }
     for key, block in pairs(hero.NoteBlocks) do block.Text:SetText(notes[key] or "") end
+    hero.NoteBlocks.mine.Heading:SetText(notes.mine ~= "" and L.MY_NOTE
+      or (L.MY_NOTE .. "  |cff8f8268" .. L.NOTE_CLICK_TO_WRITE .. "|r"))
 
     -- the bottom: whisper and invite, under them a row behind a hairline: "Edit notes" on the left (else the "Officers" label), removal right
     local remove = can.remove
@@ -1097,22 +1108,32 @@ local function Build()
       end
       total = total + facts
       local blocks = 0
-      for _, key in ipairs({ "note", "officer" }) do
+      for _, key in ipairs(NOTE_KEYS) do
         if notes[key] then
           local block = hero.NoteBlocks[key]
           local line = TextHeight(block.Heading, inner)
-          h[key] = math.min(TextHeight(block.Text, inner), lines * (line + 1))
+          h[key] = notes[key] == "" and -2 or math.min(TextHeight(block.Text, inner), lines * (line + 1))
           blocks = blocks + (blocks > 0 and 8 or 0) + line + 2 + h[key]
         end
       end
       if blocks > 0 then total = total + (facts > 0 and 12 or 0) + blocks end
       return total, h
     end
-    local lines, contentH, h = NOTE_LINES
-    repeat
-      contentH, h = Measure(lines)
-      lines = lines - 1
-    until lines < 1 or cardH - MODEL_INSET - bottomH - CONTENT_GAP - contentH >= MODEL_MIN
+    local lines, contentH, h
+    local function Fit()
+      lines = NOTE_LINES
+      repeat
+        contentH, h = Measure(lines)
+        lines = lines - 1
+      until lines < 1 or cardH - MODEL_INSET - bottomH - CONTENT_GAP - contentH >= MODEL_MIN
+    end
+    Fit()
+    -- the hint to write an own note only takes room the model would not fill anyway
+    if notes.mine == "" and cardH - MODEL_INSET - bottomH - CONTENT_GAP - contentH
+        < math.floor(cardH * MODEL_SHARE) - MODEL_INSET then
+      notes.mine = nil
+      Fit()
+    end
     local modelH = math.max(MODEL_MIN, math.min(math.floor(cardH * MODEL_SHARE) - MODEL_INSET,
       cardH - MODEL_INSET - bottomH - CONTENT_GAP - contentH))
     hero.ModelArea:SetSize(HERO_WIDTH - 2 * MODEL_INSET, modelH)
@@ -1165,7 +1186,7 @@ local function Build()
       end
     end
     local blocks = 0
-    for _, key in ipairs({ "note", "officer" }) do
+    for _, key in ipairs(NOTE_KEYS) do
       local block = hero.NoteBlocks[key]
       block:SetShown(notes[key] ~= nil)
       if notes[key] then
@@ -1174,7 +1195,7 @@ local function Build()
         block.Text:ClearAllPoints()
         block.Text:SetPoint("TOPLEFT", block.Heading, "BOTTOMLEFT", 0, -2)
         block.Text:SetWidth(inner)
-        block.Text:SetHeight(h[key]) -- cut with an ellipsis after the last line that fits
+        block.Text:SetHeight(math.max(h[key], 1)) -- cut with an ellipsis after the last line that fits
         if block.Text.SetMaxLines then block.Text:SetMaxLines(lines + 1) end
         block:ClearAllPoints()
         block:SetPoint("TOPLEFT", hero, "TOPLEFT", 12, -top)
@@ -1987,6 +2008,7 @@ local function Build()
   ns.On("PROFS", function() page:Schedule() end)
   ns.On("FAMILY", function() page:Schedule() end)
   ns.On("PROFILE", function() page:Schedule() end)
+  ns.On("MYNOTE", function(key) if Shown(key) then page:Schedule() end end)
 end
 
 -- Open the character page of roster member m (left click on a member anywhere)

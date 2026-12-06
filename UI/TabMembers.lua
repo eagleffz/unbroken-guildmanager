@@ -24,18 +24,20 @@ local COLUMNS = {
   { key = "guildy", width = 46, desc = true },
   { key = "note", width = 210 },
   { key = "officerNote", width = 200 }, -- only for those who may read officer notes
+  { key = "myNote", width = 200 }, -- the player's own notes (Core/MyNotes.lua); hidden until the player adds it
 }
-local UNSORTED = { note = true, officerNote = true }
+local UNSORTED = { note = true, officerNote = true, myNote = true }
 -- how readily a column gives way when the columns are wider than the list (view:LayoutColumns)
-local FLEX = { note = 3, officerNote = 3, zone = 2, discord = 1.5, main = 1.5, spec = 1.5 }
+local FLEX = { note = 3, officerNote = 3, myNote = 3, zone = 2, discord = 1.5, main = 1.5, spec = 1.5 }
 local X_FROM = 60 -- a heading at least this wide has room for its x while customizing
 -- The columns the player can hide (settings.memberColumns[key] = false); level and name always stay.
 -- The last column that shows reaches to the right edge, whatever its width.
-UI.MEMBER_COLUMNS = { "rank", "ilvl", "zone", "lastOnline", "joined", "guildy", "note", "officerNote" }
--- The columns that only show once the player adds them (settings.memberColumns[key] = true). None since
--- 1.1.8: every column shows from the start (also those of plugins), the player hides what they do not want.
+UI.MEMBER_COLUMNS = { "rank", "ilvl", "zone", "lastOnline", "joined", "guildy", "note", "officerNote", "myNote" }
+-- The columns that only show once the player adds them (settings.memberColumns[key] = true). Since 1.1.8
+-- every other column shows from the start (also those of plugins), the player hides what they do not want;
+-- since 1.18.0 the own notes (from Guildy 1.26.0) are the one exception.
 -- (The activity score column is gone since 1.2.5: the overview keeps the score.)
-local OPTIONAL = {}
+local OPTIONAL = { myNote = true }
 local function ColumnOff(key)
   local chosen = ns.Settings().memberColumns
   if OPTIONAL[key] then return not (type(chosen) == "table" and chosen[key] == true) end
@@ -87,6 +89,17 @@ end
 
 -- A member's name cell in a style: text (class icon, name) and the cell's alpha. Shared with the
 -- preview in UnbrokenGM's options.
+-- Blizzard's marks before a member's name, as its own guild and community lists show them: the crown
+-- for the guild master, the hollow one for officers (Roster.IsOfficerRank), nothing for the rest
+local LEADER_MARK = "|TInterface\\GroupFrame\\UI-Group-LeaderIcon:0|t "
+local OFFICER_MARK = "|TInterface\\GroupFrame\\UI-Group-AssistantIcon:0|t "
+
+function UI.RankMark(rankIndex)
+  if rankIndex == 0 then return LEADER_MARK end
+  if type(rankIndex) == "number" and ns.Roster.IsOfficerRank(rankIndex) then return OFFICER_MARK end
+  return ""
+end
+
 function UI.MemberNameText(name, classFile, online, style)
   local text
   if style == "grey" and not online then
@@ -723,6 +736,7 @@ local function Build(panel)
     c.level:SetText(view.managing and "" or m.level)
     -- twinks under their main are indented; a folded main shows how many hang on it
     local name, nameAlpha = UI.MemberNameText(m.name, m.classFile, m.online, view.style)
+    name = UI.RankMark(m.rankIndex) .. name
     if item.child then name = "      " .. name .. "  |cff8f8268" .. L.TWINK .. "|r" end
     if item.more then name = name .. "  |cff8f8268+" .. item.more .. "|r" end
     c.name:SetText(name)
@@ -738,12 +752,13 @@ local function Build(panel)
     c.note:SetText((m.note and m.note ~= "") and m.note or ("|cffff9a5a" .. L.NO_NOTE_CELL .. "|r"))
     c.officerNote:SetText(not view.viewOfficer and ""
       or (m.officerNote and m.officerNote ~= "") and m.officerNote or ("|cffff9a5a" .. L.NO_NOTE_CELL .. "|r"))
+    c.myNote:SetText(m.myNote or "")
     for key, cell in pairs(c) do
-      if key ~= "name" and key ~= "note" and key ~= "officerNote" then
+      if key ~= "name" and key ~= "note" and key ~= "officerNote" and key ~= "myNote" then
         if dim then cell:SetTextColor(0.6, 0.6, 0.6) else cell:SetTextColor(1, 1, 1) end
       end
     end
-    for _, cell in ipairs({ c.note, c.officerNote }) do
+    for _, cell in ipairs({ c.note, c.officerNote, c.myNote }) do
       if dim then cell:SetTextColor(0.6, 0.6, 0.6) else cell:SetTextColor(1, 1, 1) end
     end
     if m.online then c.lastOnline:SetTextColor(unpack(ONLINE_COLOR)) end
@@ -986,6 +1001,7 @@ local function Build(panel)
       m.mainKey = mains[m.key]
       m.score = ns.GameActivity.ScoreOf(m.key)
       m.scoreBucket = ns.Activity.Bucket(m.score)
+      m.myNote = ns.MyNotes.Get(db, m.key)
       m.raidKill = self.filter.raidKill and HasRaidKill(guild, m, self.filter.raidKill) or nil
       if type(m.rankIndex) == "number" and not rankNames[m.rankIndex] then rankNames[m.rankIndex] = m.rank or "" end
       if not m.note or m.note == "" then noNote = noNote + 1 end

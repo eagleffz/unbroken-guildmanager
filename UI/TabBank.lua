@@ -611,6 +611,32 @@ local function Build(panel)
   bookTitle:SetPoint("TOPLEFT", 10, -8)
   view.Count = W.Text(book, "GameFontDisableSmall")
   view.Count:SetPoint("TOPRIGHT", -10, -10)
+  -- what the ledger lists (its days and filters) as a table to paste into a spreadsheet (Bank.Export)
+  view.Export = W.Button(book, L.BANK_EXPORT, function() view:ExportLedger() end, 60, { small = true, maxWidth = 120 })
+  view.Export:SetPoint("RIGHT", view.Count, "LEFT", -8, 0)
+  W.Tooltip(view.Export, L.BANK_EXPORT, L.BANK_EXPORT_TIP)
+  function view:ExportLedger()
+    local bank = self.bank
+    if not bank then return end
+    local date = rawget(_G, "date") or os.date
+    local rows = B.Ledger(bank, self.filter)
+    local text = B.Export(rows, {
+      heads = { L.BANK_COL_WHEN, L.BANK_COL_WHO, L.BANK_COL_ACTION, L.BANK_COL_ITEM, L.BANK_COL_COUNT,
+        L.BANK_GOLD, L.BANK_COL_TAB },
+      when = function(ts) return date("%Y-%m-%d %H:%M", ts) end,
+      verb = Verb,
+      tab = function(index) return TabName(bank, index) end,
+      guild = L.BANK_GUILD,
+      decimal = L.DECIMAL_MARK,
+      -- the name as this client knows the item: entries read by others carry the name in their language
+      item = function(e)
+        local info = rawget(_G, "GetItemInfo") or (C_Item and C_Item.GetItemInfo)
+        local name = ns.Try(info, e.i or e.id)
+        return type(name) == "string" and name or nil
+      end,
+    })
+    UI.CopyLines(text, L.BANK_EXPORT_TITLE:format(#rows), L.BANK_EXPORT_HINT)
+  end
   -- what it lists, in its title row: the kind, the bank tab (a button each, or a menu where the ledger
   -- is too narrow for them) and one member only
   for _, control in ipairs({ view.Kind, view.TabBar, view.Only }) do control:SetParent(book) end
@@ -919,8 +945,8 @@ local function Build(panel)
     end
     for position = #tabItems + 2, #self.TabButtons do self.TabButtons[position]:Hide() end
     self.TabBar:SetWidth(math.max(1, x))
-    -- a button per tab where the ledger is wide enough for them beside its title, the kinds and the count
-    local asMenu = #tabItems > 0 and x > (book:GetWidth() or 0) - 470
+    -- a button per tab where the ledger is wide enough for them beside its title, the kinds, the export and the count
+    local asMenu = #tabItems > 0 and x > (book:GetWidth() or 0) - 540
     self.TabBar:SetShown(#tabItems > 0 and not asMenu)
     self.TabMenu:SetShown(asMenu)
     self.TabMenu:SetText(self.filter.tab and TabName(bank, self.filter.tab) or L.BANK_TABS_ALL)

@@ -326,7 +326,7 @@ local function Build(panel)
   end, function(row, m)
     row.member = m
     row.Level:SetText(m.level)
-    row.Name:SetText(W.ClassName(m.name, m.classFile) .. (m.rankIndex == 0 and " |cffffd100*|r" or ""))
+    row.Name:SetText(UI.RankMark(m.rankIndex) .. W.ClassName(m.name, m.classFile))
     row.Zone:SetText(m.zone or "")
     -- the two primary professions as icons, when switched on (settings.chatProfs, the options; off by
     -- default); without them the name takes their room
