@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.32.1 (2026-12-06)
+
+- Raidplaner, „Loot-Einstellungen …“: Das Menü ist jetzt nach System gruppiert, mit den Überschriften „Soft Reserve“ und „Loot Council“ und den jeweiligen Optionen eingerückt darunter. Eigene Werte des Raids stehen in Gold, Werte aus den Gildeneinstellungen grau mit „· Gilde“. Die Bedienhilfe steht oben, „Einstellungen der Gilde verwenden“ erscheint nur, wenn der Raid eigene Werte hat.
+
 ## 1.32.0 (2026-12-06)
 
 - Loot-Council-Demo: `/lc demo` oder der Knopf „Demo“ im Loot-Council-Tab (nur Offiziere). Startet die DKP-Demo mit Loot Council als Lootsystem und öffnet eine Leiche mit epischen Items.

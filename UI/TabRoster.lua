@@ -428,8 +428,6 @@ local function Build(panel)
     srMax = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 }, hrMax = { 0, 1, 2, 3, 4, 5 }, srQuality = { 2, 3, 4, 5 },
     lcTime = { 20, 30, 45, 60, 90, 120, 180, 300 }, lcVotes = { "open", "anon" },
   }
-  local OPT_LABEL = { srMax = "LOOT_OPT_SOFT", hrMax = "LOOT_OPT_HARD", srQuality = "LOOT_OPT_QUALITY",
-    lcTime = "LOOT_OPT_TIME", lcVotes = "LOOT_OPT_VOTES" }
   local function QualityName(q)
     local colors = rawget(_G, "ITEM_QUALITY_COLORS")
     local c = colors and colors[q]
@@ -461,33 +459,52 @@ local function Build(panel)
     for i, value in ipairs(list) do if value == current then at = i end end
     return list[(at - 1 + by) % #list + 1]
   end
+  -- grouped by system: a heading for soft reserves and one for the loot council, the settings below each
+  -- (the raid's own value gold, the guild's grey); the hint at the top, back to the guild's at the end
+  local OPT_SHORT = { srMax = "ROS_OPT_SRMAX", hrMax = "ROS_OPT_HRMAX", srQuality = "LOOT_OPT_QUALITY",
+    lcTime = "LOOT_OPT_TIME", lcVotes = "LOOT_OPT_VOTES" }
+  local GROUPS = { { title = "LOOT_PICK_SR", keys = { "srMax", "hrMax", "srQuality" } },
+    { title = "LOOT_PICK_LC", keys = { "lcTime", "lcVotes" } } }
   local function OptItems()
     local plan = view.id and RP.Get(view.id)
     if not plan then return {} end
     local config = ns.GameDKP.Config()
-    local items = { { text = L.ROS_OPTS_TITLE, isTitle = true } }
-    for _, key in ipairs(OptKeys(plan)) do
-      local own = plan.opts and plan.opts[key]
-      local value = own ~= nil and own or config[key]
-      local function Set(by)
-        view:Change(function(w)
-          w.opts = w.opts or {}
-          w.opts[key] = Step(key, value, by)
-        end)
+    local wanted = {}
+    for _, key in ipairs(OptKeys(plan)) do wanted[key] = true end
+    local items = { { text = L.ROS_OPTS_TITLE, isTitle = true }, { text = Gray(L.ROS_OPTS_HINT), disabled = true } }
+    local anyOwn = false
+    for _, group in ipairs(GROUPS) do
+      if wanted[group.keys[1]] then
+        items[#items + 1] = { text = " ", disabled = true }
+        items[#items + 1] = { text = L[group.title], isTitle = true }
+        for _, key in ipairs(group.keys) do
+          local own = plan.opts and plan.opts[key]
+          if own ~= nil then anyOwn = true end
+          local value = own ~= nil and own or config[key]
+          local function Set(by)
+            view:Change(function(w)
+              w.opts = w.opts or {}
+              w.opts[key] = Step(key, value, by)
+            end)
+          end
+          local shown = own ~= nil and ("|cffffd100" .. OptValue(key, value) .. "|r")
+            or Gray(OptValue(key, value) .. "  · " .. L.ROS_OPTS_GUILD)
+          items[#items + 1] = { text = "   " .. L[OPT_SHORT[key]] .. ":  " .. shown,
+            onClick = function()
+              Set(1)
+              W.OpenMenu(view.OptsButton, OptItems(), 280, OptItems)
+            end,
+            onRightClick = function() Set(-1) end }
+        end
       end
-      items[#items + 1] = { text = L[OPT_LABEL[key]] .. ":  " .. (own ~= nil and OptValue(key, value)
-          or Gray(OptValue(key, value) .. " (" .. L.ROS_OPTS_GUILD .. ")")),
-        onClick = function()
-          Set(1)
-          W.OpenMenu(view.OptsButton, OptItems(), 260, OptItems)
-        end,
-        onRightClick = function() Set(-1) end }
     end
-    items[#items + 1] = { text = Gray(L.ROS_OPTS_HINT), disabled = true }
-    items[#items + 1] = { text = L.ROS_OPTS_RESET, onClick = function() view:Change(function(w) w.opts = nil end) end }
+    if anyOwn then
+      items[#items + 1] = { text = " ", disabled = true }
+      items[#items + 1] = { text = L.ROS_OPTS_RESET, onClick = function() view:Change(function(w) w.opts = nil end) end }
+    end
     return items
   end
-  view.OptsButton = W.Button(row2, L.ROS_OPTS, function(self) W.OpenMenu(self, OptItems(), 260, OptItems) end,
+  view.OptsButton = W.Button(row2, L.ROS_OPTS, function(self) W.OpenMenu(self, OptItems(), 280, OptItems) end,
     130, { small = true })
   view.OptsButton:SetPoint("LEFT", view.LootButton, "RIGHT", 10, 0)
   W.Tooltip(view.OptsButton, L.ROS_OPTS, L.ROS_OPTS_TIP)
