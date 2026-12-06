@@ -291,7 +291,9 @@ function PRE.Create(planId, max, hmax)
   local raid = plan.raid and ns.RaidGroups.RaidById(ns.GameRaidGroups.Raids(), plan.raid)
   local id = ns.Names.Key(ns.PlayerName()):gsub("[%s%-|]", "") .. "-" .. ns.Now() .. "-" .. math.random(100, 999)
   local list, why = SaveList({ id = id, name = raid and raid.name or plan.name, open = true,
-    max = max or ns.GameSR.Max(), hmax = hmax or ns.GameSR.HardMax(), plan = plan.id, raid = plan.raid,
+    -- (the line-up's own loot settings first: the loot system "both", set in the raid planner)
+    max = max or (plan.opts and plan.opts.srMax) or ns.GameSR.Max(),
+    hmax = hmax or (plan.opts and plan.opts.hrMax) or ns.GameSR.HardMax(), plan = plan.id, raid = plan.raid,
     names = PlanNames(plan), hard = {} })
   if list then
     local say = ns.L.RES_PRE_SAY_OPEN:format(list.name, list.max) .. (list.hmax > 0 and (" " .. ns.L.RES_SAY_OPEN_HARD:format(list.hmax)) or "")

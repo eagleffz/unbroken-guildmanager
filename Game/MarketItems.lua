@@ -193,7 +193,7 @@ function MI.SuggestLoot(text, max)
   max = max or 8
   if #text < 2 or max <= 0 or not DB() then return {} end
   local pat = Pattern(text)
-  local minQ = ns.GameDKP.Config().srQuality or 4
+  local minQ = ns.GameDKP.LootOpt("srQuality") or 4
   local found = {}
   for id, name in pairs(db.names) do
     local at = name:find(pat)

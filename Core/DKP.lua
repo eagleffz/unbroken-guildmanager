@@ -83,6 +83,23 @@ DKP.LIMITS = LIMITS
 local function IsInt(n) return type(n) == "number" and n == n and n == math.floor(n) end
 local function Text(s) return type(s) == "string" and s:sub(1, DKP.MAX_TEXT) or nil end
 
+-- The loot settings a raid can have of its own (the loot system "both": set per line-up in the raid planner)
+DKP.LOOT_OPTS = { "srMax", "hrMax", "srQuality", "lcTime", "lcVotes" }
+-- A raid's own loot settings, clean: only those set and valid ({} without any)
+function DKP.LootOpts(raw)
+  local out = {}
+  if type(raw) ~= "table" then return out end
+  for _, key in ipairs(DKP.LOOT_OPTS) do
+    local value = raw[key]
+    if CHOICES[key] then
+      if CHOICES[key][value] then out[key] = value end
+    elseif IsInt(value) and value >= LIMITS[key][1] and value <= LIMITS[key][2] then
+      out[key] = value
+    end
+  end
+  return out
+end
+
 -- The guild's settings: what is stored, each value within its bounds, else the default
 function DKP.Config(stored)
   local config = {}

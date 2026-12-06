@@ -47,12 +47,12 @@ end
 
 
 function GameSR.Max()
-  return math.max(1, math.min(MAX_RES, ns.GameDKP.Config().srMax or 1))
+  return math.max(1, math.min(MAX_RES, ns.GameDKP.LootOpt("srMax") or 1))
 end
 
 -- the hard reserves a player may set himself (config.hrMax; 0: only the host gives them)
 function GameSR.HardMax()
-  return math.max(0, math.min(MAX_HARD, ns.GameDKP.Config().hrMax or 0))
+  return math.max(0, math.min(MAX_HARD, ns.GameDKP.LootOpt("hrMax") or 0))
 end
 GameSR.MAX_HARD = MAX_HARD
 

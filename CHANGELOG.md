@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.31.0 (2026-12-06)
+
+- Lootsystem „Pro Raid“: Die Einstellungen gehören jetzt in den Raid. Im Management steht bei „Pro Raid“ nur noch eine Erklärung, kein Einstellungskasten mehr.
+- Raidplaner: Über den Gruppen gibt es eine zweite Zeile mit „Loot“ (Art) und „Loot-Einstellungen …“. Bei Soft Reserve: Reservierungen und Hard Reserves pro Spieler, Item-Vorschläge ab. Bei Loot Council: Antwortzeit und Stimmen. Klick wechselt zum nächsten Wert, Rechtsklick zurück. Nicht gesetzte Werte kommen grau aus den Gildeneinstellungen.
+- Daneben eine Kurzübersicht, z. B. „3 SR · 1 HR · ab Episch“.
+- Beim Raidstart gelten die Einstellungen des Raids und gehen an die Raidmitglieder. Listen vor dem Raid übernehmen die Reservierungen pro Spieler der Aufstellung.
+
 ## 1.30.1 (2026-12-06)
 
 - Bestätigungsfragen im Kampf: Reine Addon-Aktionen (z. B. Aufstellung oder Raid im Raidplaner löschen) funktionieren jetzt auch im Kampf. Bisher blockierte der „Ja“-Knopf still, die Meldung kam nur im Chat.

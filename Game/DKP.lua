@@ -84,6 +84,19 @@ function GameDKP.LootMode()
   return info and info.loot or "dkp"
 end
 
+-- A loot setting (srMax, hrMax, srQuality, lcTime, lcVotes) as it counts now: with the loot system "both"
+-- the running raid's own (raid.opts, set in the raid planner; the raid info of the group's loot master),
+-- else, or where the raid has none, the guild's (Management tab)
+function GameDKP.LootOpt(key)
+  local config = GameDKP.Config()
+  if config.system == "both" then
+    local raid = GameDKP.Raid()
+    local opts = raid and raid.opts or (not raid and GameDKP.raidInfo and GameDKP.raidInfo.opts)
+    if type(opts) == "table" and opts[key] ~= nil then return opts[key] end
+  end
+  return config[key]
+end
+
 local version = 0
 local cache = {}
 local function Changed()
@@ -804,7 +817,7 @@ local function BroadcastRaid(force)
   local raid = GameDKP.Raid()
   if raid then
     Send("RAID", { on = true, l = raid.label, p = raid.group, st = math.max(0, ns.Now() - (raid.start or ns.Now())),
-      lc = raid.loot == "lc" or nil, lt = raid.loot }, "GROUP", nil, true)
+      lc = raid.loot == "lc" or nil, lt = raid.loot, o = raid.opts }, "GROUP", nil, true)
   else
     Send("RAID", { on = false }, "GROUP", nil, true)
   end
@@ -823,12 +836,17 @@ end
 -- groupId: a planned raid group (UI/RaidGroups.lua), or nil for whoever is in the group.
 -- label: the raid's name in the entries' reasons and on the raid bar.
 -- loot: with the loot system "both" (picked per raid), how this raid's loot goes: "dkp" (default), "sr" or "lc"
-function GameDKP.StartRaid(groupId, label, loot)
+-- opts: with "both", the raid's own loot settings (Core/DKP.lua LootOpts; the raid planner)
+function GameDKP.StartRaid(groupId, label, loot, opts)
   local data = GameDKP.Data()
   if not data or not GameDKP.CanEdit() then return false end
   data.raid = { by = ns.PlayerName(), start = ns.Now(), kills = {}, group = groupId, label = label, bosses = 0, bossDkp = 0,
     bonus = {}, open = {}, trades = {}, dismissed = {}, wasInRaid = InRaidInstance() }
   if GameDKP.Config().system == "both" and (loot == "lc" or loot == "sr") then data.raid.loot = loot end
+  if GameDKP.Config().system == "both" then
+    local clean = DKP.LootOpts(opts)
+    if next(clean) then data.raid.opts = clean end
+  end
   GameDKP.missedBosses = {}
   RememberGroup()
   Changed()
@@ -1909,7 +1927,8 @@ function GROUP.RAID(d, sender)
     local same = info and ns.Names.Same(info.lm, sender)
     GameDKP.raidInfo = { label = type(d.l) == "string" and d.l:sub(1, 40) or nil, lm = sender, pool = type(d.p) == "string" and d.p or "",
       start = ns.Now() - math.max(0, tonumber(d.st) or 0), last = same and info.last or nil,
-      loot = (d.lt == "sr" or d.lt == "lc") and d.lt or d.lc and "lc" or "dkp" }
+      loot = (d.lt == "sr" or d.lt == "lc") and d.lt or d.lc and "lc" or "dkp",
+      opts = DKP.LootOpts(d.o) }
   elseif info and ns.Names.Same(info.lm, sender) then
     GameDKP.raidInfo = nil
   end

@@ -275,8 +275,8 @@ local function Build(panel)
   function view:LayoutLoot(system)
     local n = 0
     for _, button in ipairs(self.LootRows) do
-      -- (per raid: the soft reserve and loot council settings; DKP for bosses is always on there)
-      local shown = button.key == system or (system == "both" and button.key ~= "dkp" and button ~= self.LcPoints)
+      -- (per raid: the settings are the raid's own, in the raid planner; no box here)
+      local shown = button.key == system
       button:SetShown(shown)
       button.Label:SetShown(shown)
       if shown then
@@ -613,7 +613,8 @@ local function Build(panel)
     self:RefreshDecay()
     local config = G.Config()
     self.LootSystem:SetValue(config.system)
-    self.LootInfo:SetText(config.system == "sr" and L.LOOT_SYSTEM_SR_INFO or config.system == "lc" and L.LOOT_SYSTEM_LC_INFO or L.LOOT_SYSTEM_DKP_INFO)
+    self.LootInfo:SetText(config.system == "sr" and L.LOOT_SYSTEM_SR_INFO or config.system == "lc" and L.LOOT_SYSTEM_LC_INFO
+      or config.system == "both" and L.LOOT_SYSTEM_BOTH_INFO or L.LOOT_SYSTEM_DKP_INFO)
     self.SrMax:SetText(tostring(config.srMax))
     self.HrMax:SetText(config.hrMax == 0 and L.RES_HMAX_HOST or tostring(config.hrMax))
     self.SrQuality:SetText(self.QualityText(config.srQuality))

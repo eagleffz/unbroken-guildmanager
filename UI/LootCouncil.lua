@@ -345,7 +345,7 @@ local function BuildCouncil()
       if c.t then GameTooltip:AddLine(c.t, 1, 1, 1, true) end
       for _, id in ipairs(c.e) do GameTooltip:AddLine(L.LC_WORN:format(ns.GameSR.Link(id))) end
       if #c.votes > 0 then
-        if ns.GameDKP.Config().lcVotes == "open" or LC.IsLM(LC.Get(cwSid)) then
+        if ns.GameDKP.LootOpt("lcVotes") == "open" or LC.IsLM(LC.Get(cwSid)) then
           local names = {}
           for i, n in ipairs(c.votes) do names[i] = Colored(n) end
           GameTooltip:AddLine(L.LC_VOTED_BY:format(table.concat(names, ", ")), 0.3, 0.9, 0.3, true)
@@ -764,8 +764,8 @@ local function BuildTab(panel)
         box.Label:SetText(L["LC_RESP_" .. r] .. Gray("  →"))
       end
       self.RespSave:SetShown(can)
-      self.Info:SetText(Gray(L.LC_COUNCIL_BAR:format(ns.GameDKP.Config().lcTime,
-        ns.GameDKP.Config().lcVotes == "open" and L.LC_VOTES_OPEN or L.LC_VOTES_ANON)))
+      self.Info:SetText(Gray(L.LC_COUNCIL_BAR:format(ns.GameDKP.LootOpt("lcTime"),
+        ns.GameDKP.LootOpt("lcVotes") == "open" and L.LC_VOTES_OPEN or L.LC_VOTES_ANON)))
     end
   end
   function view:OnShow() self:Refresh() end

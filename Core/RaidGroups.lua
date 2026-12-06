@@ -8,6 +8,7 @@
 --             s = { { slot, name, role } } (the raid planner's places, UI/TabRoster.lua), b = { names } (bench),
 --             pool = nil (its own DKP pool) | "~" (the general pool) | another group's id,
 --             loot = nil (the guild's loot system) | "dkp" | "sr" | "lc" (with the loot system "both": how its raid's loot goes),
+--             opts = { srMax, hrMax, srQuality, lcTime, lcVotes } (with "both": the raid's own loot settings),
 --             deleted = true (a removed group stays as a marker, so the sync does not bring it back) }
 local _, ns = ...
 
@@ -153,7 +154,7 @@ function RG.Validate(raw, now)
   if not SIZE_OK[raw.size] then return nil end
   local group = { id = id, ts = raw.ts, by = raw.by, size = raw.size, name = Text(raw.name) or "?",
     raid = Text(raw.raid, 24), when = Text(raw.when), members = {}, s = {}, b = {}, pool = Text(raw.pool, 40),
-    loot = RG.LOOT_OK[raw.loot] and raw.loot or nil }
+    loot = RG.LOOT_OK[raw.loot] and raw.loot or nil, opts = ns.DKP.LootOpts(raw.opts) }
   local seen = {}
   for _, entry in ipairs(type(raw.members) == "table" and raw.members or {}) do
     local name = type(entry) == "table" and Text(entry.n, 60)

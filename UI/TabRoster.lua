@@ -335,17 +335,26 @@ local function Build(panel)
   view.Mid, view.Right, view.Body = mid, right, body
 
   -- above the groups: the date, the DKP pool, publish (a draft), CSV ---------------------------------
-  local STRIP_H = 26
+  -- two rows: date, pool, publish, CSV; below them the loot (type and its settings)
+  local STRIP_H = 52
   local strip = ns.CreateFrame("Frame", nil, mid)
   strip:SetPoint("TOPLEFT", 0, 0)
   strip:SetPoint("TOPRIGHT", 0, 0)
   strip:SetHeight(STRIP_H - 4)
   view.Strip = strip
-  view.State = W.Text(strip, "GameFontNormalSmall")
+  local row1 = ns.CreateFrame("Frame", nil, strip)
+  row1:SetPoint("TOPLEFT", 0, 0)
+  row1:SetPoint("TOPRIGHT", 0, 0)
+  row1:SetHeight(22)
+  local row2 = ns.CreateFrame("Frame", nil, strip)
+  row2:SetPoint("TOPLEFT", 0, -25)
+  row2:SetPoint("TOPRIGHT", 0, -25)
+  row2:SetHeight(22)
+  view.State = W.Text(row1, "GameFontNormalSmall")
   view.State:SetPoint("LEFT", 2, 0)
-  local whenLabel = W.Text(strip, "GameFontNormalSmall", L.ROS_WHEN)
+  local whenLabel = W.Text(row1, "GameFontNormalSmall", L.ROS_WHEN)
   whenLabel:SetPoint("LEFT", view.State, "RIGHT", 12, 0)
-  view.When = W.EditBox(strip, 80)
+  view.When = W.EditBox(row1, 80)
   view.When:SetPoint("LEFT", whenLabel, "RIGHT", 6, 0)
   view.When:SetMaxLetters(40)
   view.When:SetScript("OnEnterPressed", function(self)
@@ -358,7 +367,7 @@ local function Build(panel)
     view:Refresh()
   end)
   W.Tooltip(view.When, L.ROS_WHEN, L.ROS_WHEN_TIP)
-  local poolLabel = W.Text(strip, "GameFontNormalSmall", L.ROS_POOL)
+  local poolLabel = W.Text(row1, "GameFontNormalSmall", L.ROS_POOL)
   poolLabel:SetPoint("LEFT", view.When, "RIGHT", 12, 0)
   -- the pool's text: its own (a draft: the general one until it is published), the general one, another's
   local function PoolText(plan)
@@ -370,7 +379,7 @@ local function Build(panel)
     end
     return L.ROS_POOL_OWN
   end
-  view.PoolButton = W.MenuButton(strip, "", function()
+  view.PoolButton = W.MenuButton(row1, "", function()
     local plan = view.id and RP.Get(view.id)
     if not plan then return {} end
     local own = not plan.pool or plan.pool == plan.id
@@ -391,9 +400,9 @@ local function Build(panel)
   W.Tooltip(view.PoolButton, L.ROS_POOL, L.ROS_POOL_PICK_TIP)
   -- how the raid's loot goes (the loot system "both": picked per raid; else the guild's loot system)
   local LOOT_TEXT = { dkp = L.LOOT_PICK_DKP, sr = L.LOOT_PICK_SR, lc = L.LOOT_PICK_LC }
-  local lootLabel = W.Text(strip, "GameFontNormalSmall", L.ROS_LOOT)
-  lootLabel:SetPoint("LEFT", view.PoolButton, "RIGHT", 12, 0)
-  view.LootButton = W.MenuButton(strip, "", function()
+  local lootLabel = W.Text(row2, "GameFontNormalSmall", L.ROS_LOOT)
+  lootLabel:SetPoint("LEFT", 2, 0)
+  view.LootButton = W.MenuButton(row2, "", function()
     local plan = view.id and RP.Get(view.id)
     if not plan then return {} end
     local items = { { text = L.LOOT_PICK_TITLE, isTitle = true },
@@ -412,7 +421,95 @@ local function Build(panel)
     if system ~= "both" then return Gray(LOOT_TEXT[system] or system) end
     return plan and plan.loot and LOOT_TEXT[plan.loot] or L.ROS_LOOT_ASK
   end
-  view.Csv = W.Button(strip, L.EXPORT_BUTTON, function()
+
+  -- the raid's own loot settings (Core/DKP.lua LootOpts), for the loot type picked (asked at the start:
+  -- both kinds). Unset: the guild's (Management), shown grey. Click: the next value, right-click: back.
+  local CYCLE = {
+    srMax = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 }, hrMax = { 0, 1, 2, 3, 4, 5 }, srQuality = { 2, 3, 4, 5 },
+    lcTime = { 20, 30, 45, 60, 90, 120, 180, 300 }, lcVotes = { "open", "anon" },
+  }
+  local OPT_LABEL = { srMax = "LOOT_OPT_SOFT", hrMax = "LOOT_OPT_HARD", srQuality = "LOOT_OPT_QUALITY",
+    lcTime = "LOOT_OPT_TIME", lcVotes = "LOOT_OPT_VOTES" }
+  local function QualityName(q)
+    local colors = rawget(_G, "ITEM_QUALITY_COLORS")
+    local c = colors and colors[q]
+    local name = rawget(_G, "ITEM_QUALITY" .. q .. "_DESC") or tostring(q)
+    return c and c.hex and (c.hex .. name .. "|r") or name
+  end
+  local function OptValue(key, value)
+    if key == "hrMax" and value == 0 then return L.RES_HMAX_HOST end
+    if key == "srQuality" then return QualityName(value) end
+    if key == "lcTime" then return L.LOOT_VAL_SECONDS:format(value) end
+    if key == "lcVotes" then return value == "open" and L.LOOT_VAL_OPEN or L.LOOT_VAL_ANON end
+    return tostring(value)
+  end
+  -- the settings that count for the loot type of a plan
+  local function OptKeys(plan)
+    local loot = plan and plan.loot
+    local keys = {}
+    if loot == "sr" or not loot then
+      for _, key in ipairs({ "srMax", "hrMax", "srQuality" }) do keys[#keys + 1] = key end
+    end
+    if loot == "lc" or not loot then
+      for _, key in ipairs({ "lcTime", "lcVotes" }) do keys[#keys + 1] = key end
+    end
+    return keys
+  end
+  local function Step(key, current, by)
+    local list = CYCLE[key]
+    local at = 1
+    for i, value in ipairs(list) do if value == current then at = i end end
+    return list[(at - 1 + by) % #list + 1]
+  end
+  local function OptItems()
+    local plan = view.id and RP.Get(view.id)
+    if not plan then return {} end
+    local config = ns.GameDKP.Config()
+    local items = { { text = L.ROS_OPTS_TITLE, isTitle = true } }
+    for _, key in ipairs(OptKeys(plan)) do
+      local own = plan.opts and plan.opts[key]
+      local value = own ~= nil and own or config[key]
+      local function Set(by)
+        view:Change(function(w)
+          w.opts = w.opts or {}
+          w.opts[key] = Step(key, value, by)
+        end)
+      end
+      items[#items + 1] = { text = L[OPT_LABEL[key]] .. ":  " .. (own ~= nil and OptValue(key, value)
+          or Gray(OptValue(key, value) .. " (" .. L.ROS_OPTS_GUILD .. ")")),
+        onClick = function()
+          Set(1)
+          W.OpenMenu(view.OptsButton, OptItems(), 260, OptItems)
+        end,
+        onRightClick = function() Set(-1) end }
+    end
+    items[#items + 1] = { text = Gray(L.ROS_OPTS_HINT), disabled = true }
+    items[#items + 1] = { text = L.ROS_OPTS_RESET, onClick = function() view:Change(function(w) w.opts = nil end) end }
+    return items
+  end
+  view.OptsButton = W.Button(row2, L.ROS_OPTS, function(self) W.OpenMenu(self, OptItems(), 260, OptItems) end,
+    130, { small = true })
+  view.OptsButton:SetPoint("LEFT", view.LootButton, "RIGHT", 10, 0)
+  W.Tooltip(view.OptsButton, L.ROS_OPTS, L.ROS_OPTS_TIP)
+  view.OptsText = W.Text(row2, "GameFontDisableSmall")
+  view.OptsText:SetPoint("LEFT", view.OptsButton, "RIGHT", 10, 0)
+  view.OptsText:SetPoint("RIGHT", -2, 0)
+  view.OptsText:SetJustifyH("LEFT")
+  view.OptsText:SetWordWrap(false)
+  -- in a line: the settings that count for the raid (its own white, the guild's grey)
+  function view.OptsSummary(plan)
+    local config = ns.GameDKP.Config()
+    local parts = {}
+    for _, key in ipairs(OptKeys(plan)) do
+      local own = plan.opts and plan.opts[key]
+      local value = own ~= nil and own or config[key]
+      local text = key == "srMax" and L.ROS_SUM_SR:format(value) or key == "hrMax" and L.ROS_SUM_HR:format(value)
+        or key == "srQuality" and L.ROS_SUM_FROM:format(QualityName(value)) or OptValue(key, value)
+      parts[#parts + 1] = own ~= nil and ("|cffffffff" .. text .. "|r") or text
+    end
+    return table.concat(parts, "  ·  ")
+  end
+  view.Csv = W.Button(row1, L.EXPORT_BUTTON, function()
     local plan = view.id and RP.Get(view.id)
     if not plan then return end
     -- the export of a raid group (UI/Export.lua): the planned players with role and their DKP in the pool
@@ -423,7 +520,7 @@ local function Build(panel)
   end, 50, { small = true })
   view.Csv:SetPoint("RIGHT", 0, 0)
   W.Tooltip(view.Csv, L.EXPORT_BUTTON, L.EXPORT_BUTTON_TIP)
-  view.Publish = W.Button(strip, L.ROS_PUBLISH, function()
+  view.Publish = W.Button(row1, L.ROS_PUBLISH, function()
     local plan = view.id and RP.Get(view.id)
     if not plan or plan.published then return end
     UI.Confirm(L.ROS_PUBLISH_CONFIRM:format(plan.name), { run = function()
@@ -644,6 +741,12 @@ local function Build(panel)
       self.PoolButton:SetText(self.PoolText(plan))
       self.LootButton:SetText(self.LootText(plan))
       self.LootButton:SetEnabled(can and ns.GameDKP.Config().system == "both")
+      -- the raid's own loot settings only with "per raid" (else the Management tab has them) and not for DKP
+      local perRaid = ns.GameDKP.Config().system == "both" and plan.loot ~= "dkp"
+      self.OptsButton:SetShown(perRaid)
+      self.OptsButton:SetEnabled(can)
+      self.OptsText:SetShown(perRaid)
+      if perRaid then self.OptsText:SetText(self.OptsSummary(plan)) end
       self.Publish:SetShown(can and not plan.published)
     end
     local raid = plan and self.RaidOf(plan.raid)

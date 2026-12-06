@@ -526,7 +526,7 @@ function LC.Start(link, key, slot)
   for _, item in pairs(Items()) do
     if key and item.key == key and not item.done and LC.IsLM(item) then return false, "up" end
   end
-  local seconds = ns.GameDKP.Config().lcTime or 60
+  local seconds = ns.GameDKP.LootOpt("lcTime") or 60
   local raid = ns.GameDKP.Raid()
   local item = { sid = ("%x%x"):format(math.random(0, 65535), ns.Now() % 65536) .. math.random(10, 99), link = link,
     id = ns.GameSR.ItemID(link), n = NextNumber(), key = key, slot = slot, lm = ns.PlayerName(), ends = ns.Now() + seconds,
@@ -569,7 +569,7 @@ function LC.Award(sid, name)
   local reason = L().LC_REASON
   if rec then reason = reason .. ": " .. LC.ResponseText(rec.r) end
   local votes = #(LC.Votes(item)[ns.Names.Key(name)] or {})
-  if votes > 0 and ns.GameDKP.Config().lcVotes == "open" then reason = reason .. " (" .. L().LC_VOTES_N:format(votes) .. ")" end
+  if votes > 0 and ns.GameDKP.LootOpt("lcVotes") == "open" then reason = reason .. " (" .. L().LC_VOTES_N:format(votes) .. ")" end
   local entry, why = ns.GameDKP.Charge(name, 0, item.link, reason, ns.GameDKP.Pool(), nil)
   if not entry then return false, why end
   item.done = { name = name }
