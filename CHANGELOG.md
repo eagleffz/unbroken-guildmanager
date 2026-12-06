@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.26.0 (2026-12-06)
+
+- Loot Council optional ohne DKP (Management: „Mit DKP“ / „Ohne DKP (nur Loot Council)“). Ohne DKP gibt es keine Boss-DKP, keine Boni und keinen DKP-Reiter; Bosskills werden nur gezählt. Raids werden weiter gestartet und geloggt (für die Teilnahme), der Loot steht im Ledger (Historie).
+- Raid-Leiste zeigt ohne DKP die offenen Loot-Council-Antworten statt des DKP-Stands; der Knopf öffnet das Council- bzw. Antwortfenster.
+
 ## 1.25.0 (2026-12-06)
 
 - Loot Council als drittes Lootsystem (Management: DKP / Soft Reserve / Loot Council), mit Antwortzeit und Stimmen offen/anonym.

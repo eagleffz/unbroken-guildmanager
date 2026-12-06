@@ -67,6 +67,12 @@ function GameDKP.Config()
   return DKP.Config(data and data.config)
 end
 
+-- Whether DKP points are given at all: not with the loot council set to work without DKP (config.lcPoints)
+function GameDKP.Points()
+  local config = GameDKP.Config()
+  return not (config.system == "lc" and not config.lcPoints)
+end
+
 local version = 0
 local cache = {}
 local function Changed()
@@ -835,6 +841,7 @@ end
 
 -- A bonus to everyone of the guild in the group: "ontime" or "finish"
 function GameDKP.Bonus(kind)
+  if not GameDKP.Points() then return nil, "zero" end
   local config = GameDKP.Config()
   local amount = config[kind]
   if not amount or amount <= 0 then return nil, "zero" end
@@ -847,7 +854,7 @@ end
 -- Ends the raid, with the raid end bonus when it is not booked yet
 function GameDKP.FinishRaid()
   local raid = GameDKP.Raid()
-  if raid and not raid.bonus.finish and GameDKP.Config().finish > 0 then GameDKP.Bonus("finish") end
+  if raid and not raid.bonus.finish and GameDKP.Config().finish > 0 and GameDKP.Points() then GameDKP.Bonus("finish") end
   GameDKP.EndRaid()
 end
 
@@ -856,6 +863,16 @@ GameDKP.missedBosses = {}
 
 function GameDKP.OnEncounterEnd(encounterID, name, _, _, success)
   if success ~= 1 or not GameDKP.CanEdit() then return end
+  -- the loot council without DKP: the kill only counts for the raid log, nothing to book
+  if not GameDKP.Points() then
+    local raid = GameDKP.Raid()
+    if raid and not ns.IsSecret(encounterID) and not raid.kills[encounterID] then
+      raid.kills[encounterID] = true
+      raid.bosses = (raid.bosses or 0) + 1
+      RaidChanged()
+    end
+    return
+  end
   local boss = (type(name) == "string" and not ns.IsSecret(name)) and name or ns.L.DKP_BOSS
   local raid = GameDKP.Raid()
   if not raid then
@@ -1081,13 +1098,14 @@ function GameDKP.Reminders()
     end)
   end
   local config = GameDKP.Config()
-  if not raid.bonus.ontime and config.ontime > 0 and ns.Now() - (raid.start or ns.Now()) > ONTIME_AFTER then
+  local points = GameDKP.Points()
+  if points and not raid.bonus.ontime and config.ontime > 0 and ns.Now() - (raid.start or ns.Now()) > ONTIME_AFTER then
     Add("ontime", L.REM_ONTIME:format(config.ontime), function() GameDKP.Bonus("ontime") end)
   end
   local gone = not GameDKP.demo and not (IsInGroup and IsInGroup())
   local left = raid.wasInRaid and not InRaidInstance()
   if gone or left then
-    Add("end", raid.bonus.finish and L.REM_END or L.REM_END_BONUS:format(config.finish), function() GameDKP.FinishRaid() end)
+    Add("end", (raid.bonus.finish or not points or config.finish <= 0) and L.REM_END or L.REM_END_BONUS:format(config.finish), function() GameDKP.FinishRaid() end)
   end
   return list
 end

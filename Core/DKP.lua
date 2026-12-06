@@ -43,6 +43,7 @@ DKP.DEFAULTS = {
   system = "dkp",   -- the loot system: "dkp" (auctions and rolls) or "sr" (soft reserves, Game/SoftRes.lua)
   lcTime = 60,      -- loot council (system "lc", Game/LootCouncil.lua): seconds to answer
   lcVotes = "open", -- the council sees who voted for whom ("open") or only how many ("anon")
+  lcPoints = true,  -- loot council with DKP for bosses and bonuses (false: no DKP at all, only the loot council)
   srMax = 1,        -- soft reserves per player
   hrMax = 0,        -- hard reserves a player may set himself (0: only the host gives them)
   srQuality = 4,    -- the reserve window suggests items from this quality on (4 = epic)

@@ -92,7 +92,9 @@ local function Build()
   hud.Lock:SetPoint("RIGHT", hud.Fold, "LEFT", -2, 0)
   -- the raid group's DKP in a small window
   hud.Standings = W.Button(hud, L.ST_BUTTON, function()
-    if ns.GameSR.Enabled() then UI.SoftRes.Toggle() else UI.DKPStandings.Toggle() end
+    if ns.GameSR.Enabled() then UI.SoftRes.Toggle()
+    elseif not ns.GameDKP.Points() then UI.LootCouncil.Open()
+    else UI.DKPStandings.Toggle() end
   end, 40, { small = true, pad = 10 })
   hud.Standings:SetHeight(18)
   hud.Standings:SetPoint("RIGHT", hud.Lock, "LEFT", -4, 0)
@@ -251,7 +253,7 @@ function HUD.Refresh()
   hud.Lock.Text:SetText(settings.dkpHudLocked and "|cffffd100L|r" or "|cff777777L|r")
   hud.Fold.Text:SetText(settings.dkpHudFolded and "+" or "–")
   -- soft reserves: the reserves window instead of the DKP standings
-  hud.Standings:SetText(ns.GameSR.Enabled() and L.RES_HUD_BUTTON or L.ST_BUTTON)
+  hud.Standings:SetText(ns.GameSR.Enabled() and L.RES_HUD_BUTTON or (not ns.GameDKP.Points() and L.LC_BUTTON) or L.ST_BUTTON)
 
   local lines, n = {}, 0
   local function Add(text, opts)
@@ -265,6 +267,11 @@ function HUD.Refresh()
       local links = {}
       for i, id in ipairs(ns.GameSR.Mine()) do links[i] = ns.GameSR.Link(id) end
       Add(#links > 0 and L.RES_HUD_MINE:format(table.concat(links, ", ")) or ("|cff999999" .. L.RES_HUD_NONE .. "|r"))
+    elseif not G.Points() then
+      -- the loot council without DKP: the items still waiting for the player's answer
+      local open = #ns.GameLC.Unanswered()
+      Add(open > 0 and ("|cffffd100" .. L.LC_HUD_OPEN:format(open) .. "|r") or ("|cff999999" .. L.LC_HUD_NONE .. "|r"),
+        open > 0 and { action = function() UI.LootCouncil.Respond.Show() end } or nil)
     else
       -- the player's DKP
       local mine = G.MyBalance()
@@ -306,7 +313,7 @@ function HUD.Refresh()
     -- officers: boss kills, presence, reminders
     if raid then
       local present, total, missing = Presence(raid)
-      local text = L.HUD_BOSSES:format(raid.bosses or 0, raid.bossDkp or 0)
+      local text = G.Points() and L.HUD_BOSSES:format(raid.bosses or 0, raid.bossDkp or 0) or L.LC_HUD_BOSSES:format(raid.bosses or 0)
       if present then text = text .. "  ·  " .. L.HUD_PRESENT:format(present == total and "|cff40e040" or "|cffffd100", present, total) end
       Add(text, { tip = missing and #missing > 0 and function(tip)
         tip:SetText(L.HUD_MISSING)
@@ -393,6 +400,6 @@ function HUD.Toggle()
   HUD.Refresh()
 end
 
-for _, event in ipairs({ "DKP", "DKP_RAID", "DKP_ACTIVE", "DKP_SESSION", "DKP_LOOT" }) do
+for _, event in ipairs({ "DKP", "DKP_RAID", "DKP_ACTIVE", "DKP_SESSION", "DKP_LOOT", "LC" }) do
   ns.On(event, function() HUD.Refresh() end)
 end
