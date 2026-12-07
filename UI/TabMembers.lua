@@ -652,6 +652,7 @@ local function Build(panel)
 
   function view:SetEditing(on)
     self.editing = on and true or false
+    page.hold = self.editing or nil -- (the summary spans the bar meanwhile; W.Page leaves it alone)
     if not self.editing and drag then self:Drop(true) end
     self.Tools:Set(self.editing)
     self.Reset:SetShown(not self.editing)

@@ -177,7 +177,7 @@ local function BuildCreate()
     end
     if #items == 1 then items[2] = { text = L.RG_NO_RAIDS, disabled = true } end
     return items
-  end, 170, 200)
+  end, 170, 170)
   cw.Raid:SetPoint("TOPLEFT", 16, -96)
   Label(L.RG_WHEN, 200, -82)
   cw.When = W.EditBox(cw, 150)

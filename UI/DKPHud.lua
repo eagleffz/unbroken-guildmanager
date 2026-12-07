@@ -379,14 +379,17 @@ function HUD.Refresh()
     hud.Undo:Hide()
   end
   local showButtons = raid ~= nil and not settings.dkpHudFolded
-  for _, button in ipairs({ hud.LootButton, hud.BonusButton, hud.EndButton }) do button:SetShown(showButtons) end
+  -- (the bonuses are DKP: none with the loot council without DKP points)
+  local bonus = showButtons and G.Points()
+  for _, button in ipairs({ hud.LootButton, hud.EndButton }) do button:SetShown(showButtons) end
+  hud.BonusButton:SetShown(bonus)
   if showButtons then
     hud.LootButton:ClearAllPoints()
     hud.LootButton:SetPoint("TOPLEFT", 10, buttonsY)
     hud.BonusButton:ClearAllPoints()
     hud.BonusButton:SetPoint("LEFT", hud.LootButton, "RIGHT", 4, 0)
     hud.EndButton:ClearAllPoints()
-    hud.EndButton:SetPoint("LEFT", hud.BonusButton, "RIGHT", 4, 0)
+    hud.EndButton:SetPoint("LEFT", bonus and hud.BonusButton or hud.LootButton, "RIGHT", 4, 0)
     hud.EndButton:SetText(Armed(hud.EndButton) and ("|cffff5a4a" .. hud.EndButton.armedText() .. "|r") or L.DKP_RAID_END)
     buttonsY = buttonsY - 26
   end

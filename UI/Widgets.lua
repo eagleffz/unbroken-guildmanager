@@ -403,8 +403,11 @@ W.SEARCH_W = 220
 
 -- page.Bar, page.Body; page:Left(control) / page:Right(control) chain controls into the toolbar from
 -- its left and right end; page:Fill(text) spans a text over the room between the two.
+-- When the two chains do not fit side by side (a narrow window, the tabs' column, long texts), the right
+-- chain moves to a second line under the bar and the body down by a line; back again once there is room.
+-- (Measured, not guessed: buttons widen with their texts, some show only for officers or in a raid.)
 function W.Page(panel)
-  local page = {}
+  local page = { rights = {} }
   rawset(panel, "UnbrokenGMPage", page) -- (the controller goes along its toolbar, UI/Main.lua)
   page.Bar = ns.CreateFrame("Frame", nil, panel)
   page.Bar:SetPoint("TOPLEFT", W.BAR_X, -2)
@@ -418,6 +421,7 @@ function W.Page(panel)
     if self.left then text:SetPoint("LEFT", self.left, "RIGHT", 12, 0) else text:SetPoint("LEFT", self.Bar, "LEFT", 2, 0) end
     if self.right then text:SetPoint("RIGHT", self.right, "LEFT", -12, 0) else text:SetPoint("RIGHT", self.Bar, "RIGHT", -2, 0) end
     text:SetWordWrap(false)
+    self.fill, self.fillRight = text, self.right
     return text
   end
   function page:Left(control, gap)
@@ -436,8 +440,114 @@ function W.Page(panel)
       control:SetPoint("RIGHT", self.Bar, "RIGHT", -(gap or 0), 0)
     end
     self.right = control
+    self.rights[#self.rights + 1] = control
     return control
   end
+  -- a control placed on the right by hand (not by page:Right): counts as the right side when measured
+  function page:Track(control)
+    self.rights[#self.rights + 1] = control
+    return control
+  end
+
+  -- the room the left side takes (everything shown on the bar's line that is not of the right chain nor
+  -- the fill text) and the width of the right chain
+  local function Shown(obj) return obj.IsVisible and obj:IsVisible() end
+  local function Measure()
+    local bar = page.Bar
+    local bl, bt, bb, bw = bar:GetLeft(), bar:GetTop(), bar:GetBottom(), bar:GetWidth()
+    if not (bl and bt and bb and bw) or bw < 20 then return nil end
+    local skip, rl, rr = {}, nil, nil
+    for _, r in ipairs(page.rights) do
+      skip[r] = true
+      if Shown(r) then
+        local l, rt = r:GetLeft(), r:GetRight()
+        if l and rt then
+          rl = rl and math.min(rl, l) or l
+          rr = rr and math.max(rr, rt) or rt
+        end
+      end
+    end
+    if page.fill then skip[page.fill] = true end
+    local leftEnd = bl
+    local function Take(obj)
+      if skip[obj] or not Shown(obj) then return end
+      local l, r, top, bottom = obj:GetLeft(), obj:GetRight(), obj:GetTop(), obj:GetBottom()
+      if not (l and r and top and bottom) then return end
+      local mid = (top + bottom) / 2
+      if mid > bt + 2 or mid < bb - 2 or l < bl - 8 then return end -- not on the bar's line (the title bar's tools)
+      if r > leftEnd then leftEnd = r end
+    end
+    for _, child in ipairs({ bar:GetChildren() }) do
+      Take(child)
+      -- (and what a small holder on the bar carries: the members' manage line)
+      if not skip[child] and Shown(child) then
+        for _, inner in ipairs({ child:GetChildren() }) do Take(inner) end
+        for _, region in ipairs({ child:GetRegions() }) do Take(region) end
+      end
+    end
+    for _, region in ipairs({ bar:GetRegions() }) do Take(region) end
+    return leftEnd - bl, rl and (rr - rl) or 0, bw
+  end
+
+  -- the body's top point, moved down a line while the right chain is on the second line
+  local function MoveBody(down)
+    local body = page.Body
+    if not page.bodyTop then
+      for i = 1, body:GetNumPoints() do
+        local point, rel, relPoint, x, y = body:GetPoint(i)
+        if point == "TOPLEFT" then page.bodyTop = { rel, relPoint, x, y } end
+      end
+      if not page.bodyTop then return end
+    end
+    local t = page.bodyTop
+    body:SetPoint("TOPLEFT", t[1], t[2], t[3], t[4] - (down and (W.BAR_H + 4) or 0))
+  end
+
+  -- the right side's controls placed on the bar itself (the rest hang on them) go down a line, or back
+  local function Wrap(on)
+    if not page.rights[1] or (page.wrapped or false) == on then return end
+    page.wrapped = on
+    if not page.onBar then
+      page.onBar = {}
+      for _, r in ipairs(page.rights) do
+        for i = 1, r:GetNumPoints() do
+          local point, rel, relPoint, x, y = r:GetPoint(i)
+          if rel == page.Bar then page.onBar[#page.onBar + 1] = { r, point, relPoint, x or 0, y or 0 } end
+        end
+      end
+    end
+    for _, p in ipairs(page.onBar) do
+      p[1]:SetPoint(p[2], page.Bar, p[3], p[4], p[5] - (on and (W.BAR_H + 4) or 0))
+    end
+    if page.fill then
+      if on or not page.fillRight then
+        page.fill:SetPoint("RIGHT", page.Bar, "RIGHT", -2, 0)
+      else
+        page.fill:SetPoint("RIGHT", page.fillRight, "LEFT", -12, 0)
+      end
+    end
+    MoveBody(on)
+  end
+
+  local elapsed = 1
+  page.Bar:SetScript("OnUpdate", function(_, dt)
+    elapsed = elapsed + dt
+    if elapsed < 0.25 or #page.rights == 0 then return end
+    elapsed = 0
+    -- (page.hold: the view lays the bar out itself for now, as the members' list while its columns are edited)
+    if page.hold then
+      Wrap(false)
+      return
+    end
+    local leftW, rightW, barW = Measure()
+    if not leftW or rightW == 0 then return end
+    local need = leftW + rightW + 16
+    if not page.wrapped and need > barW then
+      Wrap(true)
+    elseif page.wrapped and need <= barW - 12 then
+      Wrap(false)
+    end
+  end)
   return page
 end
 

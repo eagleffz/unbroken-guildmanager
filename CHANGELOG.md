@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.41.0 (2026-12-07)
+
+- Leisten oben in allen Tabs: Passen die Buttons links und rechts nicht mehr nebeneinander (schmales Fenster, Tab-Spalte links, lange Texte), rutscht die rechte Gruppe in eine zweite Zeile, statt sich zu überlagern. Wird das Fenster breiter, geht sie zurück.
+- Council-Fenster: In der Item-Liste links überschreibt der Gewinnername den Item-Link nicht mehr.
+- Raid erstellen: Das Raid-Dropdown läuft bei langen Namen nicht mehr ins Datumsfeld.
+- Raid-Leiste: Im Loot Council ohne DKP-Punkte gibt es keinen Bonus-Button (DKP) mehr.
+
 ## 1.40.1 (2026-12-07)
 
 - Council-Fenster: Die Buttons unten (Alle Items an den Council, Erledigte entfernen, +30 s, Niemand bekommt es) stehen jetzt nebeneinander statt übereinander.

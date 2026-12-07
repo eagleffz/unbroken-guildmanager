@@ -356,6 +356,8 @@ local function Build(panel)
   page:Right(view.InviteButton)
   view.SortButton:SetPoint("RIGHT", bar, "RIGHT", -(120 + 6), 0)
   view.Count:SetPoint("RIGHT", view.SortButton, "LEFT", -10, 0)
+  page:Track(view.SortButton)
+  page:Track(view.Count)
 
   -- left: chat ---------------------------------------------------------------------------------
   local left = ns.CreateFrame("Frame", nil, panel)
