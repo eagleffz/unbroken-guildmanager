@@ -82,6 +82,8 @@ local function BuildRespond()
   local L = ns.L
   local LC = ns.GameLC
   rw = Window("UnbrokenGMLootCouncilAnswer", 400, 236, "lcAnswerPoint", 0, 160)
+  -- closed with answers still missing: how to get it back
+  rw:HookScript("OnHide", function() if LC.Unanswered()[1] then ns.Print(L.LC_REOPEN_HINT) end end)
   rw.Title = W.Text(rw, "GameFontNormalLarge", L.LC_TITLE)
   rw.Title:SetPoint("TOPLEFT", 12, -12)
   rw.Count = W.Text(rw, "GameFontDisableSmall")
@@ -227,6 +229,8 @@ local function BuildCouncil()
   local L = ns.L
   local LC = ns.GameLC
   cw = Window("UnbrokenGMLootCouncil", 980, 480, "lcCouncilPoint", 0, 40)
+  -- closed with items still up: how to get it back
+  cw:HookScript("OnHide", function() if LC.List(true)[1] then ns.Print(L.LC_REOPEN_HINT) end end)
   cw.Title = W.Text(cw, "GameFontNormalLarge", L.LC_COUNCIL_TITLE)
   cw.Title:SetPoint("TOPLEFT", 12, -12)
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.40.0 (2026-12-07)
+
+- Lootmaster-Fenster: neuer Befehl `/dkp lm` (auch `/dkp lootmaster`) öffnet/schließt es. Wer es während eines Raids schließt, bekommt im Chat den Hinweis, wie es wieder aufgeht (/dkp lm, Raid-Leiste, DKP → Raid-Werkzeuge).
+- Loot Council: Wird das Council- oder Antwortfenster geschlossen, solange noch Items offen sind, kommt der Hinweis „mit /lc wieder öffnen“.
+
 ## 1.39.0 (2026-12-07)
 
 - Events: Beim Erstellen/Bearbeiten wird der Dungeon bzw. Raid jetzt über ein Dropdown gewählt (Bild, Name, Stufenbereich) statt über die Kachel-Liste. Der Titel wird wie bisher vorbelegt, solange er nicht von Hand geändert wurde.

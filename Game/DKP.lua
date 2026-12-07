@@ -2104,6 +2104,9 @@ SlashCmdList.UNBROKENGMDKP = function(msg)
   if word == "demo" then
     ns.GameDKPDemo.Command(rest)
     return
+  elseif word == "lm" or word == "lootmaster" or word == "loot" then
+    ns.UI.DKPLootMaster.Toggle()
+    return
   elseif word == "hud" or word == "bar" then
     ns.UI.DKPHud.Toggle()
     return

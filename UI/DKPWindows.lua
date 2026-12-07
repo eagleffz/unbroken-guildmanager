@@ -115,6 +115,8 @@ local function BuildLootMaster()
   local L = ns.L
   local G = ns.GameDKP
   lm = Window(600, 540, L.DKP_LOOTMASTER, "dkpLootPoint")
+  -- closed during a raid: how to get it back
+  lm.Close:HookScript("OnClick", function() if G.Raid() then ns.Print(L.DKP_LM_REOPEN_HINT) end end)
 
   -- chat: the channel (click: the next one) and the countdown, the player's own choice
   lm.Countdown = W.Button(lm, "", function()
