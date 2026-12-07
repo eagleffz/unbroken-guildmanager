@@ -228,7 +228,7 @@ local COLS = { name = 4, resp = 118, worn = 212, att = 366, loot = 420, kader = 
 local function BuildCouncil()
   local L = ns.L
   local LC = ns.GameLC
-  cw = Window("UnbrokenGMLootCouncil", 980, 480, "lcCouncilPoint", 0, 40)
+  cw = Window("UnbrokenGMLootCouncil", 980, 510, "lcCouncilPoint", 0, 40)
   -- closed with items still up: how to get it back
   cw:HookScript("OnHide", function() if LC.List(true)[1] then ns.Print(L.LC_REOPEN_HINT) end end)
   cw.Title = W.Text(cw, "GameFontNormalLarge", L.LC_COUNCIL_TITLE)
@@ -299,13 +299,41 @@ local function BuildCouncil()
   cw.Prio:SetPoint("TOPLEFT", x0, -76)
   cw.Prio:SetPoint("RIGHT", -14, 0)
   cw.Prio:SetWordWrap(false)
+  -- the council's own answer to the item picked (the council has no answer window of its own): five
+  -- answers and a note, the answer given marked; it can be changed while the item is up
+  cw.MyLabel = W.Text(cw, "GameFontNormalSmall", L.LC_MY_ANSWER_LINE)
+  cw.MyLabel:SetPoint("TOPLEFT", x0, -100)
+  cw.MyButtons = {}
+  local anchor = cw.MyLabel
+  for r = 1, LC.PASS do
+    local b = W.Button(cw, "", function()
+      if not cwSid then return end
+      local ok, why = LC.Respond(cwSid, r, cw.MyNote:GetText())
+      Say(ok, why)
+      if ok then
+        cw.MyNote:SetText("")
+        cw.MyNote:ClearFocus()
+      end
+      LCW.Refresh()
+    end, 84, { small = true })
+    b:SetPoint("LEFT", anchor, "RIGHT", anchor == cw.MyLabel and 10 or 4, 0)
+    cw.MyButtons[r] = b
+    anchor = b
+  end
+  cw.MyNote = W.EditBox(cw, 160)
+  cw.MyNote:SetPoint("LEFT", anchor, "RIGHT", 12, 0)
+  cw.MyNote:SetPoint("RIGHT", cw, "RIGHT", -16, 0)
+  cw.MyNote:SetMaxLetters(60)
+  cw.MyNote.Hint = W.Text(cw.MyNote, "GameFontDisableSmall", L.LC_NOTE_HINT_SHORT)
+  cw.MyNote.Hint:SetPoint("LEFT", 2, 0)
+  cw.MyNote:HookScript("OnTextChanged", function(self) self.Hint:SetShown((self:GetText() or "") == "") end)
   -- the column heads
   cw.Heads = {}
   local heads = { name = L.LC_COL_NAME, resp = L.LC_COL_RESP, worn = L.LC_COL_WORN, att = L.LC_COL_ATT,
     loot = L.LC_COL_LOOT, kader = L.LC_COL_KADER, votes = L.LC_COL_VOTES }
   for key, text in pairs(heads) do
     local h = W.Text(cw, "GameFontDisableSmall", text)
-    h:SetPoint("TOPLEFT", x0 + COLS[key], -96)
+    h:SetPoint("TOPLEFT", x0 + COLS[key], -124)
     cw.Heads[key] = h
   end
   local function Cell(row, key, width)
@@ -387,16 +415,16 @@ local function BuildCouncil()
     row.Vote:SetText(voted and ("» " .. L.LC_VOTE) or L.LC_VOTE)
     row.Give:SetShown(open and LC.IsLM(item))
   end)
-  cw.List:Place(x0 - 4, -112, -14, 74)
+  cw.List:Place(x0 - 4, -140, -14, 74)
   cw.Empty = W.Text(cw, "GameFontDisableSmall", L.LC_NO_ANSWERS)
-  cw.Empty:SetPoint("TOPLEFT", x0, -118)
+  cw.Empty:SetPoint("TOPLEFT", x0, -146)
   cw.Missing = W.Text(cw, "GameFontDisableSmall")
   cw.Missing:SetPoint("BOTTOMLEFT", x0, 52)
   cw.Missing:SetPoint("RIGHT", -14, 0)
   cw.Missing:SetJustifyH("LEFT")
   cw.Missing:SetWordWrap(false)
 
-  -- the bottom: the loot master's buttons; everyone: answer too
+  -- the bottom: the loot master's buttons
   cw.All = W.Button(cw, L.LC_ALL, function() Say(LC.StartAll()) end, 150, { small = true })
   cw.All:SetPoint("BOTTOMLEFT", 12, 14)
   W.Tooltip(cw.All, L.LC_ALL, L.LC_ALL_TIP)
@@ -411,8 +439,6 @@ local function BuildCouncil()
     UI.Confirm(L.LC_NONE_CONFIRM:format(item.link), { run = function() LC.Close(item.sid) end }, L.LC_NONE, true)
   end, 130, { small = true })
   cw.None:SetPoint("LEFT", cw.Longer, "RIGHT", 6, 0)
-  cw.Answer = W.Button(cw, L.LC_MY_ANSWER, function() RW.Show(cwSid) end, 130, { small = true })
-  cw.Answer:SetPoint("BOTTOMRIGHT", -14, 14)
 
   cw:SetScript("OnShow", function(self) self:Raise(); LCW.Refresh() end)
   cw.elapsed = 0
@@ -443,7 +469,13 @@ function LCW.Refresh()
   cw.Clear:SetShown(can and lm)
   cw.Longer:SetShown(item ~= nil and not item.done and LC.IsLM(item))
   cw.None:SetShown(item ~= nil and not item.done and LC.IsLM(item))
-  cw.Answer:SetShown(item ~= nil and not item.done)
+  local answering = item ~= nil and not item.done
+  cw.MyLabel:SetShown(answering)
+  cw.MyNote:SetShown(answering)
+  for r, b in ipairs(cw.MyButtons) do
+    b:SetShown(answering)
+    if answering then b:SetText((item.mine == r and "» " or "") .. LC.Colored(r)) end
+  end
   if not item then
     cw.Icon:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark")
     cw.Link:SetText(Gray(L.LC_NOTHING_UP))
@@ -499,8 +531,12 @@ ns.On("LC_NEW", function(sid)
   local LC = ns.GameLC
   local item = LC.Get(sid)
   if not item then return end
-  if not item.mine then RW.Show(sid) end
-  if LC.CanVote() then LCW.Show(cw and cw:IsShown() and cwSid or sid) end
+  -- (the council answers in its own window: the line above its table)
+  if LC.CanVote() then
+    LCW.Show(cw and cw:IsShown() and cwSid or sid)
+  elseif not item.mine then
+    RW.Show(sid)
+  end
 end)
 
 SLASH_UNBROKENGMLOOTCOUNCIL1 = "/lc"

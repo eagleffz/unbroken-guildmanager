@@ -271,7 +271,7 @@ function HUD.Refresh()
       -- the loot council without DKP: the items still waiting for the player's answer
       local open = #ns.GameLC.Unanswered()
       Add(open > 0 and ("|cffffd100" .. L.LC_HUD_OPEN:format(open) .. "|r") or ("|cff999999" .. L.LC_HUD_NONE .. "|r"),
-        open > 0 and { action = function() UI.LootCouncil.Respond.Show() end } or nil)
+        open > 0 and { action = function() UI.LootCouncil.Open() end } or nil)
     else
       -- the player's DKP
       local mine = G.MyBalance()
