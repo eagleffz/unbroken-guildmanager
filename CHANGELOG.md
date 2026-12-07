@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.50.1 (2026-12-07)
+
+- Schlüssel-Tab, UBRS: statt „2/4“ stehen die vier Teile als kleine Icons in der Zelle (Siegel, Gluthauer, Felsspitzoger, Blutaxt), hell = vorhanden, dunkel = fehlt. Die Spalte ist dafür breiter; der Tooltip zeigt dieselben Icons mit Namen und „fehlt“.
+
 ## 1.50.0 (2026-12-07)
 
 - Schlüssel-Tab, UBRS-Schlüssel (Siegel des Aufstiegs): Wer ihn noch nicht hat, zeigt jetzt, wie viele der Teile er schon hat (z. B. „2/4“ in Orange): Schmuckloses Siegel des Aufstiegs und die drei Edelsteine aus der unteren Schwarzfelsspitze (Gluthauer, Felsspitzoger, Blutaxt). Der Tooltip zählt auf, was noch fehlt. Mit abgegebener Quest bei Vaelan zählen alle Teile. Die Angaben kommen, sobald das Mitglied 1.50.0 nutzt.

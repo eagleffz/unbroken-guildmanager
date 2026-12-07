@@ -1,8 +1,8 @@
 -- Keys and attunements: one row per member, one column per attunement or key (Game/Attunes.lua). A green
 -- tick: has it, a dash: does not, grey "?": nothing known (the member's UnbrokenGM has not told it yet).
 -- The column heads tell how many have it; a click on a head sorts by it (who has it first).
--- A key with parts (UBRS: the Unadorned Seal and three gemstones) shows "2/4" in orange while it is missing; the
--- tooltip names what is still missing.
+-- A key with parts (UBRS: the Unadorned Seal and three gemstones) shows their icons while it is missing,
+-- bright for a part there, dark for one missing; the tooltip names them.
 local _, ns = ...
 
 local UI = ns.UI
@@ -14,6 +14,21 @@ local COL_W = 34
 local TICK = "|TInterface\\RaidFrame\\ReadyCheck-Ready:14:14|t"
 local DASH = "|cff5a5a5a–|r"
 local UNKNOWN = "|cff5a5a5a?|r"
+local PART_ICON = 12 -- a key part's icon in the cell
+
+-- A key part as a small icon: bright when had, dark when missing (a coloured square where the game gives
+-- no icon)
+local function PartIcon(part, has, size)
+  local id = part.it and part.it[1]
+  local get = (C_Item and C_Item.GetItemIconByID) or rawget(_G, "GetItemIcon")
+  local icon = id and get and ns.Try(get, id)
+  local tint = has and "255:255:255" or "60:60:60"
+  if not icon or ns.IsSecret(icon) then
+    icon = "Interface\\Buttons\\WHITE8X8"
+    tint = has and "80:200:80" or "60:60:60"
+  end
+  return ("|T%s:%d:%d:0:0:64:64:5:59:5:59:%s|t"):format(tostring(icon), size, size, tint)
+end
 
 local function Build(panel)
   local L = ns.L
@@ -46,13 +61,16 @@ local function Build(panel)
   local heads = {}
   local x = NAME_W + 10
   local lastKind
-  local offsets = {}
+  local offsets, widths = {}, {}
   for _, e in ipairs(A.LIST) do
     if lastKind and lastKind ~= e.kind then x = x + 14 end
     lastKind = e.kind
     offsets[e.id] = x
+    -- a key with parts is as wide as their icons
+    local w = A.PARTS[e.id] and math.max(COL_W, #A.PARTS[e.id] * PART_ICON + 8) or COL_W
+    widths[e.id] = w
     local head = ns.CreateFrame("Button", nil, box)
-    head:SetSize(COL_W - 4, 24)
+    head:SetSize(w - 4, 24)
     head:SetPoint("TOPLEFT", x, -20)
     head.Icon = head:CreateTexture(nil, "ARTWORK")
     head.Icon:SetSize(20, 20)
@@ -75,7 +93,7 @@ local function Build(panel)
     end)
     head:SetScript("OnLeave", function() GameTooltip:Hide() end)
     heads[#heads + 1] = head
-    x = x + COL_W
+    x = x + w
   end
   local attLabel = W.Text(box, "GameFontNormalSmall", L.AT_ATTUNES)
   attLabel:SetPoint("BOTTOMLEFT", heads[1], "TOPLEFT", 0, 2)
@@ -94,7 +112,7 @@ local function Build(panel)
     row.Marks = {}
     for _, e in ipairs(A.LIST) do
       local mark = W.Text(row, "GameFontHighlightSmall")
-      mark:SetPoint("CENTER", row, "LEFT", offsets[e.id] - 8 + (COL_W - 4) / 2, 0)
+      mark:SetPoint("CENTER", row, "LEFT", offsets[e.id] - 8 + (widths[e.id] - 4) / 2, 0)
       row.Marks[e.id] = mark
     end
     row:EnableMouse(true)
@@ -111,11 +129,15 @@ local function Build(panel)
         end
         -- the keys not had yet that have parts: how far, what is missing
         for _, e in ipairs(A.LIST) do
-          local have, of, missing = A.Parts(item.set, e.id)
+          local have, of = A.Parts(item.set, e.id)
           if have and not item.set[e.id] then
             GameTooltip:AddLine(" ")
             GameTooltip:AddLine(L.AT_PARTS:format(A.Name(e.id), have, of), 1, 0.6, 0.2, true)
-            for _, part in ipairs(missing) do GameTooltip:AddLine("  " .. DASH .. " " .. A.PartName(part), 0.8, 0.8, 0.8) end
+            for _, part in ipairs(A.PARTS[e.id]) do
+              local has = item.set[part.id]
+              local c = has and 1 or 0.5
+              GameTooltip:AddLine(PartIcon(part, has, 14) .. " " .. A.PartName(part) .. (has and "" or "  |cffff5a4a" .. L.AT_PART_MISSING .. "|r"), c, c, c)
+            end
           end
         end
         if item.rec and item.rec.ts then GameTooltip:AddLine(L.AT_READ_AT:format(date("%d.%m.%Y", item.rec.ts)), 0.6, 0.6, 0.6) end
@@ -131,9 +153,12 @@ local function Build(panel)
       .. (m.online and "" or "  |cff707070" .. L.AT_OFFLINE .. "|r"))
     for _, e in ipairs(A.LIST) do
       local text = not item.set and UNKNOWN or (item.set[e.id] and TICK or DASH)
-      -- a key with parts, not had yet: the parts there of all ("2/4", orange) where any is
-      local have, of = A.Parts(item.set, e.id)
-      if item.set and not item.set[e.id] and have and have > 0 then text = "|cffff9933" .. have .. "/" .. of .. "|r" end
+      -- a key with parts, not had yet: an icon per part, bright when there, dark when missing
+      if item.set and not item.set[e.id] and A.PARTS[e.id] then
+        local icons = {}
+        for _, part in ipairs(A.PARTS[e.id]) do icons[#icons + 1] = PartIcon(part, item.set[part.id], PART_ICON) end
+        text = table.concat(icons)
+      end
       row.Marks[e.id]:SetText(text)
     end
   end)
