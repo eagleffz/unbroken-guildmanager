@@ -171,7 +171,7 @@ function GameRG.SaveLayout(w)
   end
   local group = GameRG.Save({ id = w.id, name = w.name, size = w.size, raid = w.raid, when = w.when, pool = w.pool, loot = w.loot,
     opts = w.opts,
-    s = s, b = w.bench, members = members })
+    s = s, b = w.bench, members = members, x = w.x })
   if group then ns.Fire("ROSTERPLAN_SAVED", group.id) end
   return group
 end

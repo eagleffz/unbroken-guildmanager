@@ -6,6 +6,7 @@
 --   }
 --   Group = { id, ts, by, name, size, raid = raid id, when = text, members = { { n = name, r = role } },
 --             s = { { slot, name, role } } (the raid planner's places, UI/TabRoster.lua), b = { names } (bench),
+--             x = { { name, classFile } } (the class given to players from outside the guild),
 --             pool = nil (its own DKP pool) | "~" (the general pool) | another group's id,
 --             loot = nil (the guild's loot system) | "dkp" | "sr" | "lc" (with the loot system "both": how its raid's loot goes),
 --             opts = { srMax, hrMax, srQuality, lcTime, lcVotes } (with "both": the raid's own loot settings),
@@ -181,7 +182,48 @@ function RG.Validate(raw, now)
       group.b[#group.b + 1] = name
     end
   end
+  group.x = RG.CleanExternals(raw.x, placed)
   return group
+end
+
+-- Players from outside the guild in a line-up keep the class an officer gave them: x = { { name, classFile } }
+RG.CLASSES = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID" }
+local CLASS_OK = {}
+for _, classFile in ipairs(RG.CLASSES) do CLASS_OK[classFile] = true end
+
+-- A clean copy of x: only names in the line-up (inLineUp: { [nameKey] = true }), known classes, each once;
+-- nil when none is left
+function RG.CleanExternals(raw, inLineUp)
+  if type(raw) ~= "table" then return nil end
+  local list, seen = {}, {}
+  for _, e in ipairs(raw) do
+    local name = type(e) == "table" and Text(e[1], 60)
+    local key = name and ns.Names.Key(name)
+    if key and inLineUp[key] and not seen[key] and CLASS_OK[e[2]] and #list < 40 then
+      seen[key] = true
+      list[#list + 1] = { name, e[2] }
+    end
+  end
+  return #list > 0 and list or nil
+end
+
+-- The class x gives name, nil when none
+function RG.ExternalClass(x, name)
+  local key = name and ns.Names.Key(name)
+  for _, e in ipairs(type(x) == "table" and x or {}) do
+    if ns.Names.Key(e[1]) == key then return e[2] end
+  end
+  return nil
+end
+
+-- x with name's class set (nil: taken out); a new list
+function RG.SetExternalClass(x, name, classFile)
+  local list, key = {}, ns.Names.Key(name)
+  for _, e in ipairs(type(x) == "table" and x or {}) do
+    if ns.Names.Key(e[1]) ~= key then list[#list + 1] = { e[1], e[2] } end
+  end
+  if CLASS_OK[classFile] then list[#list + 1] = { name, classFile } end
+  return #list > 0 and list or nil
 end
 
 -- Takes a group when it is newer than the one stored. Returns true when taken.

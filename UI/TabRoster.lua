@@ -30,9 +30,14 @@ local function RoleOf(name, role)
   return ns.RaidGroups.DefaultRole(m.classFile, ns.GameRaidGroups.SpecOf(m))
 end
 
-local function NameText(name)
+-- extClass: the class given to a player from outside the guild (in the class colour then), nil: grey
+local function NameText(name, extClass)
   local m = Member(name)
-  if not m then return "|cff999999" .. (tostring(name):match("^[^-]+")) .. "|r |cff707070" .. ns.L.ROS_EXTERNAL_TAG .. "|r" end
+  if not m then
+    local short = tostring(name):match("^[^-]+")
+    return (extClass and W.ClassName(short, extClass) or ("|cff999999" .. short .. "|r"))
+      .. " |cff707070" .. ns.L.ROS_EXTERNAL_TAG .. "|r"
+  end
   return W.ClassName(m.name, m.classFile) .. (m.online and "" or " |cff707070•|r")
 end
 
@@ -182,6 +187,27 @@ local function Build(panel)
     view:Refresh()
   end
 
+  -- the class of a player from outside the guild: a menu of the classes (and "unknown"); done(classFile)
+  local function ClassMenu(anchor, name, current, done)
+    local names = rawget(_G, "LOCALIZED_CLASS_NAMES_MALE") or {}
+    local items = { { text = L.ROS_EXTERNAL_CLASS:format(tostring(name):match("^[^-]+")), isTitle = true } }
+    for _, classFile in ipairs(RG.CLASSES) do
+      items[#items + 1] = { text = ClassIcon(classFile, 14) .. " " .. W.ClassName(names[classFile] or classFile, classFile),
+        checked = current == classFile, onClick = function() done(classFile) end }
+    end
+    items[#items + 1] = { text = L.ROS_EXTERNAL_NO_CLASS, checked = current == nil, onClick = function() done(nil) end }
+    W.OpenMenu(anchor, items, 170)
+  end
+  -- the menu entry that changes it, for a name that is no guild member (nil for members)
+  local function ClassItem(anchor, name)
+    if Member(name) then return nil end
+    local plan = view.id and RP.Get(view.id)
+    local current = plan and RG.ExternalClass(plan.x, name)
+    return { text = L.ROS_EXTERNAL_SET_CLASS, onClick = function()
+      ClassMenu(anchor, name, current, function(classFile) Change(function(c) RP.SetClass(c, name, classFile) end) end)
+    end }
+  end
+
   -- left: the plans, the bench ---------------------------------------------------------------------------
   local left = W.Box(body)
   left:SetPoint("TOPLEFT", 0, 0)
@@ -256,15 +282,17 @@ local function Build(panel)
       if not view.can then return end
       if button == "RightButton" then
         local name = self.name
-        W.OpenMenu(self, { { text = name:match("^[^-]+"), isTitle = true },
-          { text = L.ROS_OUT, onClick = function() Change(function(w) RP.Remove(w, name) end) end } }, 160)
+        local items = { { text = name:match("^[^-]+"), isTitle = true } }
+        items[#items + 1] = ClassItem(self, name)
+        items[#items + 1] = { text = L.ROS_OUT, onClick = function() Change(function(w) RP.Remove(w, name) end) end }
+        W.OpenMenu(self, items, 160)
       else
         PutIn(self.name)
       end
     end)
   end, function(row, name)
     row.name = name
-    row.Name:SetText(ns.RaidGroups.RoleIcon(RoleOf(name)) .. " " .. NameText(name))
+    row.Name:SetText(ns.RaidGroups.RoleIcon(RoleOf(name)) .. " " .. NameText(name, RG.ExternalClass(view.x, name)))
   end)
   view.Bench:Place(0, 0, 0, 0)
   view.BenchHint = W.Text(left, "GameFontDisableSmall", L.ROS_BENCH_HINT)
@@ -319,11 +347,22 @@ local function Build(panel)
       view.Search:SetText("")
       return
     end
+    -- the role, then the class (into the marked place, else the first free one)
+    local button = self
     local items = { { text = name, isTitle = true } }
     for _, role in ipairs(RG.ROLES) do
       items[#items + 1] = { text = RG.RoleIcon(role) .. " " .. L["RG_ROLE_" .. role:upper()], onClick = function()
-        PutIn(name, role)
-        view.Search:SetText("")
+        ClassMenu(button, name, nil, function(classFile)
+          Change(function(w)
+            local slot = view.sel or RP.FreeSlot(w)
+            if not slot then ns.Print(L.ROS_FULL) return end
+            RP.Place(w, name, slot, role)
+            RP.SetClass(w, name, classFile)
+          end)
+          view.sel = nil
+          view.Search:SetText("")
+          view:Refresh()
+        end)
       end }
     end
     W.OpenMenu(self, items, 170)
@@ -635,6 +674,7 @@ local function Build(panel)
           checked = RoleOf(name, entry.r) == role,
           onClick = function() Change(function(c) if c.slots[slot.slot] then c.slots[slot.slot].r = role end end) end }
       end
+      items[#items + 1] = ClassItem(slot, name)
       items[#items + 1] = { text = L.ROS_TO_BENCH, onClick = function() Change(function(c) RP.Place(c, name, nil) end) end }
       items[#items + 1] = { text = "|cffff5a4a" .. L.ROS_OUT .. "|r", onClick = function() Change(function(c) RP.Remove(c, name) end) end }
       W.OpenMenu(slot, items, 170)
@@ -839,6 +879,7 @@ local function Build(panel)
 
     -- the slots, the counts
     local w = plan and RP.Open(plan) or { slots = {}, bench = {} }
+    self.x = w.x -- the classes of players from outside the guild, for the bench rows
     local roles, classes, classOrder = { tank = 0, heal = 0, dps = 0 }, {}, {}
     local planned = 0
     for g, box in ipairs(self.Groups) do
@@ -854,11 +895,13 @@ local function Build(panel)
           local role = RoleOf(e.n, e.r)
           roles[role] = (roles[role] or 0) + 1
           local m = Member(e.n)
-          if m and m.classFile then
-            if not classes[m.classFile] then classOrder[#classOrder + 1] = m.classFile end
-            classes[m.classFile] = (classes[m.classFile] or 0) + 1
+          local extClass = not m and RG.ExternalClass(w.x, e.n) or nil
+          local classFile = m and m.classFile or extClass
+          if classFile then
+            if not classes[classFile] then classOrder[#classOrder + 1] = classFile end
+            classes[classFile] = (classes[classFile] or 0) + 1
           end
-          slot.Name:SetText(RG.RoleIcon(role) .. " " .. NameText(e.n))
+          slot.Name:SetText(RG.RoleIcon(role) .. " " .. NameText(e.n, extClass))
         else
           slot.Name:SetText(Gray(self.sel == slot.slot and L.ROS_MARKED or "–"))
         end

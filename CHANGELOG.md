@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.51.0 (2026-12-07)
+
+- Raidplaner, Externe: Nach der Rolle wird die Klasse gewählt (oder „Unbekannt“). Externe stehen dann in ihrer Klassenfarbe da und zählen bei den Klassen oben und den Raid-Buffs mit. Klasse später ändern: Rechtsklick auf den Platz oder auf der Bank → „Klasse …“. Die Klasse wird mit dem Raid synchronisiert (Offiziere mit älterer Version verlieren sie beim Speichern).
+
 ## 1.50.1 (2026-12-07)
 
 - Schlüssel-Tab, UBRS: statt „2/4“ stehen die vier Teile als kleine Icons in der Zelle (Siegel, Gluthauer, Felsspitzoger, Blutaxt), hell = vorhanden, dunkel = fehlt. Die Spalte ist dafür breiter; der Tooltip zeigt dieselben Icons mit Namen und „fehlt“.

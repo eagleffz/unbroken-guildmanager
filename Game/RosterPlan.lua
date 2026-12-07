@@ -4,6 +4,7 @@
 --   ROSD { d = { [id] = ts } }   what an officer has (after login, every few minutes)
 --   ROSP { p = { Plan, ... } }   plans, new or changed ones; a deleted one as { id, ts, by, deleted }
 -- Plan = { id, name, ts, by, size (10, 20, 40), raid (an id of the raid list, Game/RaidGroups.lua, or nil),
+--   x = { { "Name", classFile } } (the class of players from outside the guild, set by hand),
 --   s = { { slot 1..size, "Name", role }, ... }, b = { "Name", ... } }
 -- Taken from officers (Roster.IsOfficer) only; the newer ts wins. Slot n sits in raid group ceil(n / 5).
 local _, ns = ...
@@ -59,6 +60,7 @@ function RP.Validate(raw)
       plan.b[#plan.b + 1] = name
     end
   end
+  plan.x = ns.RaidGroups.CleanExternals(raw.x, seen)
   return plan
 end
 
@@ -73,6 +75,7 @@ local function FromGroup(group)
     for i, entry in ipairs(group.members or {}) do plan.s[i] = { i, entry.n, entry.r } end
   end
   for i, n in ipairs(group.b or {}) do plan.b[i] = n end
+  plan.x = group.x
   return plan
 end
 
@@ -110,6 +113,7 @@ end
 function RP.Open(plan)
   local w = { id = plan.id, name = plan.name, size = plan.size or RP.SLOTS, raid = plan.raid, when = plan.when,
     pool = plan.pool, loot = plan.loot, opts = ns.DKP.LootOpts(plan.opts), published = plan.published, slots = {}, bench = {} }
+  w.x = ns.RaidGroups.SetExternalClass(plan.x, "", nil) -- a copy
   for _, e in ipairs(plan.s) do w.slots[e[1]] = { n = e[2], r = e[3] } end
   for i, n in ipairs(plan.b) do w.bench[i] = n end
   return w
@@ -156,6 +160,14 @@ function RP.Resize(w, size)
       if free then w.slots[free] = e else w.bench[#w.bench + 1] = e.n end
     end
   end
+end
+
+-- The class of a player from outside the guild in a plan being changed: set (nil: none), read
+function RP.SetClass(w, name, classFile)
+  w.x = ns.RaidGroups.SetExternalClass(w.x, name, classFile)
+end
+function RP.ClassOf(w, name)
+  return ns.RaidGroups.ExternalClass(w.x, name)
 end
 
 function RP.Remove(w, name)
@@ -217,7 +229,7 @@ function RP.Save(w)
   for slot, e in pairs(w.slots) do s[#s + 1] = { slot, e.n, e.r } end
   table.sort(s, function(a, b) return a[1] < b[1] end)
   return Store({ id = w.id, name = w.name, size = w.size, raid = w.raid, when = w.when, pool = w.pool, loot = w.loot, opts = w.opts,
-    s = s, b = w.bench })
+    s = s, b = w.bench, x = w.x })
 end
 
 -- A plan changed by change(w) and saved
