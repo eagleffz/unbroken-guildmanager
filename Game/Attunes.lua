@@ -29,9 +29,46 @@ A.LIST = {
   { id = "sm", kind = "key", it = { 7146 } },
   { id = "gnomer", kind = "key", it = { 6893 } },
 }
+-- The parts of a key that has a way to it, no columns of their own: the Seal of Ascension (UBRS) needs the
+-- Unadorned Seal and the three generals' gemstones of Lower Blackrock Spire, handed to Vaelan in quest 4742
+-- (done: all of them count). Items 12219, 12335 (Smolderthorn), 12336 (Spirestone), 12337 (Bloodaxe).
+A.PARTS = {
+  ubrs = {
+    { id = "ubrs_seal", q = { 4742 }, it = { 12219 } },
+    { id = "ubrs_smolder", q = { 4742 }, it = { 12335 } },
+    { id = "ubrs_spire", q = { 4742 }, it = { 12336 } },
+    { id = "ubrs_bloodaxe", q = { 4742 }, it = { 12337 } },
+  },
+}
+-- every entry, the columns first, then the parts
+A.ALL = {}
+for _, e in ipairs(A.LIST) do A.ALL[#A.ALL + 1] = e end
+for _, e in ipairs(A.LIST) do
+  for _, part in ipairs(A.PARTS[e.id] or {}) do A.ALL[#A.ALL + 1] = part end
+end
 local KNOWN = {}
-for _, e in ipairs(A.LIST) do KNOWN[e.id] = e end
+for _, e in ipairs(A.ALL) do KNOWN[e.id] = e end
 A.KNOWN = KNOWN
+
+-- A part's name: the item's name in the client's language, else UnbrokenGM's own
+function A.PartName(part)
+  local id = part.it and part.it[1]
+  local get = (C_Item and C_Item.GetItemNameByID) or nil
+  local name = id and get and ns.Try(get, id)
+  if type(name) == "string" and name ~= "" and not ns.IsSecret(name) then return name end
+  return ns.L["AT_" .. part.id] or part.id
+end
+
+-- What of key id's parts a set holds: have, of, the missing parts; nil when the key has no parts
+function A.Parts(set, id)
+  local parts = A.PARTS[id]
+  if not parts then return nil end
+  local have, missing = 0, {}
+  for _, part in ipairs(parts) do
+    if set and set[part.id] then have = have + 1 else missing[#missing + 1] = part end
+  end
+  return have, #parts, missing
+end
 
 function A.Name(id) return ns.L["AT_" .. id] or id end
 
@@ -62,7 +99,7 @@ end
 
 local function Join(set)
   local list = {}
-  for _, e in ipairs(A.LIST) do
+  for _, e in ipairs(A.ALL) do
     if set[e.id] then list[#list + 1] = e.id end
   end
   return table.concat(list, ",")
@@ -89,7 +126,7 @@ end
 
 function A.ReadOwnSet()
   local set = {}
-  for _, e in ipairs(A.LIST) do
+  for _, e in ipairs(A.ALL) do
     for _, q in ipairs(e.q or {}) do if QuestDone(q) then set[e.id] = true end end
     for _, it in ipairs(e.it or {}) do if HasItem(it) then set[e.id] = true end end
   end

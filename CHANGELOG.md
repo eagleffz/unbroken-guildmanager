@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.50.0 (2026-12-07)
+
+- Schlüssel-Tab, UBRS-Schlüssel (Siegel des Aufstiegs): Wer ihn noch nicht hat, zeigt jetzt, wie viele der Teile er schon hat (z. B. „2/4“ in Orange): Schmuckloses Siegel des Aufstiegs und die drei Edelsteine aus der unteren Schwarzfelsspitze (Gluthauer, Felsspitzoger, Blutaxt). Der Tooltip zählt auf, was noch fehlt. Mit abgegebener Quest bei Vaelan zählen alle Teile. Die Angaben kommen, sobald das Mitglied 1.50.0 nutzt.
+
 ## 1.49.0 (2026-12-07)
 
 - Raidplaner: Beim Veröffentlichen eines Raids geht eine Nachricht in den Gildenchat, z. B. „Raid veröffentlicht: BarrowGruppe 2 (Barrow), Fr 20:00 – 9/10 Plätze besetzt. Wer eingeplant ist, steht im Raidplaner.“

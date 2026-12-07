@@ -1,6 +1,8 @@
 -- Keys and attunements: one row per member, one column per attunement or key (Game/Attunes.lua). A green
 -- tick: has it, a dash: does not, grey "?": nothing known (the member's UnbrokenGM has not told it yet).
 -- The column heads tell how many have it; a click on a head sorts by it (who has it first).
+-- A key with parts (UBRS: the Unadorned Seal and three gemstones) shows "2/4" in orange while it is missing; the
+-- tooltip names what is still missing.
 local _, ns = ...
 
 local UI = ns.UI
@@ -107,6 +109,15 @@ local function Build(panel)
         for _, e in ipairs(A.LIST) do
           if item.set[e.id] then GameTooltip:AddLine("|T" .. A.Icon(e) .. ":14:14|t " .. A.Name(e.id), 1, 1, 1) end
         end
+        -- the keys not had yet that have parts: how far, what is missing
+        for _, e in ipairs(A.LIST) do
+          local have, of, missing = A.Parts(item.set, e.id)
+          if have and not item.set[e.id] then
+            GameTooltip:AddLine(" ")
+            GameTooltip:AddLine(L.AT_PARTS:format(A.Name(e.id), have, of), 1, 0.6, 0.2, true)
+            for _, part in ipairs(missing) do GameTooltip:AddLine("  " .. DASH .. " " .. A.PartName(part), 0.8, 0.8, 0.8) end
+          end
+        end
         if item.rec and item.rec.ts then GameTooltip:AddLine(L.AT_READ_AT:format(date("%d.%m.%Y", item.rec.ts)), 0.6, 0.6, 0.6) end
       end
       GameTooltip:Show()
@@ -119,7 +130,11 @@ local function Build(panel)
     row.Name:SetText(W.ClassName(m.name, m.classFile) .. "  |cff8f8268" .. (m.level or "") .. "|r"
       .. (m.online and "" or "  |cff707070" .. L.AT_OFFLINE .. "|r"))
     for _, e in ipairs(A.LIST) do
-      row.Marks[e.id]:SetText(not item.set and UNKNOWN or (item.set[e.id] and TICK or DASH))
+      local text = not item.set and UNKNOWN or (item.set[e.id] and TICK or DASH)
+      -- a key with parts, not had yet: the parts there of all ("2/4", orange) where any is
+      local have, of = A.Parts(item.set, e.id)
+      if item.set and not item.set[e.id] and have and have > 0 then text = "|cffff9933" .. have .. "/" .. of .. "|r" end
+      row.Marks[e.id]:SetText(text)
     end
   end)
   view.List:Place(8, -54, -8, 8)
@@ -146,7 +161,9 @@ local function Build(panel)
     local sortBy = self.sortBy
     local function Count(item)
       local n = 0
-      for _ in pairs(item.set or {}) do n = n + 1 end
+      for _, e in ipairs(A.LIST) do
+        if item.set and item.set[e.id] then n = n + 1 end
+      end
       return n
     end
     table.sort(items, function(a, b)
