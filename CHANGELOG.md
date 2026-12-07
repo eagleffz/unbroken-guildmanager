@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.44.1 (2026-12-07)
+
+- Fehler behoben: „function at line 594 has more than 60 upvalues“ beim Laden der Charakterseite (seit 1.44.0). Die Werte-Liste liegt jetzt in Core/Gear.lua.
+
 ## 1.44.0 (2026-12-07)
 
 - Charakterseite: neue Box „Werte“ mit den zusammengezählten Werten der getragenen Ausrüstung (Ausdauer, Rüstung, Primärwerte, Angriffskraft, Treffer/Krit, Zaubermacht/-treffer/-krit, Heilung, Mana/5, Verteidigung, Ausweichen/Parieren/Blocken, Widerstände). Nur Ausrüstung: ohne Grundwerte, Talente, Buffs, Verzauberungen und Setboni.

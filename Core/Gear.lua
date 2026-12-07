@@ -589,3 +589,64 @@ function Gear.NameWidth(nameW, enchantW, hasEnchant)
   if hasEnchant then return nameW end
   return nameW + Gear.GAP + enchantW
 end
+
+-- The stats of the character page's gear stats box: the stats in the order shown, each the GetItemStats keys it adds up (a key the
+-- game gives without _SHORT counts as its _SHORT key) and whether the items list it in percent;
+-- always = shown at 0 too
+Gear.STAT_LIST = {
+  { "GS_STAMINA", { "ITEM_MOD_STAMINA_SHORT" }, always = true },
+  { "GS_ARMOR", { "RESISTANCE0_NAME" }, always = true },
+  { "GS_STRENGTH", { "ITEM_MOD_STRENGTH_SHORT" } },
+  { "GS_AGILITY", { "ITEM_MOD_AGILITY_SHORT" } },
+  { "GS_INTELLECT", { "ITEM_MOD_INTELLECT_SHORT" } },
+  { "GS_SPIRIT", { "ITEM_MOD_SPIRIT_SHORT" } },
+  { "GS_AP", { "ITEM_MOD_ATTACK_POWER_SHORT" } },
+  { "GS_RAP", { "ITEM_MOD_RANGED_ATTACK_POWER_SHORT" } },
+  { "GS_FERAL_AP", { "ITEM_MOD_FERAL_ATTACK_POWER_SHORT" } },
+  { "GS_HIT", { "ITEM_MOD_HIT_RATING_SHORT" }, pct = true },
+  { "GS_CRIT", { "ITEM_MOD_CRIT_RATING_SHORT" }, pct = true },
+  { "GS_SPELL_POWER", { "ITEM_MOD_SPELL_POWER_SHORT" } },
+  { "GS_SPELL_DAMAGE", { "ITEM_MOD_SPELL_DAMAGE_DONE_SHORT" } },
+  { "GS_HEALING", { "ITEM_MOD_SPELL_HEALING_DONE_SHORT" } },
+  { "GS_SPELL_HIT", { "ITEM_MOD_HIT_SPELL_RATING_SHORT" }, pct = true },
+  { "GS_SPELL_CRIT", { "ITEM_MOD_CRIT_SPELL_RATING_SHORT" }, pct = true },
+  { "GS_MP5", { "ITEM_MOD_MANA_REGENERATION_SHORT", "ITEM_MOD_POWER_REGEN0_SHORT" } },
+  { "GS_DEFENSE", { "ITEM_MOD_DEFENSE_SKILL_RATING_SHORT" } },
+  { "GS_DODGE", { "ITEM_MOD_DODGE_RATING_SHORT" }, pct = true },
+  { "GS_PARRY", { "ITEM_MOD_PARRY_RATING_SHORT" }, pct = true },
+  { "GS_BLOCK", { "ITEM_MOD_BLOCK_RATING_SHORT" }, pct = true },
+  { "GS_BLOCK_VALUE", { "ITEM_MOD_BLOCK_VALUE_SHORT" } },
+  { "GS_RES_FIRE", { "RESISTANCE2_NAME" } },
+  { "GS_RES_NATURE", { "RESISTANCE3_NAME" } },
+  { "GS_RES_FROST", { "RESISTANCE4_NAME" } },
+  { "GS_RES_SHADOW", { "RESISTANCE5_NAME" } },
+  { "GS_RES_ARCANE", { "RESISTANCE6_NAME" } },
+}
+
+-- The stats of the worn items added up, in STAT_LIST order: { { textKey, value, pct } } (a stat at 0 only
+-- when always), and whether any item is still loading. statsOf(item) is GameGear.ItemStats: the stats
+-- table, nil while loading, nil, true for an item the game does not have.
+function Gear.SumStats(items, statsOf)
+  local sums, loading = {}, false
+  for _, slot in ipairs(Gear.LIST_SLOTS) do
+    local item = items[slot]
+    if type(item) == "table" and item.id then
+      local stats, gone = statsOf(item)
+      if type(stats) == "table" then
+        for key, value in pairs(stats) do
+          if key:sub(1, 9) == "ITEM_MOD_" and key:sub(-6) ~= "_SHORT" then key = key .. "_SHORT" end
+          sums[key] = (sums[key] or 0) + value
+        end
+      elseif not gone then
+        loading = true
+      end
+    end
+  end
+  local shown = {}
+  for _, stat in ipairs(Gear.STAT_LIST) do
+    local value = 0
+    for _, key in ipairs(stat[2]) do value = value + (sums[key] or 0) end
+    if value ~= 0 or stat.always then shown[#shown + 1] = { stat[1], value, stat.pct } end
+  end
+  return shown, loading
+end
