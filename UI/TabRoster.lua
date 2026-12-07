@@ -603,6 +603,12 @@ local function Build(panel)
       if group then
         view.id = group.id
         ns.Print(L.ROS_PUBLISHED_DONE:format(group.name))
+        -- in guild chat (inside the click, where Forever lets an addon write there): name, raid, date, places
+        local title = group.name
+        local raidName = ns.GameRaidGroups.RaidName(group)
+        if raidName and raidName ~= group.name then title = title .. " (" .. raidName .. ")" end
+        if group.when then title = title .. ", " .. group.when end
+        ns.Chat.Send("guild", L.ROS_PUBLISHED_CHAT:format(title, #(group.s or {}), group.size or RP.SLOTS))
       end
       view:Refresh()
     end }, L.ROS_PUBLISH)

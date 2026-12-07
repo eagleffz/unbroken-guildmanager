@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.49.0 (2026-12-07)
+
+- Raidplaner: Beim Veröffentlichen eines Raids geht eine Nachricht in den Gildenchat, z. B. „Raid veröffentlicht: BarrowGruppe 2 (Barrow), Fr 20:00 – 9/10 Plätze besetzt. Wer eingeplant ist, steht im Raidplaner.“
+
 ## 1.48.0 (2026-12-07)
 
 - Fullwipe von DKP oder Lootcouncil: Sobald genug Offiziere bestätigt haben, geht eine Nachricht in den Gildenchat, wer den Wipe angefordert und wer ihn bestätigt hat. Sie kommt vom Anfordernden, beim nächsten Tastendruck (WoW Forever lässt Addons nur dann in den Gildenchat schreiben). Im Demo-Modus nicht.
