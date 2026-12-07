@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.46.0 (2026-12-07)
+
+- Ereignisse, „Im Gildenchat ankündigen“: Der Post sagt jetzt, welche Rollen noch fehlen, z. B. „Es fehlen noch: 1 Tank, 2 Heiler, 3 DDs.“ Gezählt werden die Zusagen nach angemeldeter Rolle bzw. Talenten. Der Tooltip des Buttons zeigt den Zusatz vorab. Bei voller Gruppe oder Ereignissen ohne Gruppengröße bleibt der Post wie bisher.
+
 ## 1.45.0 (2026-12-07)
 
 - Charakterseite, Box „Werte“: zeigt jetzt die echten Werte des Charakterfensters (Grundwerte, Talente, Ausrüstung, Verzauberungen, Setboni): Leben, Mana, Primärwerte, Rüstung, Angriffskraft, Treffer %, Krit %, Zaubermacht, Heilung, Zaubertreffer/-krit %, Mana/5, Verteidigung, Ausweichen/Parieren/Blocken %, Widerstände – je nach Klasse. Jedes UnbrokenGM liest die eigenen Werte außerhalb des Kampfes aus und schickt sie mit der Ausrüstung an die Gilde. Buffs zählen mit; eine Messung mit weniger Buffs ersetzt eine mit mehr, die Zahl der Buffs steht in der Box.

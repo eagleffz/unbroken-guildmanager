@@ -184,6 +184,8 @@ local NAME_ROW = 22
 local FOOTER = 40   -- the row of actions at the bottom
 local REST_ROW = 22 -- a line under the columns (role unknown, tentative, declined, not answered)
 
+local MissingText -- the roles an event still lacks, for its post (set below Needs)
+
 local function BuildDetail(view, box)
   local L = ns.L
   local d = ns.CreateFrame("Frame", nil, box)
@@ -311,7 +313,7 @@ local function BuildDetail(view, box)
   end, 120, { small = true })
   d.Announce = W.Button(d, L.EV_ANNOUNCE_BUTTON, function()
     local item = view:PickedItem()
-    if item and GE.Announce(item) then view:RenderDetail() end
+    if item and GE.Announce(item, MissingText(item)) then view:RenderDetail() end
   end, 200, { small = true })
   -- invite everyone signed up (a raid for more than 5); online guild members, the rest as they come
   d.Invite = W.Button(d, L.EV_INVITE_RAID, function()
@@ -341,7 +343,9 @@ local function BuildDetail(view, box)
   W.Tooltip(d.Announce, L.EV_ANNOUNCE_BUTTON, function()
     local item = view:PickedItem()
     local wait = item and GE.AnnounceWait(item.key) or 0
-    return wait > 0 and L.EV_ANNOUNCE_WAIT:format(math.ceil(wait / 60)) or nil
+    if wait > 0 then return L.EV_ANNOUNCE_WAIT:format(math.ceil(wait / 60)) end
+    local missing = item and MissingText(item)
+    return missing and L.EV_ANNOUNCE_MISSING_TIP:format(missing) or nil
   end)
   d.Delete = ns.CreateFrame("Button", nil, d)
   d.Delete:SetSize(90, 22)
@@ -388,6 +392,34 @@ local function RoleOfInvite(invite, eventKey)
     spec = ns.GameGear.SpecFor(m, rec, tal)
   end
   return E.RoleOf(spec, invite.classFile or (m and m.classFile))
+end
+
+-- What the event still lacks for its group, for the guild chat post: "Es fehlen noch: 1 Tank, 2 Heiler.",
+-- nil when the event wants no group, its answers are not loaded or every role is filled. Counts who said
+-- yes, by the role they signed up with or their talent spec; who has no role counts nowhere.
+MissingText = function(item)
+  local needs = Needs(item)
+  local detail = item and GE.Detail(item.key)
+  if not needs or not detail or type(detail.invites) ~= "table" then return nil end
+  local have = { tank = 0, heal = 0, dps = 0 }
+  for _, invite in ipairs(detail.invites) do
+    if invite.answer == "yes" then
+      local role = RoleOfInvite(invite, item.key)
+      if have[role] then have[role] = have[role] + 1 end
+    end
+  end
+  local L = ns.L
+  local parts = {}
+  for _, role in ipairs({ "tank", "heal", "dps" }) do
+    local lack = needs[role] - have[role]
+    if lack == 1 then
+      parts[#parts + 1] = L["EV_NEED_" .. role:upper() .. "_1"]
+    elseif lack > 1 then
+      parts[#parts + 1] = L["EV_NEED_" .. role:upper() .. "_N"]:format(lack)
+    end
+  end
+  if #parts == 0 then return nil end
+  return L.EV_MISSING:format(table.concat(parts, ", "))
 end
 
 -- The game's small role icons (tank, healer, damage), nothing where the client lacks them

@@ -678,12 +678,16 @@ function GE.Announced(key)
   return announced[key] ~= nil
 end
 
-function GE.Announce(item)
+-- extra: a sentence after the line (the roles the event still lacks), left out where the line would get
+-- too long for one chat message
+function GE.Announce(item, extra)
   if not GE.CanAnnounce(item) or GE.AnnounceWait(item.key) > 0 then return false end
   local new = created[item.key] and not announced[item.key]
   announced[item.key] = Clock()
   Trace("announce %s", item.key)
-  ns.Chat.Send("guild", EventLine(new and ns.L.EV_ANNOUNCE or ns.L.EV_REPOST, item.title, item.stamp))
+  local line = EventLine(new and ns.L.EV_ANNOUNCE or ns.L.EV_REPOST, item.title, item.stamp)
+  if type(extra) == "string" and extra ~= "" and #line + 1 + #extra <= 255 then line = line .. " " .. extra end
+  ns.Chat.Send("guild", line)
   ns.Fire("EVENTS", "announced", item.key)
   return true
 end
