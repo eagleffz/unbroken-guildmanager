@@ -581,8 +581,6 @@ end
 -- The form ----------------------------------------------------------------------------------------------------
 
 local FORM_LABEL = 100
-local PICK_ROW = 24
-local PICK_ROWS = 8 -- rows of the dungeon picker (three to a row)
 local DATE_DAYS = 90 -- (also the fit of the Create button: "Erstellen" / "Speichern") -- how far ahead the date can be moved (Blizzard allows more; this keeps the arrows short)
 
 local function BuildForm(view, box)
@@ -621,67 +619,32 @@ local function BuildForm(view, box)
   end)
   f.Type:SetPoint("LEFT", typeLabel, "LEFT", FORM_LABEL, 0)
 
-  -- the dungeon or raid: three to a row, picture, name, level range
-  f.Picker = W.Box(f)
-  f.Picker:SetPoint("TOPLEFT", typeLabel, "BOTTOMLEFT", FORM_LABEL, -10)
-  f.Picker:SetPoint("RIGHT", f, "RIGHT", 0, 0)
-  f.Picker:SetHeight(PICK_ROW * PICK_ROWS + 10)
-  f.Picker:Hide()
-  local function PickTile(row, side)
-    local tile = ns.CreateFrame("Button", nil, row)
-    tile:SetHeight(PICK_ROW - 2)
-    local light = tile:CreateTexture(nil, "HIGHLIGHT")
-    light:SetAllPoints()
-    light:SetColorTexture(1, 0.82, 0, 0.1)
-    tile.Selected = tile:CreateTexture(nil, "BACKGROUND", nil, 1)
-    tile.Selected:SetAllPoints()
-    tile.Selected:SetColorTexture(1, 0.82, 0, 0.2)
-    tile.Levels = W.Text(tile, "GameFontDisableSmall")
-    tile.Levels:SetPoint("RIGHT", -6, 0)
-    tile.Name = W.Text(tile, "GameFontHighlightSmall")
-    tile.Name:SetPoint("LEFT", 4, 0)
-    tile.Name:SetPoint("RIGHT", tile.Levels, "LEFT", -6, 0)
-    tile.Name:SetWordWrap(false)
-    tile:SetScript("OnClick", function(self)
-      local dungeon = self.dungeon
-      if not dungeon then return end
-      local name = ns.Names.Trim(f.Name:GetText() or "")
-      if name == "" or name == f.autoName then
-        f.Name:SetText(dungeon.name)
-        f.autoName = dungeon.name
-      end
-      f.dungeon = dungeon
-      view:FormChanged()
-    end)
-    row[side] = tile
-  end
-  local SIDES = { "Left", "Middle", "Right" }
-  local function Thirds(row, width)
-    if type(width) ~= "number" or width < 10 then return end
-    local third = math.floor(width / 3) - 2
-    for _, side in ipairs(SIDES) do row[side]:SetWidth(third) end
-  end
-  f.PickList = W.ScrollList(f.Picker, PICK_ROW, function(row)
-    for _, side in ipairs(SIDES) do PickTile(row, side) end
-    row.Left:SetPoint("LEFT", 0, 0)
-    row.Middle:SetPoint("CENTER", 0, 0)
-    row.Right:SetPoint("RIGHT", 0, 0)
-    row:SetScript("OnSizeChanged", function(self, width) Thirds(self, width) end)
-  end, function(row, item)
-    Thirds(row, row:GetWidth())
-    for i, side in ipairs(SIDES) do
-      local dungeon = item[i]
-      local tile = row[side]
-      tile.dungeon = dungeon
-      tile:SetShown(dungeon ~= nil)
-      if dungeon then
-        tile.Name:SetText(DungeonMark(dungeon, 18) .. dungeon.name)
-        tile.Levels:SetText(dungeon.raid and "" or DungeonLevels(dungeon))
-        tile.Selected:SetShown(f.dungeon ~= nil and f.dungeon.key == dungeon.key)
-      end
+  -- the dungeon or raid: a dropdown (picture, name, level range); the title follows the pick while it
+  -- was not written by hand
+  local function Pick(dungeon)
+    local name = ns.Names.Trim(f.Name:GetText() or "")
+    if name == "" or name == f.autoName then
+      f.Name:SetText(dungeon.name)
+      f.autoName = dungeon.name
     end
-  end)
-  f.PickList:Place(4, -4, -4, 4)
+    f.dungeon = dungeon
+    view:FormChanged()
+  end
+  f.Picker = ns.CreateFrame("Frame", nil, f)
+  f.Picker:SetPoint("TOPLEFT", typeLabel, "BOTTOMLEFT", FORM_LABEL, -10)
+  f.Picker:SetSize(320, 24)
+  f.Picker:Hide()
+  f.choices = {}
+  f.DungeonMenu = W.MenuButton(f.Picker, "", function()
+    local items = { { text = f.kind == "raid" and L.EV_FORM_PICK_RAID or L.EV_FORM_PICK_DUNGEON, isTitle = true } }
+    for _, dungeon in ipairs(f.choices) do
+      local levels = dungeon.raid and "" or ("  |cff999999" .. DungeonLevels(dungeon) .. "|r")
+      items[#items + 1] = { text = DungeonMark(dungeon, 16) .. dungeon.name .. levels,
+        checked = f.dungeon ~= nil and f.dungeon.key == dungeon.key, onClick = function() Pick(dungeon) end }
+    end
+    return items
+  end, 320, 420)
+  f.DungeonMenu:SetPoint("LEFT", 0, 0)
 
   local whenLabel = Label(L.EV_FORM_WHEN, typeLabel, 20)
   f.WhenLabel = whenLabel
@@ -1202,20 +1165,17 @@ local function Build(panel)
     f.WhenLabel:ClearAllPoints()
     if picking then
       f.WhenLabel:SetPoint("TOPLEFT", f.Picker, "BOTTOMLEFT", -FORM_LABEL, -14)
-      local rows, row = {}, nil
+      local choices = {}
       -- (raids the officers left out on the Management tab do not show, unless picked already)
       local F = ns.GameFields
       for _, dungeon in ipairs(Dungeons()) do
         local hidden = dungeon.raid and F and F.RaidHidden(dungeon.key) and not (f.dungeon and f.dungeon.key == dungeon.key)
-        if dungeon.raid == (f.kind == "raid") and not hidden then
-          if not row or #row == 3 then
-            row = {}
-            rows[#rows + 1] = row
-          end
-          row[#row + 1] = dungeon
-        end
+        if dungeon.raid == (f.kind == "raid") and not hidden then choices[#choices + 1] = dungeon end
       end
-      f.PickList:SetItems(rows)
+      f.choices = choices
+      local picked = f.dungeon and f.dungeon.raid == (f.kind == "raid") and f.dungeon
+      f.DungeonMenu:SetText(picked and (DungeonMark(picked, 16) .. picked.name)
+        or ("|cff999999" .. (f.kind == "raid" and L.EV_FORM_PICK_RAID or L.EV_FORM_PICK_DUNGEON) .. "|r"))
     else
       f.WhenLabel:SetPoint("TOPLEFT", f.TypeLabel, "BOTTOMLEFT", 0, -20)
     end

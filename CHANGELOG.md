@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.39.0 (2026-12-07)
+
+- Events: Beim Erstellen/Bearbeiten wird der Dungeon bzw. Raid jetzt über ein Dropdown gewählt (Bild, Name, Stufenbereich) statt über die Kachel-Liste. Der Titel wird wie bisher vorbelegt, solange er nicht von Hand geändert wurde.
+
 ## 1.38.0 (2026-12-07)
 
 - Events: Dungeons werden auch an ihrer Abkürzung im Titel erkannt (UBRS, LBRS, BRD, Strat, Scholo, DME/DMW/DMN, RFC, WC, VC, SFK, BFD, SM, RFK, RFD, ZF, Mara, Ony …), als eigenes Wort. Ein Event „UBRS - OnyPre“ zählt damit als Obere Schwarzfelsspitze mit 10 Plätzen: 2 Tanks, 2 Heiler, 6 DD.
