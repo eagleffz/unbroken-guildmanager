@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.43.0 (2026-12-07)
+
+- Aus Guildy 1.27.1 von Conoar übernommen (upstream):
+  - Behoben: Angeln und Kochen verschwinden nicht mehr bei jedem Einloggen. Ein Charakter ohne Erste Hilfe verlor beide, bis das Berufsfenster geöffnet wurde, weil Forever die Berufe mit einer Lücke liefert, wo Erste Hilfe stünde.
+  - Neu: Beitrittsdatum für Mitglieder, deren Beitritt das Gildenprotokoll nie nennt (der Gildenmeister, der die Gilde gegründet hat, und wer die Gildenurkunde unterschrieben hat). Es gilt dann die älteste Zeile des Protokolls, die sie nennt, als „mindestens seit“. Außerdem per Rechtsklick auf ein Mitglied → „Beitrittsdatum festlegen…“ von Hand, z. B. 14.03.2025. Das bleibt nur auf diesem Rechner und zählt vor allem anderen; „Beitrittsdatum wieder automatisch“ nimmt es zurück.
+  - Neu: Offiziere können Namen aus der Liste der Entfernten auf der Blacklist löschen, einzeln („Löschen“ neben „Wieder eintragen“) oder alle („Alle löschen“). Sie verschwinden dort für jeden Offizier mit Guildmanager; ein gelöschter Name kann trotzdem wieder eingetragen werden.
+  - Behoben: Beim Gildenmeister zeigt der Bank-Tab bei „Gold heute noch“ „kein Limit“ statt einer vielstelligen Zahl.
+  - Geändert: In der Übersicht heißt „Berufe bekannt“ jetzt „Mitglieder mit Berufen“, weil es schon immer Mitglieder gezählt hat.
+
 ## 1.42.1 (2026-12-07)
 
 - Loot Council, Spalte „Getragen“ bei Waffen: Ein Zweihänder wird mit Haupt- und Nebenhand verglichen (beide fallen weg). Eine Nebenhand-Waffe, ein Schild oder ein Nebenhand-Gegenstand wird mit einem getragenen Zweihänder verglichen, wenn die Nebenhand leer ist. Einhandwaffen zeigen wie bisher beide Hände.

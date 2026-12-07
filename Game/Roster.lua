@@ -11,6 +11,7 @@ Roster.version = 0
 
 local members, byKey, byGuid = {}, {}, {}
 local joined = {} -- nameKey -> days ago (from the event log)
+local inLog = {} -- nameKey -> days ago of the oldest line of the event log that names them
 local officerRanks = {} -- rank index -> officer or not, until the next scan (Roster.IsOfficerRank)
 local pending = false
 local lastRequest = 0
@@ -78,11 +79,20 @@ local function ReadEventLog()
   local getInfo = rawget(_G, "GetGuildEventInfo")
   if not getInfo then return end
   for i = 1, count do
-    local ok, kind, player1, _, _, years, months, days, hours = pcall(getInfo, i)
-    if ok and kind == "join" and player1 then
+    local ok, kind, player1, player2, _, years, months, days, hours = pcall(getInfo, i)
+    if ok and type(kind) == "string" then
       local ago = ns.Census.DaysOffline(years, months, days, hours) or 0
-      local key = ns.Names.Key(player1)
-      if not joined[key] or ago < joined[key] then joined[key] = ago end
+      if kind == "join" and player1 then
+        local key = ns.Names.Key(player1)
+        if not joined[key] or ago < joined[key] then joined[key] = ago end
+      end
+      -- whoever a line names was in the guild that day (the one who invited, promoted, was promoted ...)
+      for _, name in ipairs({ player1 or false, player2 or false }) do
+        if type(name) == "string" and not ns.IsSecret(name) and name ~= "" then
+          local key = ns.Names.Key(name)
+          if not inLog[key] or ago > inLog[key] then inLog[key] = ago end
+        end
+      end
     end
   end
 end
@@ -103,22 +113,39 @@ local function NoteJoins(guild)
   local now = ns.Now()
   local today = Tenure.Day(now)
   local book = guild and Tenure.Book(guild)
+  local byHand = Tenure.ByHand(guild)
   for _, m in ipairs(members) do
     local ago = joined[m.key]
     local logDay = ago and Tenure.Day(now - ago * 86400)
     if book then
       if logDay then
         Tenure.Note(book, m.key, logDay, true, today)
-      elseif not book[m.key] then
-        Tenure.Note(book, m.key, today, false, today)
+      else
+        -- no join in the log (the founder, the charter's signers, or it left the log): the oldest line
+        -- naming them, when older than the day UnbrokenGM first saw them (Note keeps the earlier of the two)
+        local seen = inLog[m.key]
+        if seen then Tenure.Note(book, m.key, Tenure.Day(now - seen * 86400), false, today) end
+        if not book[m.key] then Tenure.Note(book, m.key, today, false, today) end
       end
       local entry = book[m.key]
-      if SetJoin(m, entry and entry.d, entry and entry.x or nil) then changed = true end
+      if byHand[m.key] then
+        if SetJoin(m, byHand[m.key], true) then changed = true end
+      elseif SetJoin(m, entry and entry.d, entry and entry.x or nil) then changed = true end
     else
       if SetJoin(m, logDay or nil, logDay and true or nil) then changed = true end
     end
   end
   return changed
+end
+
+-- Sets (day number) or takes back (nil) a member's join date by hand (Core/Tenure.lua): only this
+-- computer keeps it. Returns true when it changed.
+function Roster.SetJoinedByHand(m, day)
+  local guild = not ns.Anon.on and ns.GuildData() or nil
+  if not (guild and m and m.key) then return false end
+  if not ns.Tenure.SetByHand(guild, m.key, day, ns.Tenure.Day(ns.Now())) then return false end
+  Roster.JoinsChanged()
+  return true
 end
 
 -- Join dates came in from another UnbrokenGM user (Game/Sync.lua): the members show them
@@ -266,6 +293,7 @@ function Roster.Scan()
     end })
     ns.Store.Prune(guild, keep)
     ns.Tenure.Prune(ns.Tenure.Book(guild), keep)
+    if type(guild.joinedByHand) == "table" then ns.Tenure.Prune(guild.joinedByHand, keep) end
     if type(guild.cooldowns) == "table" then
       ns.Cooldowns.Prune(guild.cooldowns, keep)
       ns.Cooldowns.DropStale(guild.cooldowns, ns.Now())

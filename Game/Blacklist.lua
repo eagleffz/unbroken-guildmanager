@@ -69,6 +69,23 @@ function GameBlacklist.Remove(name)
   return entry
 end
 
+-- Deletes removed names from the removed list (officers), the guild's other UnbrokenGM users too. Returns how
+-- many were deleted.
+function GameBlacklist.Clear(names)
+  local book = GameBlacklist.Book()
+  if not book then return 0 end
+  local done, now, me = {}, ns.Now(), ns.PlayerName()
+  for _, name in ipairs(names) do
+    local entry = Rules.Clear(book, name, me, now, ctx)
+    if entry then done[#done + 1] = entry end
+  end
+  if #done > 0 then
+    ns.Fire("BLACKLIST")
+    ns.Sync.ShareBlacklist(done)
+  end
+  return #done
+end
+
 -- Seeing listed players -----------------------------------------------------------------------------------
 
 -- The kinds' colors (hex), shared with the Blacklist tab

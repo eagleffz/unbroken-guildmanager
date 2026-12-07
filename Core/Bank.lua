@@ -34,6 +34,14 @@ Bank.WIRE_ENTRIES = 240 -- entries in one shared message at most
 -- money kinds by what they do to the bank's gold
 Bank.PLUS = { deposit = true, depositSummary = true, refundRename = true }
 Bank.MINUS = { withdraw = true, repair = true, withdrawForTab = true, buyRename = true }
+
+-- The gold a player may still take today: -1 means no limit, but for the guild master the client hands out
+-- a number of many digits instead (seen on Forever 2026-12, 1.27.0). No bank holds that much: anything
+-- from here up is no limit too. (2^40 copper is about 110 million gold.)
+Bank.NO_LIMIT_FROM = 2 ^ 40
+function Bank.Unlimited(gold)
+  return type(gold) == "number" and (gold < 0 or gold >= Bank.NO_LIMIT_FROM)
+end
 -- kinds that leave the bank's gold as it is: a tab bought with the bank's gold logs the gold leaving
 -- as "withdrawForTab" and then the purchase itself as "buyTab" (the same amount, paid by the buyer)
 Bank.NEUTRAL = { buyTab = true }

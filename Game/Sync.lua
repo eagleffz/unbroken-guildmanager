@@ -431,9 +431,16 @@ end
 -- The blacklist: the given entries (one change) or, without them, the whole list in messages of 40
 function Sync.ShareBlacklist(entries)
   if entries then
+    -- (deleting the removed list sends many at once: WIRE_ENTRIES a message, as the whole list goes)
     local items = {}
-    for i, entry in ipairs(entries) do items[i] = ns.Blacklist.Item(entry) end
-    Send("BL", { e = items })
+    for _, entry in ipairs(entries) do
+      items[#items + 1] = ns.Blacklist.Item(entry)
+      if #items == ns.Blacklist.WIRE_ENTRIES then
+        Send("BL", { e = items })
+        items = {}
+      end
+    end
+    if #items > 0 then Send("BL", { e = items }) end
     return
   end
   local guild = ns.GuildData()

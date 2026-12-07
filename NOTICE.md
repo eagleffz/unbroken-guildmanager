@@ -76,3 +76,14 @@ New files `Core/MyNotes.lua`, `Core/Away.lua`, `Game/Away.lua`, `UI/Away.lua`; c
 `UI/TabMembers.lua`, `Locales/*.lua`, `UnbrokenGuildmanager.toc`. Dates in the new code are written
 day.month.year, as everywhere in Unbroken Guildmanager. Not taken over: the main set by hand of 1.27.0
 (`Core/Family.lua`, `Game/Activity.lua`; Unbroken Guildmanager has its own shared main and twink links).
+
+## 2026-12-07 · version 1.43.0
+
+Upstream changes of Guildy 1.27.1 by Conoar taken over (renamed as above): fishing and cooking kept
+across logins (Forever's profession list has holes), a join date from the oldest guild log line that
+names a member or set by hand on this computer, officers deleting names from the blacklist's removed
+list, no limit for the guild master's bank gold, "Members with professions" on the Overview. Changed
+`Core/Bank.lua`, `Core/Blacklist.lua`, `Core/Tenure.lua`, `Game/Bank.lua`, `Game/Blacklist.lua`,
+`Game/Roster.lua`, `Game/Sync.lua`, `Game/TradeSkill.lua`, `UI/Popups.lua`, `UI/TabBank.lua`,
+`UI/TabBlacklist.lua`, `Locales/*.lua`. The join date is typed and shown day first (the language's
+DATE_LONG), as everywhere in Unbroken Guildmanager, since it has no date order option.

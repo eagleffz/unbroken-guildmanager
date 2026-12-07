@@ -564,7 +564,18 @@ local function ScanOwnSkills()
   local getProfessions, getInfo = rawget(_G, "GetProfessions"), rawget(_G, "GetProfessionInfo")
   local present, seen = {}, false
   if getProfessions and getInfo then
-    for _, index in ipairs({ ns.Try(getProfessions) }) do
+    -- the list has holes: Forever hands out prof1, prof2, first aid, fishing, cooking, nil for each one
+    -- the character lacks. ipairs stopped at the first hole, so a character without first aid lost
+    -- fishing and cooking on every login (PruneOwn below took them for unlearned) until their window
+    -- was opened.
+    local indices = { n = 0 }
+    local function Collect(...)
+      indices.n = select("#", ...)
+      for i = 1, indices.n do indices[i] = (select(i, ...)) end
+    end
+    Collect(ns.Try(getProfessions))
+    for i = 1, indices.n do
+      local index = indices[i]
       if index then
         local name, _, rank, max, numSpells, spellOffset, skillLine = ns.Try(getInfo, index)
         skillLine = (skillLine and P.SKILL_LINES[skillLine]) and skillLine or SkillByName(name)

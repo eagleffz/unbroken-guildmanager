@@ -4,7 +4,11 @@
 -- can't bring the name back. Received removals and re-adds count when the person named in them (remover
 -- xb, adder a) holds an officer rank in the receiver's roster, whoever relays them.
 --   guild.blacklist = { [nameKey] = { n = name, t = tag, r = reason | nil, a = adder, at = time added,
---     c = classFile | nil, l = level | nil, f = "A" | "H" | nil, x = time removed | nil, xb = remover | nil } }
+--     c = classFile | nil, l = level | nil, f = "A" | "H" | nil, x = time removed | nil, xb = remover | nil,
+--     h = time an officer deleted the removed entry from the list | nil, hb = that officer | nil } }
+-- A removed name typed wrongly would stay in the officers' "Show removed" list for good: an officer can
+-- delete it from there (h). The tombstone itself stays, hidden, so it still keeps an older add away;
+-- adding the name again brings it back as a live entry as before.
 -- ctx = { isOfficer = function(name) -> bool, isProtected = function(name) -> bool } (guild members and the
 -- player's own characters are protected: never listed)
 local _, ns = ...
@@ -33,6 +37,12 @@ end
 
 function Blacklist.IsLive(entry)
   return type(entry) == "table" and type(entry.at) == "number" and (entry.x == nil or entry.at > entry.x)
+end
+
+-- A removed entry an officer deleted from the removed list (a removal after that shows it again)
+function Blacklist.IsCleared(entry)
+  return type(entry) == "table" and not Blacklist.IsLive(entry) and type(entry.x) == "number"
+    and type(entry.h) == "number" and entry.h >= entry.x
 end
 
 function Blacklist.EventTime(entry)
@@ -156,6 +166,19 @@ function Blacklist.Remove(book, name, remover, now, ctx)
   return entry
 end
 
+-- Deletes a removed name from the removed list (officers). Returns the entry, or nil and "officer" |
+-- "missing".
+function Blacklist.Clear(book, name, who, now, ctx)
+  local key = type(name) == "string" and ns.Names.Key(name) or nil
+  local entry = key and book[key]
+  if type(entry) ~= "table" or Blacklist.IsLive(entry) or type(entry.x) ~= "number" or Blacklist.IsCleared(entry) then
+    return nil, "missing"
+  end
+  if type(who) ~= "string" or not ctx.isOfficer(who) then return nil, "officer" end
+  entry.h, entry.hb = math.max(now, entry.x), Person(who)
+  return entry
+end
+
 local function Time(value, now)
   return type(value) == "number" and value == value and value > 0 and value <= now + Blacklist.FUTURE
 end
@@ -202,14 +225,21 @@ function Blacklist.Merge(book, item, now, ctx)
     end
   end
   if add and Fill(entry, { c = item.c, l = item.l, f = item.f }) then changed = true end
+  -- deleted from the removed list: by an officer, not before the removal it hides
+  if Time(item.h, now) and type(item.hb) == "string" and ctx.isOfficer(item.hb) and type(entry.x) == "number"
+    and item.h >= entry.x and item.h > (entry.h or 0) then
+    entry.h, entry.hb = item.h, Person(item.hb)
+    changed = true
+  end
   return changed
 end
 
--- Entries newest first (by their last event); removed ones only when asked
+-- Entries newest first (by their last event); removed ones only when asked, never those deleted from the
+-- removed list
 function Blacklist.Sorted(book, includeRemoved)
   local list = {}
   for _, entry in pairs(book or {}) do
-    if type(entry) == "table" and entry.at and (includeRemoved or Blacklist.IsLive(entry)) then
+    if type(entry) == "table" and entry.at and (Blacklist.IsLive(entry) or (includeRemoved and not Blacklist.IsCleared(entry))) then
       list[#list + 1] = entry
     end
   end
@@ -225,7 +255,7 @@ end
 
 Blacklist.WIRE_ENTRIES = 40 -- entries a message carries
 local WIRE_MAX = 2000         -- entries of a message that are looked at
-local FIELDS = { "n", "t", "r", "a", "at", "c", "l", "f", "x", "xb" }
+local FIELDS = { "n", "t", "r", "a", "at", "c", "l", "f", "x", "xb", "h", "hb" }
 
 -- An entry as it goes on the wire: the known fields only
 function Blacklist.Item(entry)
@@ -267,7 +297,7 @@ function Blacklist.Digest(book)
     if type(entry) == "table" and type(entry.at) == "number" then
       digest.n = digest.n + 1
       digest.m = max(digest.m, Blacklist.EventTime(entry))
-      digest.s = (digest.s + entry.at + (entry.x or 0)) % 2147483647
+      digest.s = (digest.s + entry.at + (entry.x or 0) + (entry.h or 0)) % 2147483647
     end
   end
   return digest

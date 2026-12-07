@@ -990,7 +990,7 @@ local function Build(panel)
       local rows = 0
       if mine then
         local gold = mine.gold
-        self.AccessGold:SetText(not gold and (GREY .. "?|r") or gold < 0 and L.BANK_UNLIMITED or Money(gold))
+        self.AccessGold:SetText(not gold and (GREY .. "?|r") or ns.Bank.Unlimited(gold) and L.BANK_UNLIMITED or Money(gold))
         self.AccessParts[3]:SetShown(#tabItems > 0)
         for _, item in ipairs(tabItems) do
           rows = rows + 1

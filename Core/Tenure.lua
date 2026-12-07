@@ -5,6 +5,11 @@
 -- fills in the others.
 --   guild.joined = { [nameKey] = { d = day, x = true | nil } }
 --   d = day number (time / 86400, floored), x = from the event log (else: first seen)
+-- A member whose join the log never named (the guild master, who founded the guild, and those who signed
+-- its charter) gets the oldest line of the log that names them, if that is older than the day UnbrokenGM
+-- first saw them. And the player can set a date by hand: only this computer keeps it, it counts before
+-- everything else and is never shared.
+--   guild.joinedByHand = { [nameKey] = day }
 local _, ns = ...
 
 local Tenure = {}
@@ -128,4 +133,58 @@ function Tenure.Span(days)
   if days < 31 then return "d", days end
   if days < 730 then return "mo", floor(days / 30) end
   return "y", floor(days / 365)
+end
+
+-- The dates set by hand of a guild ({} when there are none; created on the first one)
+function Tenure.ByHand(guild)
+  local byHand = type(guild) == "table" and guild.joinedByHand
+  return type(byHand) == "table" and byHand or {}
+end
+
+-- Sets (day) or takes back (nil) the date set by hand. Returns true when it changed.
+function Tenure.SetByHand(guild, key, day, today)
+  if type(guild) ~= "table" or type(key) ~= "string" or key == "" then return false end
+  if day ~= nil and not IsDay(day, today) then return false end
+  if type(guild.joinedByHand) ~= "table" then
+    if day == nil then return false end
+    guild.joinedByHand = {}
+  end
+  if guild.joinedByHand[key] == day then return false end
+  guild.joinedByHand[key] = day
+  return true
+end
+
+-- The day number of a calendar date (days since 1970-01-01), no clock or time zone involved
+function Tenure.DayOf(year, month, day)
+  local y = month <= 2 and year - 1 or year
+  local era = floor(y / 400)
+  local yoe = y - era * 400
+  local mp = (month + 9) % 12
+  local doy = floor((153 * mp + 2) / 5) + day - 1
+  local doe = yoe * 365 + floor(yoe / 4) - floor(yoe / 100) + doy
+  return era * 146097 + doe - 719468
+end
+
+local DAYS_IN = { 31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 }
+
+-- A date the player typed, as a day number (nil when it is none). 2025-03-14 always; else in the order
+-- of the date style ("dot" and "slash" day first, "us" month first; Unbroken Guildmanager always passes "dot"), with . / or -
+-- between. Days after today are no join date.
+function Tenure.ParseDate(text, style, today)
+  if type(text) ~= "string" then return nil end
+  text = text:match("^%s*(.-)%s*$")
+  local y, m, d = text:match("^(%d%d%d%d)%-(%d%d?)%-(%d%d?)$")
+  if not y then
+    local a, b, c = text:match("^(%d%d?)[%./%-](%d%d?)[%./%-](%d%d%d%d)$")
+    if not a then return nil end
+    if style == "us" then m, d = a, b else d, m = a, b end
+    y = c
+  end
+  y, m, d = tonumber(y), tonumber(m), tonumber(d)
+  if m < 1 or m > 12 or d < 1 or d > DAYS_IN[m] then return nil end
+  if m == 2 and d == 29 and not (y % 4 == 0 and (y % 100 ~= 0 or y % 400 == 0)) then return nil end
+  if y < 2004 then return nil end -- before the game
+  local day = Tenure.DayOf(y, m, d)
+  if today and day > today then return nil end
+  return day
 end

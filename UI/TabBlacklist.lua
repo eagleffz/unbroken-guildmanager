@@ -47,6 +47,10 @@ local LEFT = { { key = "name", x = 8, width = 170 }, { key = "kind", x = 182, wi
 local RIGHT = { { key = "action", width = 96 }, { key = "when", width = 78 }, { key = "by", width = 140 },
   { key = "level", width = 34 }, { key = "faction", width = 70 } }
 local REASON_X = 302
+-- the action column: one button, and with removed names shown "Add again" and "Delete" side by side
+-- (Refresh widens it to fit both in the player's language, the reason column gives the room)
+local ACTION = 96
+local actionWidth = ACTION
 
 local function Place(parent, cells)
   for _, column in ipairs(LEFT) do
@@ -55,9 +59,10 @@ local function Place(parent, cells)
   end
   local right = -4
   for _, column in ipairs(RIGHT) do
+    local width = column.key == "action" and actionWidth or column.width
     cells[column.key]:SetPoint("RIGHT", parent, "RIGHT", right, 0)
-    cells[column.key]:SetWidth(column.width)
-    right = right - column.width - 6
+    cells[column.key]:SetWidth(width)
+    right = right - width - 6
   end
   cells.reason:SetPoint("LEFT", REASON_X, 0)
   cells.reason:SetPoint("RIGHT", cells.faction, "LEFT", -8, 0)
@@ -214,6 +219,13 @@ local function Build(panel)
     -- officers: remove (or add a removed name again); dim until the row is under the mouse
     row.Action = W.Button(row, L.BL_REMOVE, function(self)
       local item = self:GetParent().item
+      -- the removed section's header: delete every removed name it lists (officers)
+      if item and item.header and item.clearAll then
+        local names = item.clearAll
+        UI.Confirm(L.BL_CLEAR_ALL_CONFIRM:format(#names),
+          { run = function() ns.GameBlacklist.Clear(names) end }, L.BL_CLEAR_ALL, true)
+        return
+      end
       if not item or not item.entry then return end
       if item.removed then
         local entry, err = ns.GameBlacklist.Add(item.entry.n, item.entry.t, item.entry.r)
@@ -227,8 +239,20 @@ local function Build(panel)
     row.Action:SetPoint("RIGHT", -2, 0)
     row.Action:SetHeight(ROW)
     row.Action:SetAlpha(0.45)
+    -- officers on a removed name: delete it from the removed list (a name typed wrongly stays there else)
+    row.Clear = W.Button(row, L.BL_CLEAR, function(self)
+      local item = self:GetParent().item
+      if not item or not item.entry or not item.removed then return end
+      local name = item.entry.n
+      UI.Confirm(L.BL_CLEAR_CONFIRM:format(name), { run = function() ns.GameBlacklist.Clear({ name }) end },
+        L.BL_CLEAR, true)
+    end, 70, { small = true })
+    row.Clear:SetPoint("RIGHT", row.Action, "LEFT", -4, 0)
+    row.Clear:SetHeight(ROW)
+    row.Clear:SetAlpha(0.45)
     row:SetScript("OnEnter", function(self)
       self.Action:SetAlpha(1)
+      self.Clear:SetAlpha(1)
       local entry = self.item and self.item.entry
       if entry and not self.item.removed then
         GameTooltip:SetOwner(self, "ANCHOR_CURSOR")
@@ -246,14 +270,28 @@ local function Build(panel)
     end)
     row:SetScript("OnLeave", function(self)
       -- moving onto the button leaves the row: the button stays bright then
-      if not (self.Action.IsMouseOver and self.Action:IsMouseOver()) then self.Action:SetAlpha(0.45) end
+      local onButton = (self.Action.IsMouseOver and self.Action:IsMouseOver()) or (self.Clear.IsMouseOver and self.Clear:IsMouseOver())
+      if not onButton then
+        self.Action:SetAlpha(0.45)
+        self.Clear:SetAlpha(0.45)
+      end
       GameTooltip:Hide()
     end)
-    row.Action:HookScript("OnEnter", function(self) self:SetAlpha(1) end)
-    row.Action:HookScript("OnLeave", function(self)
-      local parent = self:GetParent()
-      if not (parent and parent.IsMouseOver and parent:IsMouseOver()) then self:SetAlpha(0.45) end
-    end)
+    for _, button in ipairs({ row.Action, row.Clear }) do
+      button:HookScript("OnEnter", function(self)
+        self:SetAlpha(1)
+        local parent = self:GetParent()
+        parent.Action:SetAlpha(1)
+        parent.Clear:SetAlpha(1)
+      end)
+      button:HookScript("OnLeave", function(self)
+        local parent = self:GetParent()
+        if not (parent and parent.IsMouseOver and parent:IsMouseOver()) then
+          parent.Action:SetAlpha(0.45)
+          parent.Clear:SetAlpha(0.45)
+        end
+      end)
+    end
   end, function(row, item)
     row.item = item
     local c = row.Cells
@@ -265,7 +303,9 @@ local function Build(panel)
     if isHeader then
       row.Section:SetText(item.header)
       row.Section:SetTextColor(item.removed and 0.6 or 1, item.removed and 0.6 or 0.47, item.removed and 0.6 or 0.35)
-      row.Action:Hide()
+      row.Action:SetShown(item.clearAll ~= nil)
+      row.Action:SetText(L.BL_CLEAR_ALL)
+      row.Clear:Hide()
       return
     end
     local e = item.entry
@@ -296,6 +336,7 @@ local function Build(panel)
     local own = item.removed and e.xb and ns.Names.Same(e.xb, me) or (not item.removed and ns.GameBlacklist.CanRemoveEntry(e))
     row.Action:SetShown(view.canRemove or own or false)
     row.Action:SetText(item.removed and L.BL_READD or L.BL_REMOVE)
+    row.Clear:SetShown(item.removed and view.canRemove or false)
   end)
   view.List:SetPoint("TOPLEFT", 4, -28)
   view.List:SetPoint("BOTTOMRIGHT", -26, 4)
@@ -400,8 +441,21 @@ local function Build(panel)
     if showRemoved then items[1] = { header = L.BL_LISTED:format(#live) } end
     for _, item in ipairs(live) do items[#items + 1] = item end
     if showRemoved and #removed > 0 then
-      items[#items + 1] = { header = L.BL_REMOVED:format(#removed), removed = true }
+      local names = {}
+      for i, item in ipairs(removed) do names[i] = item.entry.n end
+      items[#items + 1] = { header = L.BL_REMOVED:format(#removed), removed = true, clearAll = names }
       for _, item in ipairs(removed) do items[#items + 1] = item end
+    end
+    -- room for both buttons of a removed row, only while removed rows show
+    local want = ACTION
+    if showRemoved and #removed > 0 then
+      want = math.max(ACTION, W.FitWidth("GameFontNormalSmall", { L.BL_READD, L.BL_REMOVE }, 90, 20) + 4
+        + W.FitWidth("GameFontNormalSmall", { L.BL_CLEAR }, 70, 20) + 4)
+    end
+    if want ~= actionWidth then
+      actionWidth = want
+      Place(header, heads)
+      for _, r in pairs(self.List.rows) do Place(r, r.Cells) end
     end
     self.List:SetItems(items)
     self.Empty:SetShown(next(book) == nil)

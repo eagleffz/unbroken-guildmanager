@@ -113,6 +113,7 @@ function GameBank.Read()
   local reading = { at = now, by = by, money = tonumber(ns.Try(G("GetGuildBankMoney"))), tabs = {}, logs = {} }
   reading.cost = tonumber(ns.Try(G("GetGuildBankTabCost")))
   local mine = { at = now, gold = tonumber(ns.Try(G("GetGuildBankWithdrawMoney"))), tabs = {} }
+  if B.Unlimited(mine.gold) or ns.Try(G("IsGuildLeader")) == true then mine.gold = -1 end
   reading.logs[B.MONEY] = B.Run(MoneyLog(now, by))
   local tabInfo, tabText = G("GetGuildBankTabInfo"), G("GetGuildBankText")
   for tab = 1, NumTabs() do
