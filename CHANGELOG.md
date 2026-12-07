@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.44.0 (2026-12-07)
+
+- Charakterseite: neue Box „Werte“ mit den zusammengezählten Werten der getragenen Ausrüstung (Ausdauer, Rüstung, Primärwerte, Angriffskraft, Treffer/Krit, Zaubermacht/-treffer/-krit, Heilung, Mana/5, Verteidigung, Ausweichen/Parieren/Blocken, Widerstände). Nur Ausrüstung: ohne Grundwerte, Talente, Buffs, Verzauberungen und Setboni.
+
 ## 1.43.0 (2026-12-07)
 
 - Aus Guildy 1.27.1 von Conoar übernommen (upstream):
