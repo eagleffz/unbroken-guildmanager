@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.42.1 (2026-12-07)
+
+- Loot Council, Spalte „Getragen“ bei Waffen: Ein Zweihänder wird mit Haupt- und Nebenhand verglichen (beide fallen weg). Eine Nebenhand-Waffe, ein Schild oder ein Nebenhand-Gegenstand wird mit einem getragenen Zweihänder verglichen, wenn die Nebenhand leer ist. Einhandwaffen zeigen wie bisher beide Hände.
+
 ## 1.42.0 (2026-12-07)
 
 - Loot Council: Ratsmitglieder antworten jetzt direkt im Council-Fenster. Über der Tabelle steht „Deine Antwort:“ mit BiS / Upgrade / Kleines Upgrade / Off-Spec / Passen und einer Notiz für das gewählte Item. Das separate Antwortfenster und der Button „Meine Antwort“ entfallen für den Council; alle anderen bekommen weiter das kleine Antwortfenster.

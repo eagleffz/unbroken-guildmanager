@@ -385,18 +385,29 @@ local SLOTS = {
   INVTYPE_HEAD = { 1 }, INVTYPE_NECK = { 2 }, INVTYPE_SHOULDER = { 3 }, INVTYPE_BODY = { 4 }, INVTYPE_CHEST = { 5 },
   INVTYPE_ROBE = { 5 }, INVTYPE_WAIST = { 6 }, INVTYPE_LEGS = { 7 }, INVTYPE_FEET = { 8 }, INVTYPE_WRIST = { 9 },
   INVTYPE_HAND = { 10 }, INVTYPE_FINGER = { 11, 12 }, INVTYPE_TRINKET = { 13, 14 }, INVTYPE_CLOAK = { 15 },
-  INVTYPE_WEAPON = { 16, 17 }, INVTYPE_SHIELD = { 17 }, INVTYPE_2HWEAPON = { 16 }, INVTYPE_WEAPONMAINHAND = { 16 },
+  INVTYPE_WEAPON = { 16, 17 }, INVTYPE_SHIELD = { 17 }, INVTYPE_2HWEAPON = { 16, 17 }, INVTYPE_WEAPONMAINHAND = { 16 },
   INVTYPE_WEAPONOFFHAND = { 17 }, INVTYPE_HOLDABLE = { 17 }, INVTYPE_RANGED = { 18 }, INVTYPE_RANGEDRIGHT = { 18 },
   INVTYPE_THROWN = { 18 }, INVTYPE_RELIC = { 18 }, INVTYPE_TABARD = { 19 },
 }
+-- Weapons: a two-hander goes against both hands (main and off hand go for it); an off hand item (off hand
+-- weapon, shield, held in the off hand) against a two-hander worn, as that one goes for it
+local OFF_HAND = { INVTYPE_WEAPONOFFHAND = true, INVTYPE_SHIELD = true, INVTYPE_HOLDABLE = true }
 function LC.Worn(link)
   local info = (C_Item and rawget(C_Item, "GetItemInfoInstant")) or rawget(_G, "GetItemInfoInstant")
   local equipLoc = info and select(4, ns.Try(info, link))
-  local out = {}
-  for _, slot in ipairs(SLOTS[equipLoc or ""] or {}) do
+  local function In(slot)
     local worn = ns.Try(rawget(_G, "GetInventoryItemLink"), "player", slot)
-    local id = type(worn) == "string" and not ns.IsSecret(worn) and tonumber(worn:match("item:(%d+)"))
+    return type(worn) == "string" and not ns.IsSecret(worn) and worn or nil
+  end
+  local out = {}
+  local function Add(worn)
+    local id = worn and tonumber(worn:match("item:(%d+)"))
     if id then out[#out + 1] = id end
+  end
+  for _, slot in ipairs(SLOTS[equipLoc or ""] or {}) do Add(In(slot)) end
+  if OFF_HAND[equipLoc or ""] and #out == 0 then
+    local main = In(16)
+    if main and info and select(4, ns.Try(info, main)) == "INVTYPE_2HWEAPON" then Add(main) end
   end
   return out
 end
