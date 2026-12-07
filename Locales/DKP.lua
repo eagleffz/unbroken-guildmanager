@@ -1491,6 +1491,10 @@ local TEXTS = {
     EV_NEED_DPS_1 = "1 DPS",
     EV_NEED_DPS_N = "%d DPS",
     EV_ANNOUNCE_MISSING_TIP = "The post adds: %s",
+    ROS_EXTERNAL = "+ Add external",
+    ROS_EXTERNAL_TIP = "Someone from outside the guild: type the name into the search box above, click here and pick the role. They go into the marked place, else the first free one, and are invited with the others. Change the role, bench or remove: right-click the place.",
+    ROS_EXTERNAL_EMPTY = "Type the name into the search box first, then \"+ Add external\".",
+    ROS_EXTERNAL_TAG = "external",
   },
   deDE = {
     TAB_DKP = "DKP",
@@ -2979,6 +2983,10 @@ local TEXTS = {
     EV_NEED_DPS_1 = "1 DD",
     EV_NEED_DPS_N = "%d DDs",
     EV_ANNOUNCE_MISSING_TIP = "Der Post sagt dazu: %s",
+    ROS_EXTERNAL = "+ Externen hinzufügen",
+    ROS_EXTERNAL_TIP = "Jemand außerhalb der Gilde: Namen oben ins Suchfeld tippen, hier klicken und die Rolle wählen. Er kommt in den markierten Platz, sonst in den ersten freien, und wird beim Einladen mit eingeladen. Rolle ändern, auf die Bank oder raus: Rechtsklick auf den Platz.",
+    ROS_EXTERNAL_EMPTY = "Erst den Namen ins Suchfeld tippen, dann „+ Externen hinzufügen“.",
+    ROS_EXTERNAL_TAG = "extern",
   },
 }
 

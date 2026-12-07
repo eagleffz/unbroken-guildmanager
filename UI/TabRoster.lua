@@ -32,7 +32,7 @@ end
 
 local function NameText(name)
   local m = Member(name)
-  if not m then return "|cff999999" .. (tostring(name):match("^[^-]+")) .. "|r" end
+  if not m then return "|cff999999" .. (tostring(name):match("^[^-]+")) .. "|r |cff707070" .. ns.L.ROS_EXTERNAL_TAG .. "|r" end
   return W.ClassName(m.name, m.classFile) .. (m.online and "" or " |cff707070•|r")
 end
 
@@ -306,6 +306,30 @@ local function Build(panel)
     self.Hint:SetShown((self:GetText() or "") == "")
     view:Refresh()
   end)
+  -- someone from outside the guild (a friend, another guild's player): the name typed into the search, a
+  -- role picked from the menu; then a plain name in the plan like any other (shown grey, invited too)
+  view.External = W.Button(right, L.ROS_EXTERNAL, function(self)
+    if not view.can then return end
+    if not view.id then ns.Print(L.ROS_PICK_PLAN) return end
+    local name = (view.Search:GetText() or ""):gsub("[|%c%d]", ""):match("^%s*(.-)%s*$")
+    if name == "" or #name > 40 then ns.Print(L.ROS_EXTERNAL_EMPTY) return end
+    local m = ns.Roster.Find(name)
+    if m then
+      PutIn(m.name)
+      view.Search:SetText("")
+      return
+    end
+    local items = { { text = name, isTitle = true } }
+    for _, role in ipairs(RG.ROLES) do
+      items[#items + 1] = { text = RG.RoleIcon(role) .. " " .. L["RG_ROLE_" .. role:upper()], onClick = function()
+        PutIn(name, role)
+        view.Search:SetText("")
+      end }
+    end
+    W.OpenMenu(self, items, 170)
+  end, RIGHT_W - 28, { small = true })
+  view.External:SetPoint("TOPLEFT", 14, -62)
+  W.Tooltip(view.External, L.ROS_EXTERNAL, L.ROS_EXTERNAL_TIP)
   view.Pool = W.ScrollList(right, 18, function(row)
     row:EnableMouse(true)
     row.Hl = row:CreateTexture(nil, "BACKGROUND")
@@ -339,7 +363,7 @@ local function Build(panel)
     row.Name:SetText(RG.RoleIcon(item.role) .. " " .. NameText(item.m.name) .. "  |cff8f8268" .. (item.m.level or "") .. "|r")
     row.Where:SetText(item.where or "")
   end)
-  view.Pool:Place(6, -62, -6, 8)
+  view.Pool:Place(6, -90, -6, 8)
 
   -- middle: eight groups of five -----------------------------------------------------------------------
   local mid = ns.CreateFrame("Frame", nil, body)
@@ -779,6 +803,7 @@ local function Build(panel)
       control:SetEnabled(can and plan ~= nil)
     end
     self.New:SetEnabled(can)
+    self.External:SetEnabled(can and plan ~= nil)
     for _, control in ipairs({ self.New, self.Copy, self.Delete, self.Invite, self.Arrange, self.StartRaid }) do
       control:SetShown(can)
     end

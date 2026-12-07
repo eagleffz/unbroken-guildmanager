@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.47.0 (2026-12-07)
+
+- Raidplaner: „+ Externen hinzufügen“ unter dem Suchfeld. Namen eines Spielers außerhalb der Gilde ins Suchfeld tippen, klicken, Rolle wählen: er kommt in den markierten bzw. ersten freien Platz und wird beim Einladen mit eingeladen. Externe stehen grau mit „extern“ da; Rolle, Bank und Entfernen wie bei allen per Rechtsklick.
+
 ## 1.46.0 (2026-12-07)
 
 - Ereignisse, „Im Gildenchat ankündigen“: Der Post sagt jetzt, welche Rollen noch fehlen, z. B. „Es fehlen noch: 1 Tank, 2 Heiler, 3 DDs.“ Gezählt werden die Zusagen nach angemeldeter Rolle bzw. Talenten. Der Tooltip des Buttons zeigt den Zusatz vorab. Bei voller Gruppe oder Ereignissen ohne Gruppengröße bleibt der Post wie bisher.
