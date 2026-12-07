@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.40.1 (2026-12-07)
+
+- Council-Fenster: Die Buttons unten (Alle Items an den Council, Erledigte entfernen, +30 s, Niemand bekommt es) stehen jetzt nebeneinander statt übereinander.
+
 ## 1.40.0 (2026-12-07)
 
 - Lootmaster-Fenster: neuer Befehl `/dkp lm` (auch `/dkp lootmaster`) öffnet/schließt es. Wer es während eines Raids schließt, bekommt im Chat den Hinweis, wie es wieder aufgeht (/dkp lm, Raid-Leiste, DKP → Raid-Werkzeuge).
