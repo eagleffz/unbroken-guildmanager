@@ -113,14 +113,34 @@ local function Dungeons()
   return list
 end
 
--- The dungeon an event title names (the longest name found in it)
+-- The short names players write in titles ("UBRS - OnyPre"), by the catalog's key; found only as a word of
+-- their own, so "OnyPre" is no Onyxia
+local SHORT = {
+  ubrs = { "ubrs" }, lbrs = { "lbrs" }, brd = { "brd" }, stratholme = { "strat", "strath" },
+  scholomance = { "scholo", "scholomance" }, diremaul = { "dme", "dmw", "dmn" }, ragefire = { "rfc" },
+  wailing = { "wc" }, deadmines = { "vc" }, shadowfang = { "sfk" }, blackfathom = { "bfd" },
+  stockade = { "stocks" }, gnomeregan = { "gnomer" }, scarlet = { "sm" }, downs = { "rfd" }, kraul = { "rfk" },
+  zulfarrak = { "zf" }, maraudon = { "mara" }, onyxia = { "ony" },
+}
+
+local function HasWord(lower, word)
+  return lower:find("%f[%w]" .. word .. "%f[%W]") ~= nil
+end
+
+-- The dungeon an event title names (the longest name found in it; a short name only when no full name is)
 local function DungeonOf(title)
   if type(title) ~= "string" then return nil end
   local lower, best = ns.Names.Lower(title), nil
   for _, dungeon in ipairs(Dungeons()) do
     if lower:find(dungeon.lower, 1, true) and (not best or #dungeon.lower > #best.lower) then best = dungeon end
   end
-  return best
+  if best then return best end
+  for _, dungeon in ipairs(Dungeons()) do
+    for _, word in ipairs(SHORT[dungeon.key] or {}) do
+      if HasWord(lower, word) then return dungeon end
+    end
+  end
+  return nil
 end
 
 local function DungeonMark(dungeon, size)

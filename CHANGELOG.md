@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.38.0 (2026-12-07)
+
+- Events: Dungeons werden auch an ihrer Abkürzung im Titel erkannt (UBRS, LBRS, BRD, Strat, Scholo, DME/DMW/DMN, RFC, WC, VC, SFK, BFD, SM, RFK, RFD, ZF, Mara, Ony …), als eigenes Wort. Ein Event „UBRS - OnyPre“ zählt damit als Obere Schwarzfelsspitze mit 10 Plätzen: 2 Tanks, 2 Heiler, 6 DD.
+
 ## 1.37.1 (2026-12-06)
 
 - Tabs als Spalte links: Die Spalte beginnt jetzt unter dem Gildenwappen, der erste Tab rutscht nicht mehr darunter.
