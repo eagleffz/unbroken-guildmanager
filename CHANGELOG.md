@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.48.0 (2026-12-07)
+
+- Fullwipe von DKP oder Lootcouncil: Sobald genug Offiziere bestätigt haben, geht eine Nachricht in den Gildenchat, wer den Wipe angefordert und wer ihn bestätigt hat. Sie kommt vom Anfordernden, beim nächsten Tastendruck (WoW Forever lässt Addons nur dann in den Gildenchat schreiben). Im Demo-Modus nicht.
+
 ## 1.47.0 (2026-12-07)
 
 - Raidplaner: „+ Externen hinzufügen“ unter dem Suchfeld. Namen eines Spielers außerhalb der Gilde ins Suchfeld tippen, klicken, Rolle wählen: er kommt in den markierten bzw. ersten freien Platz und wird beim Einladen mit eingeladen. Externe stehen grau mit „extern“ da; Rolle, Bank und Entfernen wie bei allen per Rechtsklick.

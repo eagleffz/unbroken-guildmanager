@@ -715,6 +715,18 @@ for s, kind in pairs(WIPES) do
         ApplyWipe(record, nil, s)
         lastWipeOffer[s] = GetTime()
         Send(kind.WIPE, { w = record }, "GUILD")
+        -- in guild chat: who asked for it and who agreed (names without the realm). Forever lets an addon
+        -- write there only inside a key press: the line goes out on the next one (Game/Events.lua)
+        local agreed = {}
+        for i, name in ipairs(record.ok) do agreed[i] = tostring(name):match("^[^-]+") end
+        local text = (s == "lc" and ns.L.LC_WIPE_ANNOUNCE or ns.L.WIPE_ANNOUNCE)
+          :format(tostring(record.by):match("^[^-]+"), table.concat(agreed, ", "))
+        if ns.GameEvents and ns.GameEvents.QueueGuild then
+          ns.GameEvents.QueueGuild("wipe:" .. record.id, text)
+          if ns.GameEvents.MakeCatcher then ns.SafeCall(ns.GameEvents.MakeCatcher) end
+        else
+          ns.Chat.Send("guild", text)
+        end
       end
     end
     WipeChanged()
