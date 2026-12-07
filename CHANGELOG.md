@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.45.0 (2026-12-07)
+
+- Charakterseite, Box „Werte“: zeigt jetzt die echten Werte des Charakterfensters (Grundwerte, Talente, Ausrüstung, Verzauberungen, Setboni): Leben, Mana, Primärwerte, Rüstung, Angriffskraft, Treffer %, Krit %, Zaubermacht, Heilung, Zaubertreffer/-krit %, Mana/5, Verteidigung, Ausweichen/Parieren/Blocken %, Widerstände – je nach Klasse. Jedes UnbrokenGM liest die eigenen Werte außerhalb des Kampfes aus und schickt sie mit der Ausrüstung an die Gilde. Buffs zählen mit; eine Messung mit weniger Buffs ersetzt eine mit mehr, die Zahl der Buffs steht in der Box.
+- Für Mitglieder ohne aktuelles UnbrokenGM bleibt die Summe der Ausrüstung; Treffer, Krit, Verteidigung, Ausweichen, Parieren und Blocken stehen dort jetzt als Wertung statt als falsche Prozentzahl.
+
 ## 1.44.1 (2026-12-07)
 
 - Fehler behoben: „function at line 594 has more than 60 upvalues“ beim Laden der Charakterseite (seit 1.44.0). Die Werte-Liste liegt jetzt in Core/Gear.lua.

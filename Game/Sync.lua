@@ -332,6 +332,7 @@ local function RefreshOwnGear()
     ownRefresh = nil
     if ns.GameTalents then ns.SafeCall(ns.GameTalents.ReadOwn, true) end
     if ns.GameGear then ns.SafeCall(ns.GameGear.ReadOwn, true) end
+    if ns.GameCharStats then ns.SafeCall(ns.GameCharStats.ReadOwn, true) end
   end)
 end
 
@@ -635,10 +636,12 @@ local function SendGear(key, still)
   if type(tal) ~= "table" or type(tal.ts) ~= "number" or type(tal.trees) ~= "table" or ns.Now() - tal.ts > ns.Talents.MAX_AGE then
     tal = nil
   end
-  if not rec and not tal then return end
+  local cs = type(guild.charStats) == "table" and ns.CharStats.Usable(guild.charStats[key], ns.Now()) or nil
+  if not rec and not tal and not cs then return end
   local member, m = guild.members[key], ns.Roster.Find(key)
   local name = (member and member.name) or (m and ns.Names.Normalize(m.fullName)) or key
-  Send("GEAR", { m = name, g = rec and ns.Gear.Wire(rec) or nil, k = tal and ns.Talents.Wire(tal) or nil },
+  Send("GEAR", { m = name, g = rec and ns.Gear.Wire(rec) or nil, k = tal and ns.Talents.Wire(tal) or nil,
+    v = cs and ns.CharStats.Wire(cs) or nil },
     { still = still, sent = function(at)
       if rec then Saw(seenGear, key, rec.ts, at) end
       if tal then Saw(seenTalents, key, tal.ts, at) end
@@ -968,6 +971,20 @@ local function OnGear(data, sender)
   local guild = ns.GuildData()
   if not guild or (ns.Anon and ns.Anon.on) or type(data.m) ~= "string" then return end
   if not ns.Roster.IsMember(data.m) and #ns.Roster.Members() > 0 then return end
+  -- the character stats beside the gear (optional, validated on their own; never over the own reading)
+  local cs = data.v ~= nil and ns.CharStats.Validate(data.v, ns.Now())
+  if cs then
+    if ns.Names.Same(sender, data.m) then
+      cs.src = "self"
+    elseif cs.src == "self" then
+      cs.src = "relay"
+    end
+    local key = ns.Names.Key(data.m)
+    if key ~= ns.Names.Key(ns.PlayerName()) then
+      if type(guild.charStats) ~= "table" then guild.charStats = {} end
+      if ns.CharStats.Merge(guild.charStats, key, cs) then ns.Fire("CHARSTATS", key) end
+    end
+  end
   -- the talents beside the gear (optional, validated on their own)
   local tal = data.k ~= nil and ns.Talents.Validate(data.k, ns.Now())
   if tal then

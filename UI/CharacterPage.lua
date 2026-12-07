@@ -967,11 +967,11 @@ local function Build()
   gearStats.Note:SetText(L.GEAR_STATS_NOTE)
   gearStats.Info = ns.CreateFrame("Button", nil, gearStats)
   gearStats.Info:SetAllPoints(gearStats.Note)
-  W.Tooltip(gearStats.Info, L.GEAR_STATS, L.GEAR_STATS_TIP)
+  W.Tooltip(gearStats.Info, L.GEAR_STATS, function() return gearStats.real and L.GEAR_STATS_REAL_TIP or L.GEAR_STATS_TIP end)
   gearStats.Empty = W.Text(gearStats, "GameFontDisableSmall", L.GEAR_STATS_NONE)
   gearStats.Empty:SetPoint("TOPLEFT", 12, -31)
   gearStats.Cells = {}
-  for i = 1, #ns.Gear.STAT_LIST do
+  for i = 1, math.max(#ns.Gear.STAT_LIST, #ns.CharStats.LIST) do
     local cell = {}
     cell.Label = W.Text(gearStats, "GameFontDisableSmall")
     cell.Label:SetJustifyH("LEFT")
@@ -1825,21 +1825,32 @@ local function Build()
     end
   end
 
-  -- a stat value: percent with up to one decimal, everything else a whole number
+  -- a stat value: a chance in percent with two decimals, everything else a whole number
   local function StatText(value, pct)
-    local text = value == math.floor(value) and tostring(value) or ("%.1f"):format(value)
-    return pct and (text .. "%") or text
+    if pct then return ("%.2f%%"):format(value) end
+    return tostring(math.floor(value + 0.5))
   end
 
-  -- The stats of m's synced gear added up, two to a row; returns the box's height
+  -- m's stats, two to a row: the real ones their own UnbrokenGM read (Core/CharStats.lua), else their synced
+  -- gear added up; returns the box's height
   function page:RenderGearStats(m)
     local guild = ns.GuildData()
-    local rec = guild and type(guild.gear) == "table" and guild.gear[m.key] or nil
-    local items = type(rec) == "table" and type(rec.items) == "table" and rec.items or nil
-    local shown, loading = {}, false
-    if items then shown, loading = ns.Gear.SumStats(items, ns.GameGear.ItemStats) end
-    gearStats.Note:SetText(loading and L.GEAR_STATS_LOADING or L.GEAR_STATS_NOTE)
-    gearStats.Empty:SetShown(items == nil)
+    local now = ns.Now()
+    local real = guild and type(guild.charStats) == "table" and ns.CharStats.Usable(guild.charStats[m.key], now) or nil
+    local shown, loading, items = {}, false, nil
+    if real then
+      shown = ns.CharStats.Rows(real, m.classFile)
+      local note = L.GEAR_STATS_REAL:format(Span(now - real.ts))
+      if (real.b or 0) > 0 then note = note .. " · " .. L.GEAR_STATS_BUFFS:format(real.b) end
+      gearStats.Note:SetText(note)
+    else
+      local rec = guild and type(guild.gear) == "table" and guild.gear[m.key] or nil
+      items = type(rec) == "table" and type(rec.items) == "table" and rec.items or nil
+      if items then shown, loading = ns.Gear.SumStats(items, ns.GameGear.ItemStats) end
+      gearStats.Note:SetText(loading and L.GEAR_STATS_LOADING or L.GEAR_STATS_NOTE)
+    end
+    gearStats.real = real ~= nil
+    gearStats.Empty:SetShown(not real and items == nil)
     local inner = (gearStats:GetWidth() or 260) - 24
     local colW = math.floor((inner - 16) / 2)
     for i, cell in ipairs(gearStats.Cells) do
@@ -1849,11 +1860,11 @@ local function Build()
         local x, y = 12 + col * (colW + 16), -30 - row * 15
         cell.Label:ClearAllPoints()
         cell.Label:SetPoint("TOPLEFT", x, y)
-        cell.Label:SetWidth(colW - 44)
+        cell.Label:SetWidth(colW - 50)
         cell.Label:SetText(L[entry[1]])
         cell.Value:ClearAllPoints()
         cell.Value:SetPoint("TOPRIGHT", gearStats, "TOPLEFT", x + colW, y)
-        cell.Value:SetWidth(44)
+        cell.Value:SetWidth(50)
         cell.Value:SetText(StatText(entry[2], entry[3]))
         cell.Label:Show()
         cell.Value:Show()
@@ -2069,6 +2080,7 @@ local function Build()
   ns.On("STATS", function(key) if Shown(key) then page:Schedule() end end)
   ns.On("GEAR", function(key) if Shown(key) then page:Schedule() end end)
   ns.On("TALENTS", function(key) if Shown(key) then page:Schedule() end end)
+  ns.On("CHARSTATS", function(key) if Shown(key) then page:Schedule() end end)
   ns.On("GEAR_INFO", function()
     if page.waiting or page.books ~= ns.GameGear.books then page:Schedule() end
   end)

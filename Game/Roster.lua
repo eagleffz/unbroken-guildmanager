@@ -301,6 +301,7 @@ function Roster.Scan()
     if type(guild.gear) == "table" then ns.Gear.Prune(guild.gear, keep) end
     if type(guild.gearBest) == "table" then ns.Gear.Prune(guild.gearBest, keep) end
     if type(guild.talents) == "table" then ns.Talents.Prune(guild.talents, keep) end
+    if type(guild.charStats) == "table" then ns.CharStats.Prune(guild.charStats, keep) end
     -- whose grace ran out is pruned now: their mark goes as well
     for key, since in pairs(gone) do
       if now - since >= GONE_GRACE then gone[key] = nil end

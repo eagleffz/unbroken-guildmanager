@@ -591,7 +591,8 @@ function Gear.NameWidth(nameW, enchantW, hasEnchant)
 end
 
 -- The stats of the character page's gear stats box: the stats in the order shown, each the GetItemStats keys it adds up (a key the
--- game gives without _SHORT counts as its _SHORT key) and whether the items list it in percent;
+-- game gives without _SHORT counts as its _SHORT key); WoW Forever lists hit, crit, defense, dodge, parry and
+-- block on items as ratings, shown as they are (the game converts them, Game/CharStats.lua reads the result);
 -- always = shown at 0 too
 Gear.STAT_LIST = {
   { "GS_STAMINA", { "ITEM_MOD_STAMINA_SHORT" }, always = true },
@@ -603,18 +604,18 @@ Gear.STAT_LIST = {
   { "GS_AP", { "ITEM_MOD_ATTACK_POWER_SHORT" } },
   { "GS_RAP", { "ITEM_MOD_RANGED_ATTACK_POWER_SHORT" } },
   { "GS_FERAL_AP", { "ITEM_MOD_FERAL_ATTACK_POWER_SHORT" } },
-  { "GS_HIT", { "ITEM_MOD_HIT_RATING_SHORT" }, pct = true },
-  { "GS_CRIT", { "ITEM_MOD_CRIT_RATING_SHORT" }, pct = true },
+  { "GS_HIT_R", { "ITEM_MOD_HIT_RATING_SHORT" } },
+  { "GS_CRIT_R", { "ITEM_MOD_CRIT_RATING_SHORT" } },
   { "GS_SPELL_POWER", { "ITEM_MOD_SPELL_POWER_SHORT" } },
   { "GS_SPELL_DAMAGE", { "ITEM_MOD_SPELL_DAMAGE_DONE_SHORT" } },
   { "GS_HEALING", { "ITEM_MOD_SPELL_HEALING_DONE_SHORT" } },
-  { "GS_SPELL_HIT", { "ITEM_MOD_HIT_SPELL_RATING_SHORT" }, pct = true },
-  { "GS_SPELL_CRIT", { "ITEM_MOD_CRIT_SPELL_RATING_SHORT" }, pct = true },
+  { "GS_SPELL_HIT_R", { "ITEM_MOD_HIT_SPELL_RATING_SHORT" } },
+  { "GS_SPELL_CRIT_R", { "ITEM_MOD_CRIT_SPELL_RATING_SHORT" } },
   { "GS_MP5", { "ITEM_MOD_MANA_REGENERATION_SHORT", "ITEM_MOD_POWER_REGEN0_SHORT" } },
-  { "GS_DEFENSE", { "ITEM_MOD_DEFENSE_SKILL_RATING_SHORT" } },
-  { "GS_DODGE", { "ITEM_MOD_DODGE_RATING_SHORT" }, pct = true },
-  { "GS_PARRY", { "ITEM_MOD_PARRY_RATING_SHORT" }, pct = true },
-  { "GS_BLOCK", { "ITEM_MOD_BLOCK_RATING_SHORT" }, pct = true },
+  { "GS_DEFENSE_R", { "ITEM_MOD_DEFENSE_SKILL_RATING_SHORT" } },
+  { "GS_DODGE_R", { "ITEM_MOD_DODGE_RATING_SHORT" } },
+  { "GS_PARRY_R", { "ITEM_MOD_PARRY_RATING_SHORT" } },
+  { "GS_BLOCK_R", { "ITEM_MOD_BLOCK_RATING_SHORT" } },
   { "GS_BLOCK_VALUE", { "ITEM_MOD_BLOCK_VALUE_SHORT" } },
   { "GS_RES_FIRE", { "RESISTANCE2_NAME" } },
   { "GS_RES_NATURE", { "RESISTANCE3_NAME" } },
