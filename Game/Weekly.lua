@@ -18,15 +18,13 @@ local MAX_LOCKOUTS = 12
 local MAX_BOSS_TEXT = 240
 local WEEK = 7 * 86400
 
--- The weekly quests of WoW Forever: { id (column), q = { quest IDs, any one counts } }. The IDs are those
--- the Forever quest database marks weekly (2026-12). Names come from the game (the quest's title), else
--- from QuestieDB where loaded, else "Quest <id>".
+-- The weekly quests of WoW Forever: { id (column), q = { quest IDs, any one counts }, name (optional
+-- locale key) }. The IDs are those the Forever quest database marks weekly (2026-12): Pix Xizzix's four
+-- (Blackrock, Dire Maul, Scholomance/Stratholme, Titan relics), one of them each week, so one column.
+-- 8193 (Master Angler, the fishing contest) is left out. Without a name: the game's quest title, else
+-- QuestieDB's, else "Quest <id>".
 WK.QUESTS = {
-  { id = "8193", q = { 8193 } },
-  { id = "96075", q = { 96075 } },
-  { id = "96076", q = { 96076 } },
-  { id = "96087", q = { 96087 } },
-  { id = "96088", q = { 96088 } },
+  { id = "pix", q = { 96075, 96076, 96087, 96088 }, name = "WK_Q_PIX" },
 }
 local QUEST_IDS = {}
 for _, e in ipairs(WK.QUESTS) do
@@ -208,6 +206,7 @@ end
 -- QuestieDB's, else "Quest <id>"
 local asked = {}
 function WK.QuestName(e)
+  if e.name then return ns.L[e.name] end
   local id = e.q[1]
   local get = C_QuestLog and C_QuestLog.GetTitleForQuestID
   local title = get and ns.Try(get, id)
