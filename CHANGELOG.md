@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.54.0 (2026-12-09)
+
+- Events: Der im Formular gewählte Dungeon/Raid wird jetzt mit dem Event gespeichert und an die Gilde geschickt (statt aus dem Titel geraten). Bild, Levelbereich und Gruppengröße (UBRS 10) sind damit zurück. Gilt für Events, die ab dieser Version erstellt oder gespeichert werden; bei älteren Events einmal bearbeiten, Dungeon wählen, speichern.
+
 ## 1.53.1 (2026-12-09)
 
 - Events: Der Eventname wählt keinen Dungeon mehr aus (gab bei LBRS/UBRS falsche Treffer). Die Dungeon-Auswahl im Formular füllt weiterhin den Titel aus; Bild, Levelbereich und Gruppengröße eines bestimmten Dungeons erscheinen in der Liste nicht mehr, die Gruppengröße richtet sich nach dem Typ (Dungeon 5, Raid 40).

@@ -93,8 +93,8 @@ local function Relative(stamp, now)
 end
 
 -- Dungeons and raids (the catalog of the Hall of Fame, Core/Stats.lua): name, level range, picture. WoW
--- Forever's calendar offers no dungeon pictures; the picker of the form only fills in the title (the dungeon is
--- no longer read back from a title since 1.53.1: it picked wrong ones with LBRS and UBRS).
+-- Forever's calendar offers no dungeon pictures: the pick of the form is kept by Game/EventDungeons.lua (and
+-- fills in the title); a title is never read for a dungeon (that picked wrong ones with LBRS and UBRS).
 local dungeonList
 local function Dungeons()
   if dungeonList then return dungeonList end
@@ -1048,10 +1048,25 @@ local function Build(panel)
     if (kind == "created" or kind == "saved") and key then
       self.Form:Hide()
       self.picked = key
+      local pending = self.Form.pendingDungeon
+      self.Form.pendingDungeon = nil
+      if pending and ns.GameEventDungeons then ns.GameEventDungeons.Set(key, pending.v, pending.old) end
     elseif kind == "error" and self.Form:IsShown() then
       self:FormError(key)
+      self.Form.pendingDungeon = nil
     end
     local all = GE.List()
+    -- the dungeon picked in the form (Game/EventDungeons.lua), never guessed from the title
+    for _, item in ipairs(all) do
+      local picked = ns.GameEventDungeons and ns.GameEventDungeons.Get(item.key)
+      item.dungeon = nil
+      if picked then
+        for _, dungeon in ipairs(Dungeons()) do
+          if dungeon.key == picked then item.dungeon = dungeon end
+        end
+      end
+      if item.dungeon and item.kind == "other" then item.kind = item.dungeon.raid and "raid" or "dungeon" end
+    end
     local now, shift = GE.Now(), GE.Shift()
     local items, shown, lastGroup = {}, {}, nil
     for _, item in ipairs(all) do
@@ -1209,6 +1224,9 @@ local function Build(panel)
       self:FormError(ERRORS[err] or L.EV_ERR_API)
       return
     end
+    -- the pick is kept once the server lists the event (Refresh "created" | "saved": Game/EventDungeons.lua)
+    local picked = f.dungeon and (f.kind == "raid" or f.kind == "dungeon") and f.dungeon.raid == (f.kind == "raid")
+    f.pendingDungeon = { v = picked and f.dungeon.key or "", old = f.editing and f.editing.key }
     f.Error:SetText("")
     f.Create:SetEnabled(false)
     f.Create:SetText(f.editing and L.EV_FORM_SAVING or L.EV_FORM_CREATING)
