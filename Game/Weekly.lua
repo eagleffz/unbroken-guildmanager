@@ -200,9 +200,29 @@ for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "BOSS_KILL", "ENCOUNTER_END", 
   "QUEST_REMOVED", "BAG_UPDATE_DELAYED", "UPDATE_INSTANCE_INFO" }) do
   pcall(frame.RegisterEvent, frame, event)
 end
+-- The reminder (1.56.0): a level 60 character with no Pix quest in the log and none turned in this week
+-- gets a chat line, once a day per character (settings.wkRemind, default on; "Meine Chars" > notices)
+local reminded = false
+function WK.Remind()
+  if reminded or ns.Settings().wkRemind == false then return end
+  local level = UnitLevel("player")
+  if type(level) ~= "number" or ns.IsSecret(level) or level < 60 then return end
+  reminded = true
+  for id in pairs(WK.PIX) do
+    if OnQuest(id) or QuestDone(id) then return end
+  end
+  local s = ns.Settings()
+  if type(s.wkReminded) ~= "table" then s.wkReminded = {} end
+  local key, today = ns.Names.Key(ns.PlayerName()), date("%Y-%m-%d")
+  if s.wkReminded[key] == today then return end
+  s.wkReminded[key] = today
+  ns.Print(ns.L.WK_REMIND)
+end
+
 frame:SetScript("OnEvent", function(_, event)
   if event == "UPDATE_INSTANCE_INFO" then
     ns.SafeCall(WK.ReadOwn)
+    ns.SafeCall(WK.Remind)
   else
     Later(event == "PLAYER_ENTERING_WORLD" and 20 or 5)
   end

@@ -1,4 +1,4 @@
--- Call to arms (Game/CallToArms.lua): the tab to call the guild to a dungeon group now (dungeon, the
+-- Call to arms (Game/CallToArms.lua): the tab to call the guild to a dungeon or battleground group now (dungeon, the
 -- character the player comes with, their role, whom they need, a note; then the answers with an invite
 -- button each, and the calls of others still running), and the popup the players in the level range get
 -- (the character to come with, twinks included, and the role). The tab shows while the guild uses calls
@@ -63,17 +63,19 @@ end
 
 -- Whom a five-player group still needs besides the caller: one tank, one healer, three damage
 local GROUP = { tank = 1, heal = 1, dps = 3 }
-local function NeedFor(role)
+-- (a battleground: four more players of any role, no healer asked for by default)
+local function NeedFor(role, bg)
+  if bg then return { tank = 0, heal = 0, dps = 4 } end
   local need = {}
   for r, n in pairs(GROUP) do need[r] = r == role and n - 1 or n end
   return need
 end
 
-local function NeedText(need)
+local function NeedText(need, bg)
   local parts = {}
   if need.t > 0 then parts[#parts + 1] = need.t .. " " .. RoleName("tank") end
   if need.h > 0 then parts[#parts + 1] = need.h .. " " .. RoleName("heal") end
-  if need.d > 0 then parts[#parts + 1] = need.d .. " " .. RoleName("dps") end
+  if need.d > 0 then parts[#parts + 1] = need.d .. " " .. (bg and ns.L.CTA_ROLE_ANY or RoleName("dps")) end
   return table.concat(parts, ", ")
 end
 
@@ -132,11 +134,43 @@ local function Build(panel)
   intro:SetJustifyH("LEFT")
   intro:SetWordWrap(true)
 
-  -- dungeon
-  local dungeonLabel = Label(f, L.CTA_DUNGEON, intro, -18)
+  -- dungeon or battleground
+  local kindLabel = Label(f, L.CTA_KIND, intro, -18)
+  f.kind = "dungeon"
+  f.Kind = W.Segmented(f, { { value = "dungeon", text = L.CTA_KIND_DUNGEON }, { value = "bg", text = L.CTA_KIND_BG } },
+    function(value)
+      if value == f.kind then return end
+      f.kind = value
+      f.LayoutNeed()
+      f.FillNeed(f.role or "dps")
+      view:Refresh()
+    end)
+  f.Kind:SetPoint("LEFT", kindLabel, "RIGHT", 4, 0)
+
+  -- dungeon (or battleground and its bracket)
+  local dungeonLabel = Label(f, L.CTA_DUNGEON, kindLabel, -16)
   f.Dungeon = W.MenuButton(f, L.CTA_PICK, function()
-    local items = { { text = L.CTA_DUNGEON, isTitle = true } }
     local level = f.char and f.char.level or 0
+    if f.kind == "bg" then
+      local items = { { text = L.CTA_KIND_BG, isTitle = true } }
+      for _, b in ipairs(C.Battlegrounds()) do
+        items[#items + 1] = { text = ("%s  |cff999999(%d–%d)|r"):format(b.name, b.min, b.max), checked = f.bg == b.key,
+          color = level < b.min and { 0.7, 0.7, 0.7 } or nil, onClick = function()
+            f.bg = b.key
+            f.bracket, f.bracketFor = C.BracketFor(b, level), f.char and f.char.name
+            view:Refresh()
+          end }
+      end
+      local b = C.Dungeon(f.bg or "bg")
+      items[#items + 1] = { text = L.CTA_BRACKET, isTitle = true }
+      for _, r in ipairs(C.Brackets(b)) do
+        items[#items + 1] = { text = r.min == r.max and tostring(r.min) or ("%d–%d"):format(r.min, r.max),
+          checked = f.bracket and f.bracket.min == r.min and f.bracket.max == r.max,
+          onClick = function() f.bracket, f.bracketFor = r, f.char and f.char.name; view:Refresh() end }
+      end
+      return items
+    end
+    local items = { { text = L.CTA_DUNGEON, isTitle = true } }
     for _, d in ipairs(C.Dungeons()) do
       local fits = level >= d.min and level <= d.max
       items[#items + 1] = { text = ("%s  |cff999999(%d–%d)|r"):format(d.name, d.min, d.max), checked = f.dungeon == d.key,
@@ -173,21 +207,36 @@ local function Build(panel)
 
   -- whom the group needs
   local needLabel = Label(f, L.CTA_NEED, roleLabel, -16)
-  f.Need = {}
-  local previous = needLabel
-  for i, role in ipairs(C.ROLES) do
+  f.Need, f.NeedText = {}, {}
+  for _, role in ipairs(C.ROLES) do
     local box = W.EditBox(f, 28, true)
     box:SetMaxLetters(1)
     box:SetJustifyH("CENTER")
-    box:SetPoint("LEFT", previous, "RIGHT", i == 1 and 8 or 10, 0)
     local text = W.Text(f, "GameFontHighlightSmall", RoleName(role))
     text:SetPoint("LEFT", box, "RIGHT", 4, 0)
-    f.Need[role] = box
-    previous = text
+    f.Need[role], f.NeedText[role] = box, text
   end
+  -- a battleground asks for no tank, and damage becomes "any role"
+  function f.LayoutNeed()
+    local bg = f.kind == "bg"
+    local previous, first = needLabel, true
+    for _, role in ipairs(C.ROLES) do
+      local box, text = f.Need[role], f.NeedText[role]
+      local shown = not (bg and role == "tank")
+      box:SetShown(shown)
+      text:SetShown(shown)
+      if shown then
+        box:ClearAllPoints()
+        box:SetPoint("LEFT", previous, "RIGHT", first and 8 or 10, 0)
+        previous, first = text, false
+      end
+    end
+    f.NeedText.dps:SetText(bg and L.CTA_ROLE_ANY or RoleName("dps"))
+  end
+  f.LayoutNeed()
   -- whom the group needs, filled in for the caller's role (a five-player group: 1 tank, 1 healer, 3 damage)
   function f.FillNeed(role)
-    for r, n in pairs(NeedFor(role)) do f.Need[r]:SetText(tostring(n)) end
+    for r, n in pairs(NeedFor(role, f.kind == "bg")) do f.Need[r]:SetText(tostring(n)) end
   end
   f.FillNeed("dps")
 
@@ -209,9 +258,10 @@ local function Build(panel)
     local need = {}
     for role, key in pairs({ tank = "t", heal = "h", dps = "d" }) do need[key] = tonumber(f.Need[role]:GetText()) or 0 end
     f.Note:ClearFocus()
-    local ok, why = C.Start(f.dungeon, f.char, f.role, need, f.Note:GetText())
+    local key = f.kind == "bg" and f.bg or f.dungeon
+    local ok, why = C.Start(key, f.char, f.role, need, f.Note:GetText(), f.kind == "bg" and f.bracket or nil)
     if ok then
-      local d = C.Dungeon(f.dungeon)
+      local d = C.Dungeon(key)
       ns.Print(L.CTA_SENT:format(d and d.name or "?"))
     else
       Say(why)
@@ -308,6 +358,7 @@ local function Build(panel)
       f.FillNeed(role)
     end
     f.Role:SetValue(f.role or "dps")
+    f.Kind:SetValue(f.kind)
     f.Char:SetText(CharText(f.char))
     -- a dungeon for the character's level when none is picked yet
     if not f.dungeon then
@@ -316,6 +367,15 @@ local function Build(panel)
       end
     end
     local d = f.dungeon and C.Dungeon(f.dungeon)
+    if f.kind == "bg" then
+      -- a battleground: any one by default, the bracket of the character's level
+      f.bg = f.bg or "bg"
+      local b = C.Dungeon(f.bg)
+      if not f.bracket or f.bracketFor ~= f.char.name then
+        f.bracket, f.bracketFor = C.BracketFor(b, f.char.level or 60), f.char.name
+      end
+      d = { name = b.name, min = f.bracket.min, max = f.bracket.max }
+    end
     f.Dungeon:SetText(d and ("%s (%d–%d)"):format(d.name, d.min, d.max) or L.CTA_PICK)
     if d then
       local now, twink = C.Reach(d.min, d.max)
@@ -366,7 +426,7 @@ local function Build(panel)
       row.call = other
       if other then
         row.Text:SetText(("%s: %s (%d–%d) · %s"):format(W.ClassName(other.char, other.classFile), other.name,
-          other.min, other.max, NeedText(other.need)))
+          other.min, other.max, NeedText(other.need, other.bg)))
       end
     end
   end
@@ -483,7 +543,7 @@ local function ShowCall(call)
   pop.shownUntil = math.min(call.ends, GetTime() + ns.GameCTA.POPUP)
   local who = W.ClassName(call.char, call.classFile)
   pop.Text:SetText(L.CTA_POPUP_TEXT:format(who, call.name, call.min, call.max))
-  local sub = L.CTA_POPUP_NEED:format(NeedText(call.need))
+  local sub = L.CTA_POPUP_NEED:format(NeedText(call.need, call.bg))
   if call.note ~= "" then sub = sub .. "\n\"" .. call.note .. "\"" end
   pop.Sub:SetText(sub)
   pop.char = nil

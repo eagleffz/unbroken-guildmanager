@@ -220,6 +220,7 @@ local function Build(panel)
     { key = "blacklistAlert", text = L.NOTIFY_BLACKLIST, tip = L.OPTIONS_BLACKLIST_ALERT, on = true },
     { key = "eventRemind", text = L.NOTIFY_EVENT_REMIND, tip = L.OPTIONS_EVENT_REMIND, on = true },
     { key = "eventPost", text = L.NOTIFY_EVENT_POST, tip = L.OPTIONS_EVENT_POST, on = true },
+    { key = "wkRemind", text = L.NOTIFY_WK_REMIND, on = true },
     { key = "ctaChat", text = L.NOTIFY_CTA_CHAT, on = true },
     { key = "dkpSound", text = L.NOTIFY_DKP_SOUND, on = true },
   }

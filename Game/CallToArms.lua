@@ -1,4 +1,5 @@
--- Call to arms: a member starts a dungeon group now and calls the guild. Every UnbrokenGM user with a
+-- Call to arms: a member starts a dungeon group (or, since 1.56.0, a battleground group: d = a key of
+-- CTA.BATTLEGROUNDS, mn/mx the bracket) now and calls the guild. Every UnbrokenGM user with a
 -- character in the dungeon's level range (the one logged in or a twink of theirs in the guild) gets a
 -- popup and answers yes or no; the caller sees the answers and invites. Officers switch it on and off for
 -- the guild and say who may call (the DKP settings, Core/DKP.lua: cta, ctaWho, ctaPause; sent as DCFG).
@@ -52,8 +53,46 @@ function CTA.Dungeons()
   return list
 end
 
+-- The battlegrounds (1.56.0): min/max is the whole range; a call picks one bracket of it (CTA.Brackets).
+-- "bg" is any of them. Roles: t stays 0, h = healers wanted, d = anybody.
+CTA.BATTLEGROUNDS = {
+  { key = "bg", name = "CTA_BG_ANY", min = 10, max = 60 },
+  { key = "wsg", name = "CTA_BG_WSG", min = 10, max = 60 },
+  { key = "ab", name = "CTA_BG_AB", min = 20, max = 60 },
+  { key = "av", name = "CTA_BG_AV", min = 51, max = 60 },
+}
+
+function CTA.Battlegrounds()
+  local list = {}
+  for _, b in ipairs(CTA.BATTLEGROUNDS) do
+    list[#list + 1] = { key = b.key, name = ns.L[b.name], min = b.min, max = b.max, bg = true }
+  end
+  return list
+end
+
+-- The level brackets of a battleground: 10–19 … 50–59, 60 (Alterac Valley: 51–60)
+function CTA.Brackets(bg)
+  local list = {}
+  if bg.min >= 51 then list[1] = { min = 51, max = 60 } return list end
+  for lo = 10, 50, 10 do
+    if lo + 9 >= bg.min then list[#list + 1] = { min = math.max(lo, bg.min), max = lo + 9 } end
+  end
+  list[#list + 1] = { min = 60, max = 60 }
+  return list
+end
+
+-- The bracket a level is in (else the nearest)
+function CTA.BracketFor(bg, level)
+  local list = CTA.Brackets(bg)
+  for _, b in ipairs(list) do
+    if level >= b.min and level <= b.max then return b end
+  end
+  return level < list[1].min and list[1] or list[#list]
+end
+
 function CTA.Dungeon(key)
   for _, d in ipairs(CTA.Dungeons()) do if d.key == key then return d end end
+  for _, d in ipairs(CTA.Battlegrounds()) do if d.key == key then return d end end
   return nil
 end
 
@@ -107,14 +146,20 @@ end
 local function Clean(s, n) return type(s) == "string" and s:sub(1, n) or nil end
 local function Count(v) v = math.floor(tonumber(v) or 0); return math.max(0, math.min(CTA.MAX_NEED, v)) end
 
--- Starts a call. Returns true, or false and why ("off", "rights", "pause", "dungeon", "need", "running")
-function CTA.Start(dungeonKey, char, role, need, note)
+-- Starts a call. Returns true, or false and why ("off", "rights", "pause", "dungeon", "need", "running").
+-- bracket: for a battleground the levels called ({min, max}, one of CTA.Brackets)
+function CTA.Start(dungeonKey, char, role, need, note, bracket)
   if not CTA.Enabled() then return false, "off" end
   if not CTA.MayCall() then return false, "rights" end
   if CTA.mine and CTA.mine.ends > GetTime() then return false, "running" end
   local d = CTA.Dungeon(dungeonKey)
   if not d then return false, "dungeon" end
-  need = { t = Count(need and need.t), h = Count(need and need.h), d = Count(need and need.d) }
+  if d.bg then
+    char = char or CTA.MyChars()[1]
+    local b = bracket or CTA.BracketFor(d, char and char.level or 60)
+    d = { key = d.key, name = d.name, min = b.min, max = b.max, bg = true }
+  end
+  need = { t = d.bg and 0 or Count(need and need.t), h = Count(need and need.h), d = Count(need and need.d) }
   if need.t + need.h + need.d == 0 or need.t + need.h + need.d > CTA.MAX_NEED then return false, "need" end
   local pause = Config().ctaPause * 60
   local key = ns.Names.Key(ns.PlayerName())
@@ -123,7 +168,7 @@ function CTA.Start(dungeonKey, char, role, need, note)
   counter = counter + 1
   char = char or CTA.MyChars()[1]
   local id = ("%s#%d#%d"):format(key, ns.Now(), counter)
-  CTA.mine = { id = id, dungeon = d.key, min = d.min, max = d.max, char = char, role = ROLES[role] and role or "dps",
+  CTA.mine = { id = id, dungeon = d.key, bg = d.bg, min = d.min, max = d.max, char = char, role = ROLES[role] and role or "dps",
     need = need, note = Clean(note, 80) or "", ends = GetTime() + CTA.RUN, answers = {} }
   G().Send("CTA", { id = id, d = d.key, mn = d.min, mx = d.max, c = char.name, cl = char.classFile, lv = char.level,
     r = CTA.mine.role, nd = need, n = CTA.mine.note, e = CTA.RUN }, "GUILD")
@@ -142,7 +187,7 @@ function CTA.ChatLine(d, need, note)
   local parts = {}
   if need.t > 0 then parts[#parts + 1] = need.t .. " " .. L.CTA_ROLE_TANK end
   if need.h > 0 then parts[#parts + 1] = need.h .. " " .. L.CTA_ROLE_HEAL end
-  if need.d > 0 then parts[#parts + 1] = need.d .. " " .. L.CTA_ROLE_DPS end
+  if need.d > 0 then parts[#parts + 1] = need.d .. " " .. (d.bg and L.CTA_ROLE_ANY or L.CTA_ROLE_DPS) end
   local text = L.CTA_CHAT_LINE:format(d.name, d.min, d.max, table.concat(parts, ", "))
   if note and note ~= "" then text = text .. " \"" .. note .. "\"" end
   text = text:gsub("|", "")
@@ -196,12 +241,14 @@ G().SYNC.CTA = function(d, sender)
   local dungeon = CTA.Dungeon(d.d)
   local mn, mx = tonumber(d.mn), tonumber(d.mx)
   if not dungeon or not mn or not mx then return end
+  mn, mx = math.max(1, math.min(60, mn)), math.max(1, math.min(60, mx))
+  if mn > mx then return end
   local key = ns.Names.Key(sender)
   local pause = Config().ctaPause * 60
   if lastCall[key] and GetTime() - lastCall[key] < pause then return end
   lastCall[key] = GetTime()
   local nd = type(d.nd) == "table" and d.nd or {}
-  local call = { id = d.id, sender = sender, dungeon = dungeon.key, name = dungeon.name, min = mn, max = mx,
+  local call = { id = d.id, sender = sender, dungeon = dungeon.key, bg = dungeon.bg, name = dungeon.name, min = mn, max = mx,
     char = Clean(d.c, 60) or sender, classFile = Clean(d.cl, 20), level = tonumber(d.lv) or 0,
     role = ROLES[d.r] and d.r or "dps", need = { t = Count(nd.t), h = Count(nd.h), d = Count(nd.d) },
     note = Clean(d.n, 80) or "", ends = GetTime() + math.min(CTA.RUN, tonumber(d.e) or CTA.RUN) }

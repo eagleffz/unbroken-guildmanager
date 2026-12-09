@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.56.0 (2026-12-09)
+
+- Call to arms für Schlachtfelder: Im Tab Call to arms gibt es jetzt „Dungeon | Schlachtfeld“. Schlachtfeld: Warsongschlucht, Arathibecken, Alteractal oder egal welches, dazu der Stufenbereich (10–19 … 50–59, 60; voreingestellt nach dem eigenen Charakter). Gesucht werden Heiler und „beliebig“ (zusammen höchstens 4), kein Tank. Popup, Antworten, Einladen und Gildenchat-Zeile wie beim Dungeon. Ältere Addon-Versionen bekommen den Aufruf nicht.
+- Weekly-Hinweis: Beim Einloggen eines Charakters auf Stufe 60, der die Pix-Weekly diese Woche weder im Questlog hat noch abgegeben hat, kommt eine Chatzeile. Höchstens einmal am Tag pro Charakter; abschaltbar unter Meine Chars > Popups & Hinweise.
+
 ## 1.55.1 (2026-12-09)
 
 - Keys & Weeklys: Umschalter „Schlüssel | Weeklys“ und die Raid-ID-Ansicht entfernt; die Weekly (Pix Xizzix) bleibt die erste Spalte der Schlüssel-Ansicht.
