@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.52.1 (2026-12-09)
+
+- Weeklys: die fünf wöchentlichen Quests aus der Forever-Questdatenbank (8193, 96075, 96076, 96087, 96088) haben jetzt eigene Spalten (Haken = diese Woche erledigt). Namen kommen aus dem Spiel bzw. QuestieDB.
+
 ## 1.52.0 (2026-12-09)
 
 - Tab „Keys“ heißt jetzt „Keys & Weeklys“ und hat oben einen Umschalter „Schlüssel | Weeklys“.

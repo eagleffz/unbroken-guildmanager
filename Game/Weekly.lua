@@ -18,10 +18,16 @@ local MAX_LOCKOUTS = 12
 local MAX_BOSS_TEXT = 240
 local WEEK = 7 * 86400
 
--- The weekly quests of WoW Forever: { id (column), q = { quest IDs, any one counts }, icon (optional) }.
--- Names come from the game (the quest's title), else L["WK_Q_" .. id]. Filled once the server's weeklies
--- are known.
-WK.QUESTS = {}
+-- The weekly quests of WoW Forever: { id (column), q = { quest IDs, any one counts } }. The IDs are those
+-- the Forever quest database marks weekly (2026-12). Names come from the game (the quest's title), else
+-- from QuestieDB where loaded, else "Quest <id>".
+WK.QUESTS = {
+  { id = "8193", q = { 8193 } },
+  { id = "96075", q = { 96075 } },
+  { id = "96076", q = { 96076 } },
+  { id = "96087", q = { 96087 } },
+  { id = "96088", q = { 96088 } },
+}
 local QUEST_IDS = {}
 for _, e in ipairs(WK.QUESTS) do
   for _, q in ipairs(e.q) do QUEST_IDS[q] = true end
@@ -198,12 +204,26 @@ function WK.Raids()
   return list
 end
 
--- A quest entry's name: the quest title from the game, else UnbrokenGM's own
+-- A quest entry's name: the quest title from the game (asked to load it when not cached yet), else
+-- QuestieDB's, else "Quest <id>"
+local asked = {}
 function WK.QuestName(e)
+  local id = e.q[1]
   local get = C_QuestLog and C_QuestLog.GetTitleForQuestID
-  local title = get and ns.Try(get, e.q[1])
+  local title = get and ns.Try(get, id)
   if type(title) == "string" and title ~= "" and not ns.IsSecret(title) then return title end
-  return ns.L["WK_Q_" .. e.id] or e.id
+  if not asked[id] and C_QuestLog and C_QuestLog.RequestLoadQuestByID then
+    asked[id] = true
+    ns.Try(C_QuestLog.RequestLoadQuestByID, id)
+    C_Timer.After(2, function() ns.Fire("WEEKLY") end)
+  end
+  local db = rawget(_G, "LibQuestieDB")
+  local quest = type(db) == "table" and db.Quest
+  if type(quest) == "table" and quest.Get then
+    local ok, name = pcall(quest.Get, id, "name")
+    if ok and type(name) == "string" and name ~= "" then return name end
+  end
+  return ns.L.WK_QUEST_ID:format(id)
 end
 
 -- sync ------------------------------------------------------------------------------------------------
