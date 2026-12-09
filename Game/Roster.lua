@@ -12,6 +12,14 @@ Roster.version = 0
 local members, byKey, byGuid = {}, {}, {}
 local joined = {} -- nameKey -> days ago (from the event log)
 local inLog = {} -- nameKey -> days ago of the oldest line of the event log that names them
+-- nameKey -> { ago, kind = "quit" | "remove", by = who removed them } of the newest leave the event log
+-- names (the officers' dashboard, Game/OfficerFeed.lua)
+local leftLog = {}
+-- nameKey -> { ago, kind = "promote" | "demote", by = who did it, rank = the new rank } of the newest
+-- rank change the event log names (the officers' dashboard)
+local rankLog = {}
+-- whether the last scan read every member the game counted (the officers' dashboard trusts no other)
+Roster.lastComplete = false
 local officerRanks = {} -- rank index -> officer or not, until the next scan (Roster.IsOfficerRank)
 local pending = false
 local lastRequest = 0
@@ -79,12 +87,30 @@ local function ReadEventLog()
   local getInfo = rawget(_G, "GetGuildEventInfo")
   if not getInfo then return end
   for i = 1, count do
-    local ok, kind, player1, player2, _, years, months, days, hours = pcall(getInfo, i)
+    local ok, kind, player1, player2, rankName, years, months, days, hours = pcall(getInfo, i)
     if ok and type(kind) == "string" then
       local ago = ns.Census.DaysOffline(years, months, days, hours) or 0
       if kind == "join" and player1 then
         local key = ns.Names.Key(player1)
         if not joined[key] or ago < joined[key] then joined[key] = ago end
+      end
+      -- left on their own (player1) or removed (player2, by player1)
+      local gone = (kind == "quit" and player1) or (kind == "remove" and player2) or nil
+      if type(gone) == "string" and gone ~= "" and not ns.IsSecret(gone) then
+        local key = ns.Names.Key(gone)
+        if not leftLog[key] or ago < leftLog[key].ago then
+          local by = kind == "remove" and type(player1) == "string" and not ns.IsSecret(player1) and player1 or nil
+          leftLog[key] = { ago = ago, kind = kind, by = by }
+        end
+      end
+      -- promoted or demoted (player2, by player1, to rankName)
+      if (kind == "promote" or kind == "demote") and type(player2) == "string" and player2 ~= "" and not ns.IsSecret(player2) then
+        local key = ns.Names.Key(player2)
+        if not rankLog[key] or ago < rankLog[key].ago then
+          local by = type(player1) == "string" and not ns.IsSecret(player1) and player1 or nil
+          local rank = type(rankName) == "string" and not ns.IsSecret(rankName) and rankName or nil
+          rankLog[key] = { ago = ago, kind = kind, by = by, rank = rank }
+        end
       end
       -- whoever a line names was in the guild that day (the one who invited, promoted, was promoted ...)
       for _, name in ipairs({ player1 or false, player2 or false }) do
@@ -276,6 +302,7 @@ function Roster.Scan()
   -- after login, offline members left out, a name not ready yet) wiped the professions of everyone it
   -- missed, and they came back only when that member's UnbrokenGM sent them again (reported 2026-12-05).
   local complete = #list == count
+  Roster.lastComplete = complete and #list > 0
   if guild and #members > 0 and complete then
     if type(guild.gone) ~= "table" then guild.gone = {} end
     local gone, now = guild.gone, ns.Now()
@@ -352,6 +379,10 @@ function Roster.ScheduleScan()
 end
 
 function Roster.Members() return members end
+-- The newest leave of name the guild event log shows: { ago (days), kind = "quit" | "remove", by }, or nil
+function Roster.LeftInLog(name) return leftLog[ns.Names.Key(name)] end
+-- The newest rank change of name the guild event log shows: { ago, kind, by, rank }, or nil
+function Roster.RankInLog(name) return rankLog[ns.Names.Key(name)] end
 function Roster.Find(name) return byKey[ns.Names.Key(name)] end
 function Roster.FindByGuid(guid) return guid and byGuid[guid] end
 function Roster.IsMember(name) return byKey[ns.Names.Key(name)] ~= nil end
@@ -477,6 +508,7 @@ local function NumRanks()
   end
   return num > 0 and num or nil
 end
+Roster.NumRanks = NumRanks
 
 -- What the player may do with member m: { promote, demote, remove } (Core/Manage.lua)
 function Roster.Rights(m)

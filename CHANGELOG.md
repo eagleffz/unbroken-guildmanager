@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.52.0 (2026-12-09)
+
+- Tab „Keys“ heißt jetzt „Keys & Weeklys“ und hat oben einen Umschalter „Schlüssel | Weeklys“.
+- Weeklys: pro Mitglied und Raid, ob es auf einer Raid-ID steckt (rot „3/10“ = Bosse tot von gesamt) oder frei ist (grün). Tooltip: getötete Bosse und wann die ID zurückgesetzt wird. Oben rechts der nächste wöchentliche Reset. Spalten erscheinen für jeden Raid, auf dem jemand eine ID hatte; Klick auf den Spaltenkopf sortiert. Jedes UnbrokenGM liest die eigenen IDs aus (nach Einloggen, Bosskill, Quest) und schickt sie an die Gilde.
+- Vorbereitet für wöchentliche Quests (eigene Spalten mit Haken), die Liste der Quests folgt.
+
+## 1.52.0 (2026-12-08)
+
+- Neuer Tab „O-Dashboard“ (nur für Offiziere, auch `/ugm offi`).
+  - Kacheln: Mitglieder/Spieler, Zugänge und Abgänge der letzten 7 Tage, offene Aufgaben, inaktive Spieler, zu prüfende Beförderungen.
+  - **Main hat die Gilde verlassen**: Geht ein Main, während Twinks von ihm in der Gilde bleiben, steht er hier mit allen Twinks und ihrem Stand (offen, neuer Main, eigener Spieler, Twink von …, auch weg). Klick auf einen Twink: zum neuen Main machen (die anderen werden seine Twinks), als eigenen Spieler markieren, anflüstern, Charakterseite, aus der Gilde entfernen. Klick auf den Main: alle Twinks entfernen (ein Klick pro Twink) oder als erledigt markieren. Dazu eine Chatmeldung.
+  - **Aufgaben**: Twinks ohne Main, Blacklist-Spieler in der Gilde, Neue ohne Main/Twink-Zuordnung, Beförderungen, Inaktive, Rückkehrer, Mitglieder mit negativen DKP, offene Wipe-Anfragen (eigene und zu beantwortende), Offiziere mit veraltetem Guildmanager, ungelesene Meldungen.
+  - **Zu- und Abgänge** mit „neu“ seit dem letzten Besuch, wer gekickt hat (aus dem Gildenlog), ob der Gegangene Main oder Twink war und Blacklist-Warnung beim Beitritt (auch im Chat).
+  - **Ränge und Notizen**: jede Beförderung/Degradierung (wer es war, laut Gildenlog) und jede geänderte Notiz bzw. Offiziersnotiz, vorher/nachher im Tooltip.
+  - **Neue Mitglieder** (mit Main/Twink-Stand), **Rückkehrer** (lange offline, jetzt wieder da: begrüßen, Raidgruppen, als begrüßt markieren), **Beförderung prüfen** (Mains lange auf dem Probezeit-Rang, Befördern per Klick), **Inaktive Spieler** (alle Charaktere lange offline, ganze Familie entfernen per Klick), **Rekrutierungsbedarf** (pro Raidgruppe besetzt/Größe und welche Rollen fehlen).
+  - Ein Abgang zählt erst, wenn das Gildenlog ihn nennt oder der Spieler 30 Minuten in vollständigen Rostern fehlt.
+  - Die Meldungen werden zwischen den Offizieren geteilt (DKP-Kanal): Wer einen Abgang zuerst sieht, meldet ihn allen, doppelte werden zusammengeführt, „erledigt“ gilt für alle. Offiziersnotizen bleiben auf dem eigenen Computer, gelesen/ungelesen auch.
+  - Management-Tab, „O-Dashboard“: Tage für „neu“, „Beförderung prüfen“ und „inaktiv“ sowie der Probezeit-Rang (Standard: der niedrigste), für alle Offiziere gleich. Ältere Versionen verlieren diese Werte, wenn sie die Gildeneinstellungen speichern.
+
+- Lootcouncil-Fenster: neue Spalte „iLvl“ mit dem durchschnittlichen Itemlevel jedes Bewerbers (wie in der Mitgliederliste), auch im Tooltip der Zeile. Spieler ohne bekannte Daten zeigen „-“.
+
 ## 1.51.0 (2026-12-07)
 
 - Raidplaner, Externe: Nach der Rolle wird die Klasse gewählt (oder „Unbekannt“). Externe stehen dann in ihrer Klassenfarbe da und zählen bei den Klassen oben und den Raid-Buffs mit. Klasse später ändern: Rechtsklick auf den Platz oder auf der Bank → „Klasse …“. Die Klasse wird mit dem Raid synchronisiert (Offiziere mit älterer Version verlieren sie beim Speichern).

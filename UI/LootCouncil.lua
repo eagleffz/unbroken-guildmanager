@@ -223,7 +223,18 @@ local cw
 local cwSid -- the item picked
 local LEFT_W = 236
 
-local COLS = { name = 4, resp = 118, worn = 212, att = 366, loot = 420, kader = 458, votes = 518 }
+local COLS = { name = 4, resp = 118, ilvl = 212, worn = 254, att = 366, loot = 420, kader = 458, votes = 518 }
+
+-- The candidate's average item level as the member list shows it (the synced stats, Core/Stats.lua),
+-- as text ("61,4"), nil when not known (a player from outside the guild, no Guildmanager)
+local function ItemLevelText(name)
+  local guild = ns.GuildData and ns.GuildData()
+  local record = guild and guild.members[ns.Names.Key(name)]
+  local values = record and type(record.stats) == "table" and record.stats.v
+  local level = values and ns.Stats.GearLevel(values)
+  if not level or level <= 0 then return nil end
+  return (string.format("%.1f", level / 10):gsub("%.", ns.L.DECIMAL_MARK))
+end
 
 local function BuildCouncil()
   local L = ns.L
@@ -329,7 +340,7 @@ local function BuildCouncil()
   cw.MyNote:HookScript("OnTextChanged", function(self) self.Hint:SetShown((self:GetText() or "") == "") end)
   -- the column heads
   cw.Heads = {}
-  local heads = { name = L.LC_COL_NAME, resp = L.LC_COL_RESP, worn = L.LC_COL_WORN, att = L.LC_COL_ATT,
+  local heads = { name = L.LC_COL_NAME, resp = L.LC_COL_RESP, ilvl = L.COL_ILVL, worn = L.LC_COL_WORN, att = L.LC_COL_ATT,
     loot = L.LC_COL_LOOT, kader = L.LC_COL_KADER, votes = L.LC_COL_VOTES }
   for key, text in pairs(heads) do
     local h = W.Text(cw, "GameFontDisableSmall", text)
@@ -347,7 +358,8 @@ local function BuildCouncil()
     row:EnableMouse(true)
     row.Name = Cell(row, "name", 110)
     row.Resp = Cell(row, "resp", 90)
-    row.Worn = Cell(row, "worn", 150)
+    row.Ilvl = Cell(row, "ilvl", 38)
+    row.Worn = Cell(row, "worn", 108)
     row.Att = Cell(row, "att", 50)
     row.Loot = Cell(row, "loot", 36)
     row.Kader = Cell(row, "kader", 56)
@@ -376,6 +388,8 @@ local function BuildCouncil()
       if not c then return end
       GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
       GameTooltip:AddLine(Colored(c.name) .. "  " .. LC.Colored(c.r))
+      local ilvl = ItemLevelText(c.name)
+      if ilvl then GameTooltip:AddLine(L.STAT_ILVL .. ": " .. ilvl, 0.7, 0.7, 0.7) end
       if c.t then GameTooltip:AddLine(c.t, 1, 1, 1, true) end
       for _, id in ipairs(c.e) do GameTooltip:AddLine(L.LC_WORN:format(ns.GameSR.Link(id))) end
       if #c.votes > 0 then
@@ -398,6 +412,7 @@ local function BuildCouncil()
     local stats = LC.Stats()
     row.Name:SetText(Colored(c.name))
     row.Resp:SetText(LC.Colored(c.r) .. (c.t and " |cffaaaaaa*|r" or ""))
+    row.Ilvl:SetText(ItemLevelText(c.name) or Gray("-"))
     local worn = {}
     for i, id in ipairs(c.e) do worn[i] = ns.GameSR.Link(id) end
     row.Worn:SetText(#worn > 0 and table.concat(worn, " ") or Gray("-"))

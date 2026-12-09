@@ -280,6 +280,8 @@ SlashCmdList.UNBROKENGM = function(msg)
     ns.UI.Market.Toggle()
   elseif msg == "dash" or msg == "dashboard" then
     ns.UI.Dashboard.Toggle()
+  elseif msg == "offi" or msg == "officers" or msg == "officer" then
+    ns.UI.OfficerDashboard.Open()
   elseif msg == "twinks" or msg:match("^twinks ") then
     ns.UI.Twinks.Open(ns.Names.Trim(raw:sub(7)))
   elseif msg == "bl" or msg:match("^bl ") then

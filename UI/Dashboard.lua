@@ -197,6 +197,9 @@ local function Tile(parent, x, y, w, h, label)
   return box
 end
 
+-- (the officers' dashboard, UI/OfficerDashboard.lua, builds of the same parts)
+D.Section, D.Tile = Section, Tile
+
 -- the character: class icon, name, the line under it, raid-ready
 local function Header(host)
   host.ClassIcon = host:CreateTexture(nil, "ARTWORK")

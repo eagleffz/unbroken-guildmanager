@@ -68,6 +68,13 @@ DKP.DEFAULTS = {
   showReserves = "all",
   showInfo = "all",
   showRanks = "all",
+  -- the officers' dashboard (Game/OfficerFeed.lua): days a member counts as new, days on the probation
+  -- rank before the promotion is to be checked, days offline of every character for inactive; the
+  -- probation rank: 0 the lowest, else its place from the top (1 = guild master)
+  ofdNew = 14,
+  ofdProb = 14,
+  ofdInactive = 30,
+  ofdProbRank = 0,
 }
 -- the choices of the text settings
 local SHOW = { all = true, officers = true, off = true }
@@ -81,6 +88,7 @@ local LIMITS = {
   boss = { 0, 1000 }, ontime = { 0, 1000 }, finish = { 0, 1000 }, decay = { 0, 100 }, minBid = { 0, 10000 },
   step = { 1, 1000 }, bidTime = { 5, 300 }, rollTime = { 5, 300 }, rollPrice = { 0, 10000 }, quality = { 0, 5 },
   srMax = { 1, 10 }, lcTime = { 20, 300 }, hrMax = { 0, 5 }, srQuality = { 2, 5 }, ctaPause = { 0, 60 }, decayDay = { 0, 7 }, decayHour = { 0, 23 }, decaySet = { 0, 2147483647 },
+  ofdNew = { 1, 90 }, ofdProb = { 1, 365 }, ofdInactive = { 3, 365 }, ofdProbRank = { 0, 10 },
 }
 DKP.LIMITS = LIMITS
 

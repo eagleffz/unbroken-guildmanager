@@ -554,7 +554,7 @@ local function Build(panel)
   local listTitle = W.Text(board, "GameFontNormal", L.MANAGE_BOARD_LIST)
   listTitle:SetPoint("TOPLEFT", view.BoardSend, "BOTTOMLEFT", 2, -16)
   view.BoardRows = {}
-  local BOARD_ROWS = 8
+  local BOARD_ROWS = 6 -- (the O-Dashboard's settings below)
   for i = 1, BOARD_ROWS do
     local row = ns.CreateFrame("Frame", nil, board)
     row:SetPoint("TOPLEFT", i == 1 and listTitle or view.BoardRows[i - 1], "BOTTOMLEFT", 0, i == 1 and -8 or -6)
@@ -581,6 +581,66 @@ local function Build(panel)
   end
   view.BoardEmpty = W.Text(board, "GameFontDisableSmall", L.BOARD_EMPTY)
   view.BoardEmpty:SetPoint("TOPLEFT", listTitle, "BOTTOMLEFT", 0, -8)
+
+  -- the O-Dashboard (UI/OfficerDashboard.lua): its thresholds, for every officer (the guild's settings)
+  local ofdTitle = W.Text(board, "GameFontNormal", L.OFD_MANAGE_TITLE)
+  ofdTitle:SetPoint("BOTTOMLEFT", 14, 124)
+  view.Ofd = {}
+  local ofdCells = {
+    { "ofdNew", L.OFD_MANAGE_NEW, { 7, 14, 21, 30 }, 0, 0 },
+    { "ofdProb", L.OFD_MANAGE_PROB, { 7, 14, 21, 30, 60 }, 1, 0 },
+    { "ofdInactive", L.OFD_MANAGE_INACTIVE, { 14, 21, 30, 60, 90 }, 2, 0 },
+  }
+  for _, cell in ipairs(ofdCells) do
+    local key, label, choices, row, col = cell[1], cell[2], cell[3], cell[4], cell[5]
+    local text = W.Text(board, "GameFontHighlightSmall", label)
+    text:SetPoint("TOPLEFT", ofdTitle, "BOTTOMLEFT", col, -9 - row * 26)
+    text:SetWidth(130)
+    text:SetJustifyH("LEFT")
+    text:SetWordWrap(false)
+    local menu = W.MenuButton(board, "", function()
+      local items = { { text = label, isTitle = true } }
+      for _, n in ipairs(choices) do
+        items[#items + 1] = { text = L.OFD_DAYS_WINDOW:format(n), checked = G.Config()[key] == n,
+          onClick = function() SaveSetting(key, n) end }
+      end
+      return items
+    end, 80, 90)
+    menu:SetPoint("TOPLEFT", ofdTitle, "BOTTOMLEFT", 134, -4 - row * 26)
+    menu.key = key
+    view.Ofd[#view.Ofd + 1] = menu
+  end
+  -- the probation rank: the lowest, or one of the guild's ranks (not the guild master's)
+  local rankText = W.Text(board, "GameFontHighlightSmall", L.OFD_MANAGE_RANK)
+  rankText:SetPoint("TOPLEFT", ofdTitle, "BOTTOMLEFT", 0, -9 - 3 * 26)
+  rankText:SetWidth(130)
+  rankText:SetJustifyH("LEFT")
+  rankText:SetWordWrap(false)
+  local function RankName(place)
+    if place == 0 then return L.OFD_MANAGE_RANK_LOWEST end
+    return ns.Try(rawget(_G, "GuildControlGetRankName"), place) or tostring(place)
+  end
+  view.OfdRank = W.MenuButton(board, "", function()
+    local items = { { text = L.OFD_MANAGE_RANK, isTitle = true } }
+    items[#items + 1] = { text = L.OFD_MANAGE_RANK_LOWEST, checked = G.Config().ofdProbRank == 0,
+      onClick = function() SaveSetting("ofdProbRank", 0) end }
+    for place = 2, math.min(10, ns.Roster.NumRanks() or 0) do
+      items[#items + 1] = { text = RankName(place), checked = G.Config().ofdProbRank == place,
+        onClick = function() SaveSetting("ofdProbRank", place) end }
+    end
+    return items
+  end, 140, 170)
+  view.OfdRank:SetPoint("TOPLEFT", ofdTitle, "BOTTOMLEFT", 134, -4 - 3 * 26)
+  W.Tooltip(view.OfdRank, L.OFD_MANAGE_RANK, L.OFD_MANAGE_RANK_TIP)
+  function view:RefreshOfd()
+    local config, can = G.Config(), G.CanEdit()
+    for _, menu in ipairs(self.Ofd) do
+      menu:SetText(L.OFD_DAYS_WINDOW:format(config[menu.key] or 0))
+      menu:SetEnabled(can)
+    end
+    self.OfdRank:SetText(RankName(config.ofdProbRank or 0))
+    self.OfdRank:SetEnabled(can)
+  end
 
   function view:RefreshBoard()
     local may = B.MayPost()
@@ -699,6 +759,7 @@ local function Build(panel)
     self.WipeState:SetText(table.concat(lines, "\n"))
     self:RefreshFields()
     self:RefreshBoard()
+    self:RefreshOfd()
   end
 
   for _, event in ipairs({ "DKP", "DKP_WIPE", "DKP_WIPE_ASK", "PROFILE", "BOARD", "ROSTER" }) do

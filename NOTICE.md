@@ -87,3 +87,13 @@ list, no limit for the guild master's bank gold, "Members with professions" on t
 `Game/Roster.lua`, `Game/Sync.lua`, `Game/TradeSkill.lua`, `UI/Popups.lua`, `UI/TabBank.lua`,
 `UI/TabBlacklist.lua`, `Locales/*.lua`. The join date is typed and shown day first (the language's
 DATE_LONG), as everywhere in Unbroken Guildmanager, since it has no date order option.
+
+## 2026-12-08 · version 1.52.0
+
+The O-Dashboard for officers, Unbroken Guildmanager's own: new files `Game/OfficerFeed.lua` and
+`UI/OfficerDashboard.lua`; changed `Game/Roster.lua` (leaves from the guild event log, whether a scan was
+complete, the number of ranks, rank changes from the guild event log), `UI/Dashboard.lua` (its tiles and
+sections shared), `Core/DKP.lua` (its thresholds in the guild settings), `UI/TabManage.lua` (those
+settings), `Core/Init.lua`
+(`/ugm offi`), `UI/LootCouncil.lua` (the item level of each candidate), `Locales/DKP.lua`,
+`UnbrokenGuildmanager.toc`.
