@@ -224,12 +224,13 @@ local function Build(panel)
   view.WEmpty:SetWidth(460)
   view.WEmpty:SetWordWrap(true)
 
-  -- a cell: raid: green "free", red "3/10" while saved, "?" unknown; quest: tick, dash, "?"
+  -- a cell: raid: green "free", red "3/10" while saved, "?" unknown; quest: tick, dash, "?"; Pix: while
+  -- not done and the quest is in the log, its three items (bright where carried)
   local function CellText(item, col)
     if not item.rec then return UNKNOWN end
     if col.quest then
-      local done = WK.QuestDone(item.rec, col.quest)
-      return done and TICK or DASH
+      if WK.QuestDone(item.rec, col.quest) then return TICK end
+      return col.quest.parts and WK.PixIcons(item.rec, 14) or DASH
     end
     local l = item.running[col.key]
     if l then return "|cffff5a4a" .. (l.k or 0) .. "/" .. (l.t or 0) .. "|r" end
@@ -270,6 +271,12 @@ local function Build(panel)
           if col.quest then
             local done = WK.QuestDone(item.rec, col.quest)
             GameTooltip:AddLine((done and TICK or DASH) .. " " .. col.name, 1, 1, 1)
+            local lines = not done and col.quest.parts and WK.PixLines(item.rec)
+            if lines then
+              for _, line in ipairs(lines) do GameTooltip:AddLine("   " .. line[1], line[2], line[3], line[4]) end
+            elseif not done and col.quest.parts then
+              GameTooltip:AddLine("   " .. L.WK_PIX_NONE, 0.6, 0.6, 0.6)
+            end
           end
         end
         if item.rec.ts then GameTooltip:AddLine(L.AT_READ_AT:format(date("%d.%m.%Y %H:%M", item.rec.ts)), 0.6, 0.6, 0.6) end

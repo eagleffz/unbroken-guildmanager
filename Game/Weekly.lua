@@ -1,7 +1,8 @@
 -- The weekly state of every character: the raid IDs it is saved to (which raid, bosses killed, when the ID
 -- resets) and the weekly quests done. Each character reads its own and tells the guild; the Keys tab shows
 -- it (UI/TabAttunes.lua, view "Weeklies").
---   guild.dkp.weekly = { [charKey] = { ts, by, l = { Lockout, ... }, q = "12345,23456" } }, kept on a DKP wipe
+--   guild.dkp.weekly = { [charKey] = { ts, by, l = { Lockout, ... }, q = "12345,23456", p = Pix quest in the log
+--     (0: none), i = "272017,272019" Pix items carried } }, kept on a DKP wipe
 --   Lockout = { m = map ID (0: unknown), n = the raid's name as the reader's client gave it, r = when the ID
 --     resets (server time), k = bosses killed, t = bosses, b = "Boss;Boss" killed (names, cut) }
 --   DSUM carries wk = { t, n }; DWK { l = { { k, ts, by, l, q }, ... } }
@@ -26,6 +27,27 @@ local WEEK = 7 * 86400
 WK.QUESTS = {
   { id = "pix", q = { 96075, 96076, 96087, 96088 }, name = "WK_Q_PIX" },
 }
+
+-- What each of Pix Xizzix's quests asks for: three quest items, each from a boss (locale WK_SRC_<item>
+-- names boss and instance). From the quests' texts and objectives in the Forever quest database (2026-12).
+-- A record's p is the Pix quest in the character's log, i the items of these it carries.
+WK.PIX = {
+  [96075] = { name = "WK_PIX_96075", items = { 272017, 272018, 272019 } }, -- Blackrock legal records
+  [96076] = { name = "WK_PIX_96076", items = { 272020, 272021, 272022 } }, -- ancient elven curiosities
+  [96087] = { name = "WK_PIX_96087", items = { 272023, 272024, 272025 } }, -- plague records
+  [96088] = { name = "WK_PIX_96088", items = { 272026, 272027, 272028 } }, -- Titan relics
+}
+WK.QUESTS[1].parts = WK.PIX
+WK.ITEM_NAMES = {
+  [272017] = "Nefarian's Remit", [272018] = "Overseer's License", [272019] = "Bronzebeard Wedding Contract",
+  [272020] = "Felvine Seed", [272021] = "Ancient Memento", [272022] = "Earthstone Diamond Pinky Ring",
+  [272023] = "Headmaster's Records", [272024] = "Grain Shipment Records", [272025] = "Dathrohan's Correspondence",
+  [272026] = "Ysera's Tear", [272027] = "Mark of Xavius", [272028] = "Freya's Sigil",
+}
+local PIX_ITEMS = {}
+for _, p in pairs(WK.PIX) do
+  for _, item in ipairs(p.items) do PIX_ITEMS[item] = true end
+end
 local QUEST_IDS = {}
 for _, e in ipairs(WK.QUESTS) do
   for _, q in ipairs(e.q) do QUEST_IDS[q] = true end
@@ -103,9 +125,35 @@ local function ReadQuests()
   return table.concat(ids, ",")
 end
 
+local function OnQuest(id)
+  if C_QuestLog and C_QuestLog.IsOnQuest then return ns.Try(C_QuestLog.IsOnQuest, id) == true end
+  local index = rawget(_G, "GetQuestLogIndexByID")
+  return index and (tonumber(ns.Try(index, id)) or 0) > 0 or false
+end
+
+local function ItemCount(id)
+  local count = (C_Item and C_Item.GetItemCount) or rawget(_G, "GetItemCount")
+  local n = count and ns.Try(count, id)
+  return type(n) == "number" and not ns.IsSecret(n) and n or 0
+end
+
+-- The Pix quest in the log (0: none) and the Pix items carried ("272017,272019")
+local function ReadPix()
+  local active = 0
+  for id in pairs(WK.PIX) do
+    if OnQuest(id) then active = id end
+  end
+  local held = {}
+  for item in pairs(PIX_ITEMS) do
+    if ItemCount(item) > 0 then held[#held + 1] = item end
+  end
+  table.sort(held)
+  return active, table.concat(held, ",")
+end
+
 -- what changes when the state changes (the reset times move by a second or two between readings)
-local function Shape(l, q)
-  local parts = { q or "" }
+local function Shape(l, q, p, i)
+  local parts = { q or "", tostring(p or 0), i or "" }
   for _, e in ipairs(l or {}) do
     parts[#parts + 1] = WK.LockoutKey(e) .. ":" .. tostring(e.k) .. ":" .. tostring(math.floor((e.r or 0) / 3600))
   end
@@ -124,15 +172,16 @@ function WK.ReadOwn()
   local l = ReadLockouts()
   if not l then return end
   local q = ReadQuests()
+  local p, i = ReadPix()
   local key = ns.Names.Key(me)
   local old = all[key]
   local lastReset = WK.LastReset()
   -- unchanged, and read in this week: nothing to tell
-  if old and Shape(old.l, old.q) == Shape(l, q) and (not lastReset or (old.ts or 0) > lastReset) then return end
-  local rec = { l = l, q = q, by = me, ts = math.max(ns.Now(), (old and old.ts or 0) + 1) }
+  if old and Shape(old.l, old.q, old.p, old.i) == Shape(l, q, p, i) and (not lastReset or (old.ts or 0) > lastReset) then return end
+  local rec = { l = l, q = q, p = p, i = i, by = me, ts = math.max(ns.Now(), (old and old.ts or 0) + 1) }
   all[key] = rec
   ns.Fire("WEEKLY")
-  Send({ { k = key, ts = rec.ts, by = rec.by, l = rec.l, q = rec.q } })
+  Send({ { k = key, ts = rec.ts, by = rec.by, l = rec.l, q = rec.q, p = rec.p, i = rec.i } })
 end
 
 local pending
@@ -147,7 +196,8 @@ local function Later(delay)
 end
 
 local frame = ns.CreateFrame("Frame")
-for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "BOSS_KILL", "ENCOUNTER_END", "QUEST_TURNED_IN", "UPDATE_INSTANCE_INFO" }) do
+for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "BOSS_KILL", "ENCOUNTER_END", "QUEST_TURNED_IN", "QUEST_ACCEPTED",
+  "QUEST_REMOVED", "BAG_UPDATE_DELAYED", "UPDATE_INSTANCE_INFO" }) do
   pcall(frame.RegisterEvent, frame, event)
 end
 frame:SetScript("OnEvent", function(_, event)
@@ -169,6 +219,57 @@ function WK.Of(name)
     if (l.r or 0) > now then running[WK.LockoutKey(l)] = l end
   end
   return rec, running
+end
+
+-- The Pix quest a record has in its log (nil: none) and its three items { { id, has } }
+function WK.PixOf(rec)
+  local p = type(rec) == "table" and WK.PIX[rec.p]
+  if not p then return nil end
+  local held = {}
+  for id in tostring(rec.i or ""):gmatch("%d+") do held[tonumber(id)] = true end
+  local list = {}
+  for _, item in ipairs(p.items) do list[#list + 1] = { id = item, has = held[item] == true } end
+  return rec.p, list
+end
+
+local function ItemIcon(id)
+  local icon = (C_Item and C_Item.GetItemIconByID and ns.Try(C_Item.GetItemIconByID, id))
+    or (rawget(_G, "GetItemIcon") and ns.Try(GetItemIcon, id))
+  return icon or "Interface\Icons\INV_Misc_QuestionMark"
+end
+
+-- An item's name as the game gives it, else the English one from the quest text
+function WK.ItemName(id)
+  local info = (C_Item and C_Item.GetItemInfo) or rawget(_G, "GetItemInfo")
+  local name = info and ns.Try(info, id)
+  if type(name) == "string" and name ~= "" and not ns.IsSecret(name) then return name end
+  return WK.ITEM_NAMES[id] or tostring(id)
+end
+
+-- The cell of the Pix column while not done: the quest's three items as icons, bright where carried
+function WK.PixIcons(rec, size)
+  local _, list = WK.PixOf(rec)
+  if not list then return nil end
+  local parts = {}
+  for _, e in ipairs(list) do
+    local c = e.has and "255:255:255" or "70:70:70"
+    parts[#parts + 1] = ("|T%s:%d:%d:0:0:64:64:5:59:5:59:%s|t"):format(ItemIcon(e.id), size, size, c)
+  end
+  return table.concat(parts, " ")
+end
+
+-- The tooltip lines of the Pix column: the quest's name, then per item icon, name, where it drops, carried
+function WK.PixLines(rec)
+  local quest, list = WK.PixOf(rec)
+  if not list then return nil end
+  local L = ns.L
+  local lines = { { L[WK.PIX[quest].name], 1, 0.82, 0 } }
+  for _, e in ipairs(list) do
+    local mark = e.has and "|cff40e040" .. L.WK_ITEM_HAS .. "|r" or "|cffff5a4a" .. L.AT_PART_MISSING .. "|r"
+    lines[#lines + 1] = { ("|T%s:14:14|t %s  |cff8f8268%s|r  %s"):format(ItemIcon(e.id), WK.ItemName(e.id),
+      L["WK_SRC_" .. e.id], mark), 1, 1, 1 }
+  end
+  return lines
 end
 
 -- Whether a character's record says quest entry e is done this week (nil: not known)
@@ -245,7 +346,9 @@ local function Validate(raw, now)
   if not IsInt(raw.ts) or raw.ts <= 0 or raw.ts > now + 86400 then return nil end
   if type(raw.by) ~= "string" or raw.by == "" or #raw.by > 60 then return nil end
   local q = type(raw.q) == "string" and #raw.q <= 300 and raw.q:gsub("[^%d,]", "") or ""
-  return raw.k, { ts = raw.ts, by = raw.by, l = CleanLockouts(raw.l), q = q }
+  local p = IsInt(raw.p) and WK.PIX[raw.p] and raw.p or 0
+  local i = type(raw.i) == "string" and #raw.i <= 120 and raw.i:gsub("[^%d,]", "") or ""
+  return raw.k, { ts = raw.ts, by = raw.by, l = CleanLockouts(raw.l), q = q, p = p, i = i }
 end
 
 local function Newer(a, b)
@@ -289,7 +392,7 @@ table.insert(ns.GameDKP.summaryReaders, function(d, _, data)
     local batch = {}
     for key, rec in pairs(now) do
       if type(rec) == "table" and type(rec.ts) == "number" and (rec.ts > tt or mt == tt) then
-        batch[#batch + 1] = { k = key, ts = rec.ts, by = rec.by, l = rec.l, q = rec.q }
+        batch[#batch + 1] = { k = key, ts = rec.ts, by = rec.by, l = rec.l, q = rec.q, p = rec.p, i = rec.i }
         if #batch == BATCH then
           Send(batch)
           batch = {}

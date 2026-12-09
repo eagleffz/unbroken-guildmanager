@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.53.0 (2026-12-09)
+
+- Weeklys, Spalte „Pix Xizzix“: Wer die Pix-Quest im Questlog hat, aber noch nicht abgegeben, sieht dort die drei benötigten Gegenstände als Icons, hell = schon dabei, dunkel = fehlt noch. Tooltip: welche der vier Quests, jeder Gegenstand mit Boss und Instanz.
+
 ## 1.52.2 (2026-12-09)
 
 - Weeklys: die vier Wochenquests von Pix Xizzix (Blackrock, Düsterbruch, Scholomance/Stratholme, Titanenrelikte) sind jetzt eine Spalte „Pix Xizzix“, Haken = diese Woche erledigt. Der Angelwettbewerb (8193) ist keine Spalte mehr.
