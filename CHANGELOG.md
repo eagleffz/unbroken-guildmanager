@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.55.0 (2026-12-09)
+
+- Keys & Weeklys: Die Pix-Xizzix-Weekly ist jetzt die erste Spalte der Schlüssel-Ansicht, mit der Überschrift „Weekly“ (Haken = erledigt, sonst die drei Gegenstände als Icons, Klick auf den Kopf sortiert). Der Zeilen-Tooltip zeigt sie mit an. In der Weekly-Ansicht stehen nur noch die Raid-IDs.
+
 ## 1.54.0 (2026-12-09)
 
 - Events: Der im Formular gewählte Dungeon/Raid wird jetzt mit dem Event gespeichert und an die Gilde geschickt (statt aus dem Titel geraten). Bild, Levelbereich und Gruppengröße (UBRS 10) sind damit zurück. Gilt für Events, die ab dieser Version erstellt oder gespeichert werden; bei älteren Events einmal bearbeiten, Dungeon wählen, speichern.

@@ -2,7 +2,8 @@
 -- tick: has it, a dash: does not, grey "?": nothing known (the member's UnbrokenGM has not told it yet).
 -- The column heads tell how many have it; a click on a head sorts by it (who has it first).
 -- The switch in the bar shows the weeklies instead (Game/Weekly.lua): a column per raid anybody has an ID of
--- (green "free", red "3/10" while saved, the tooltip with bosses and reset), then one per weekly quest.
+-- (green "free", red "3/10" while saved, the tooltip with bosses and reset). Pix Xizzix's weekly is the keys
+-- view's first column ("Weekly": tick when done, its three items as icons while in the log).
 -- A key with parts (UBRS: the Unadorned Seal and three gemstones) shows their icons while it is missing,
 -- bright for a part there, dark for one missing; the tooltip names them.
 local _, ns = ...
@@ -71,7 +72,9 @@ local function Build(panel)
 
   -- the column heads: an icon per entry, a gap between attunements and keys
   local heads = {}
-  local x = NAME_W + 10
+  -- first the weekly (Pix Xizzix, below), then the attunements and keys
+  local pixX, pixW = NAME_W + 10, math.max(COL_W, 3 * PART_ICON + 14)
+  local x = pixX + pixW + 14
   local lastKind
   local offsets, widths = {}, {}
   for _, e in ipairs(A.LIST) do
@@ -109,6 +112,41 @@ local function Build(panel)
   end
   local attLabel = W.Text(box, "GameFontNormalSmall", L.AT_ATTUNES)
   attLabel:SetPoint("BOTTOMLEFT", heads[1], "TOPLEFT", 0, 2)
+
+  -- the first column, under "Weekly": Pix Xizzix's weekly (Game/Weekly.lua): a tick when done this week,
+  -- the quest's three items while it is in the log (bright where carried), a dash without it
+  local WKQ = ns.GameWeekly
+  local pixEntry = WKQ.QUESTS[1]
+  local pixHead = ns.CreateFrame("Button", nil, box)
+  pixHead:SetSize(pixW - 4, 24)
+  pixHead:SetPoint("TOPLEFT", pixX, -20)
+  pixHead.Icon = pixHead:CreateTexture(nil, "ARTWORK")
+  pixHead.Icon:SetSize(20, 20)
+  pixHead.Icon:SetPoint("TOP", 0, 0)
+  pixHead.Icon:SetTexture("Interface\\Icons\\INV_Misc_Note_02")
+  pixHead.Count = W.Text(pixHead, "GameFontDisableSmall")
+  pixHead.Count:SetPoint("TOP", pixHead.Icon, "BOTTOM", 0, -2)
+  pixHead:SetScript("OnClick", function()
+    view.sortBy = view.sortBy ~= "pix" and "pix" or nil
+    view:Refresh()
+  end)
+  pixHead:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+    GameTooltip:SetText(L.WK_Q_PIX)
+    GameTooltip:AddLine(L.WK_KIND_QUEST, 0.7, 0.7, 0.7)
+    GameTooltip:AddLine(L.WK_DONE_N:format(self.have or 0, self.known or 0), 1, 1, 1)
+    GameTooltip:AddLine(L.AT_SORT_TIP, 0.6, 0.6, 0.6, true)
+    GameTooltip:Show()
+  end)
+  pixHead:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  local weeklyLabel = W.Text(box, "GameFontNormalSmall", L.AT_WEEKLY)
+  weeklyLabel:SetPoint("BOTTOMLEFT", pixHead, "TOPLEFT", 0, 2)
+  -- the Pix cell of a member: weekly record or nil
+  local function PixText(wrec)
+    if not wrec then return UNKNOWN end
+    if WKQ.QuestDone(wrec, pixEntry) then return TICK end
+    return WKQ.PixIcons(wrec, PART_ICON) or DASH
+  end
   local nameHead = W.Text(box, "GameFontDisableSmall", L.AT_COL_NAME)
   nameHead:SetPoint("TOPLEFT", 12, -34)
 
@@ -127,6 +165,8 @@ local function Build(panel)
       mark:SetPoint("CENTER", row, "LEFT", offsets[e.id] - 8 + (widths[e.id] - 4) / 2, 0)
       row.Marks[e.id] = mark
     end
+    row.Pix = W.Text(row, "GameFontHighlightSmall")
+    row.Pix:SetPoint("CENTER", row, "LEFT", pixX - 8 + (pixW - 4) / 2, 0)
     row:EnableMouse(true)
     row:SetScript("OnEnter", function(self)
       local item = self.item
@@ -154,6 +194,18 @@ local function Build(panel)
         end
         if item.rec and item.rec.ts then GameTooltip:AddLine(L.AT_READ_AT:format(date("%d.%m.%Y", item.rec.ts)), 0.6, 0.6, 0.6) end
       end
+      -- the weekly: Pix Xizzix, done or what the quest still needs
+      if item.wrec then
+        local done = WKQ.QuestDone(item.wrec, pixEntry)
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddLine((done and TICK or DASH) .. " " .. L.AT_WEEKLY .. ": " .. L.WK_Q_PIX, 1, 0.82, 0)
+        local lines = not done and WKQ.PixLines(item.wrec)
+        if lines then
+          for _, line in ipairs(lines) do GameTooltip:AddLine("   " .. line[1], line[2], line[3], line[4]) end
+        elseif not done then
+          GameTooltip:AddLine("   " .. L.WK_PIX_NONE, 0.6, 0.6, 0.6)
+        end
+      end
       GameTooltip:Show()
     end)
     row:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -173,6 +225,7 @@ local function Build(panel)
       end
       row.Marks[e.id]:SetText(text)
     end
+    row.Pix:SetText(PixText(item.wrec))
   end)
   view.List:Place(8, -54, -8, 8)
   -- the list rows are as wide as the box: the marks sit at the heads' x (offsets are from the box's left)
@@ -313,9 +366,11 @@ local function Build(panel)
         x = x + WCOL_W
       end
     end
-    if #cols > 0 and #WK.QUESTS > 0 then x = x + 14 end
+    local quests = 0
+    for _, e in ipairs(WK.QUESTS) do if not e.parts then quests = quests + 1 end end
+    if #cols > 0 and quests > 0 then x = x + 14 end
     for _, e in ipairs(WK.QUESTS) do
-      if #cols < WMAX then
+      if #cols < WMAX and not e.parts then -- (Pix Xizzix: on the keys view)
         cols[#cols + 1] = { key = "q:" .. e.id, name = WK.QuestName(e), quest = e, x = x }
         x = x + WCOL_W
       end
@@ -383,15 +438,20 @@ local function Build(panel)
     local query = ns.Names.Lower(self.Search:GetText() or "")
     local items = {}
     local have, known = {}, 0
+    local pixHave, pixKnown = 0, 0
     for _, m in ipairs(ns.Roster.Members()) do
       local fits = (self.show == "all") or (self.show == "60" and (m.level or 0) >= 60) or (self.show == "online" and m.online)
       if fits and (query == "" or ns.Names.Lower(m.name):find(query, 1, true)) then
         local set, rec = A.Of(m.name)
-        items[#items + 1] = { m = m, set = set, rec = rec }
+        local wrec = WKQ.Of(m.name)
+        local pixDone = WKQ.QuestDone(wrec, pixEntry) == true
+        items[#items + 1] = { m = m, set = set, rec = rec, wrec = wrec, pix = pixDone }
         if set then
           known = known + 1
           for id in pairs(set) do have[id] = (have[id] or 0) + 1 end
         end
+        if wrec then pixKnown = pixKnown + 1 end
+        if pixDone then pixHave = pixHave + 1 end
       end
     end
     local sortBy = self.sortBy
@@ -403,7 +463,9 @@ local function Build(panel)
       return n
     end
     table.sort(items, function(a, b)
-      if sortBy then
+      if sortBy == "pix" then
+        if a.pix ~= b.pix then return a.pix end
+      elseif sortBy then
         local x, y = a.set and a.set[sortBy] and 1 or 0, b.set and b.set[sortBy] and 1 or 0
         if x ~= y then return x > y end
       end
@@ -417,6 +479,8 @@ local function Build(panel)
       head.have, head.known = have[head.e.id] or 0, known
       head.Count:SetText((sortBy == head.e.id and "|cffffd100" or "") .. (have[head.e.id] or 0) .. (sortBy == head.e.id and "|r" or ""))
     end
+    pixHead.have, pixHead.known = pixHave, pixKnown
+    pixHead.Count:SetText((sortBy == "pix" and "|cffffd100" or "") .. pixHave .. (sortBy == "pix" and "|r" or ""))
     self.Info:SetText(L.AT_INFO:format(known, #items))
     self.Empty:SetShown(#items == 0)
     self.List:SetItems(items)
