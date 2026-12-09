@@ -558,7 +558,7 @@ local function CalendarTitle(C, kind, title)
   if kind == "raid" or kind == "dungeon" then
     local textures = ns.Try(C.EventGetTextures, E.EnumOf(kind))
     if type(textures) ~= "table" or #textures == 0 then
-      -- a dungeon's name alone is recognized by the Events tab
+      -- the type goes in front of the title instead
       local typed = E.TypedTitle(kind, title, GE.Labels())
       if Letters(typed, E.TITLE_MAX) == typed then title = typed end
       kind = "other"

@@ -93,8 +93,8 @@ local function Relative(stamp, now)
 end
 
 -- Dungeons and raids (the catalog of the Hall of Fame, Core/Stats.lua): name, level range, picture. WoW
--- Forever's calendar offers no dungeon pictures, so the dungeon lives in the event's title and is found
--- there again by its name.
+-- Forever's calendar offers no dungeon pictures; the picker of the form only fills in the title (the dungeon is
+-- no longer read back from a title since 1.53.1: it picked wrong ones with LBRS and UBRS).
 local dungeonList
 local function Dungeons()
   if dungeonList then return dungeonList end
@@ -111,36 +111,6 @@ local function Dungeons()
   end
   if #list > 0 then dungeonList = list end
   return list
-end
-
--- The short names players write in titles ("UBRS - OnyPre"), by the catalog's key; found only as a word of
--- their own, so "OnyPre" is no Onyxia
-local SHORT = {
-  ubrs = { "ubrs" }, lbrs = { "lbrs" }, brd = { "brd" }, stratholme = { "strat", "strath" },
-  scholomance = { "scholo", "scholomance" }, diremaul = { "dme", "dmw", "dmn" }, ragefire = { "rfc" },
-  wailing = { "wc" }, deadmines = { "vc" }, shadowfang = { "sfk" }, blackfathom = { "bfd" },
-  stockade = { "stocks" }, gnomeregan = { "gnomer" }, scarlet = { "sm" }, downs = { "rfd" }, kraul = { "rfk" },
-  zulfarrak = { "zf" }, maraudon = { "mara" }, onyxia = { "ony" },
-}
-
-local function HasWord(lower, word)
-  return lower:find("%f[%w]" .. word .. "%f[%W]") ~= nil
-end
-
--- The dungeon an event title names (the longest name found in it; a short name only when no full name is)
-local function DungeonOf(title)
-  if type(title) ~= "string" then return nil end
-  local lower, best = ns.Names.Lower(title), nil
-  for _, dungeon in ipairs(Dungeons()) do
-    if lower:find(dungeon.lower, 1, true) and (not best or #dungeon.lower > #best.lower) then best = dungeon end
-  end
-  if best then return best end
-  for _, dungeon in ipairs(Dungeons()) do
-    for _, word in ipairs(SHORT[dungeon.key] or {}) do
-      if HasWord(lower, word) then return dungeon end
-    end
-  end
-  return nil
 end
 
 local function DungeonMark(dungeon, size)
@@ -1082,10 +1052,6 @@ local function Build(panel)
       self:FormError(key)
     end
     local all = GE.List()
-    for _, item in ipairs(all) do
-      item.dungeon = DungeonOf(item.name)
-      if item.dungeon and item.kind == "other" then item.kind = item.dungeon.raid and "raid" or "dungeon" end
-    end
     local now, shift = GE.Now(), GE.Shift()
     local items, shown, lastGroup = {}, {}, nil
     for _, item in ipairs(all) do

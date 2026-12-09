@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.53.1 (2026-12-09)
+
+- Events: Der Eventname wählt keinen Dungeon mehr aus (gab bei LBRS/UBRS falsche Treffer). Die Dungeon-Auswahl im Formular füllt weiterhin den Titel aus; Bild, Levelbereich und Gruppengröße eines bestimmten Dungeons erscheinen in der Liste nicht mehr, die Gruppengröße richtet sich nach dem Typ (Dungeon 5, Raid 40).
+
 ## 1.53.0 (2026-12-09)
 
 - Weeklys, Spalte „Pix Xizzix“: Wer die Pix-Quest im Questlog hat, aber noch nicht abgegeben, sieht dort die drei benötigten Gegenstände als Icons, hell = schon dabei, dunkel = fehlt noch. Tooltip: welche der vier Quests, jeder Gegenstand mit Boss und Instanz.
