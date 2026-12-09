@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.55.1 (2026-12-09)
+
+- Keys & Weeklys: Umschalter „Schlüssel | Weeklys“ und die Raid-ID-Ansicht entfernt; die Weekly (Pix Xizzix) bleibt die erste Spalte der Schlüssel-Ansicht.
+
 ## 1.55.0 (2026-12-09)
 
 - Keys & Weeklys: Die Pix-Xizzix-Weekly ist jetzt die erste Spalte der Schlüssel-Ansicht, mit der Überschrift „Weekly“ (Haken = erledigt, sonst die drei Gegenstände als Icons, Klick auf den Kopf sortiert). Der Zeilen-Tooltip zeigt sie mit an. In der Weekly-Ansicht stehen nur noch die Raid-IDs.
