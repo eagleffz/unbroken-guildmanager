@@ -21,6 +21,14 @@ jobs:
         with:
           fetch-depth: 0
 
+      # GitHub takes at most 125000 characters of release text, the whole CHANGELOG.md is longer
+      # (since 1.43.0): the release gets only the section of the version tagged, CHANGELOG.md stays whole
+      - name: Release notes of this version only
+        run: |
+          awk '/^## /{n++} n==1' CHANGELOG.md > RELEASE_NOTES.md
+          sed -i 's/^  filename: CHANGELOG.md$/  filename: RELEASE_NOTES.md/' .pkgmeta
+          cat RELEASE_NOTES.md
+
       - name: Package, GitHub release and CurseForge upload
         if: ${{ vars.CURSEFORGE_PROJECT_ID != '' }}
         uses: BigWigsMods/packager@v2

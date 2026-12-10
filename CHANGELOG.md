@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.56.1 (2026-12-10)
+
+- GitHub-Releases funktionieren wieder: Seit 1.43.0 war die CHANGELOG.md länger, als GitHub für einen Release-Text erlaubt (125 000 Zeichen), und der Release schlug fehl. Der Release-Text ist jetzt nur der Abschnitt der jeweiligen Version; die CHANGELOG.md mit der ganzen Geschichte bleibt im Addon und im Git. Am Addon selbst hat sich nichts geändert.
+
 ## 1.56.0 (2026-12-09)
 
 - Call to arms für Schlachtfelder: Im Tab Call to arms gibt es jetzt „Dungeon | Schlachtfeld“. Schlachtfeld: Warsongschlucht, Arathibecken, Alteractal oder egal welches, dazu der Stufenbereich (10–19 … 50–59, 60; voreingestellt nach dem eigenen Charakter). Gesucht werden Heiler und „beliebig“ (zusammen höchstens 4), kein Tank. Popup, Antworten, Einladen und Gildenchat-Zeile wie beim Dungeon. Ältere Addon-Versionen bekommen den Aufruf nicht.
