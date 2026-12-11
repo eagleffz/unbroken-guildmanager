@@ -3,8 +3,9 @@
 Guild window addon for **World of Warcraft: Forever**, made for the guild *Unbroken*.
 A fork of [Guildy](https://github.com/svengabr/Guildy) by Conoar, under the GNU GPL v3 (or later).
 
-Press **J**: the guild window opens on the chat, with tabs for members, overview, professions, events,
-bank, Hall of Fame, info, ranks, blacklist and **DKP**.
+Press **J**: the guild window opens, with tabs for dashboard, chat, members, events, professions,
+marketplace, bank, overview, Hall of Fame, keys & weeklies, info, ranks, call to arms, blacklist, my chars,
+**DKP**, reserves, loot council, the raid planner and (for officers) management, O-dashboard and gold book.
 
 ## What it adds to Guildy
 
@@ -26,6 +27,12 @@ bank, Hall of Fame, info, ranks, blacklist and **DKP**.
 - **Overview**: roles by talents (tanks, healers, melee, ranged), rank filter, level brackets 50-59 and
   60 apart, time windows 3 days to all.
 - **Spec column** in the member list (the former plugin Guildy_Spec).
+- **Events**: guild events with the dungeon or raid stored, sign-ups and roles, reminders.
+- **Keys & Weeklies**: attunements and keys of the whole guild, and the weekly Pix Xizzix quest with
+  the items still missing; a chat reminder at level 60 when the weekly is not taken yet.
+- **Call to arms** (`/cta`): start a dungeon or battleground group now; everyone with a fitting
+  character, twinks included, gets a popup and can say yes.
+- **Marketplace** (`/markt`), **soft reserves** (`/softres`) and **loot council** (`/lc`).
 - Demo mode to try it all alone: `/dkp demo`, `/dkp demo loot`, `/dkp demo boss`.
 
 ## Commands
@@ -38,10 +45,15 @@ bank, Hall of Fame, info, ranks, blacklist and **DKP**.
 | `/dkp hud` | raid bar on / off |
 | `/dkp sound` | DKP sounds on / off |
 | `/dkp demo [loot \| boss]` | demo mode |
+| `/cta` | call to arms |
+| `/markt` | marketplace |
+| `/softres` | soft reserves |
+| `/lc` | loot council |
 
 ## Installation
 
-- **CurseForge app**: search for *Unbroken Guildmanager* (once published, see [DEPLOY.md](DEPLOY.md)).
+- **GitHub**: the zip of the latest release, https://github.com/eagleffz/unbroken-guildmanager/releases
+- **CurseForge app**: search for *Unbroken Guildmanager* (as soon as it is published there).
 - **By hand**: copy the folder `UnbrokenGuildmanager` into `World of Warcraft/_forever_/Interface/AddOns/`.
 
 Unbroken Guildmanager and Guildy are separate addons: use one of them, not both at once (disable

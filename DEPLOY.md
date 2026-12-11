@@ -37,6 +37,10 @@ CurseForge hoch. Spieler installieren und aktualisieren das Addon dann über die
 3. Der Workflow `.github/workflows/release.yml` (BigWigsMods/packager) baut das Zip
    `UnbrokenGuildmanager-v1.0.1.zip` nach den Regeln in `.pkgmeta`, legt ein GitHub-Release an und lädt,
    sobald `CURSEFORGE_PROJECT_ID` gesetzt ist, auf CurseForge hoch.
+4. Release-Text ist nur der oberste Abschnitt der `CHANGELOG.md` (der Workflow schreibt ihn in
+   `RELEASE_NOTES.md` und stellt `.pkgmeta` darauf um). Grund: GitHub nimmt höchstens 125 000 Zeichen
+   Release-Text, die ganze CHANGELOG.md ist seit 1.43.0 länger. Deshalb gehört die neue Version immer
+   **oben** in die CHANGELOG.md.
 
 ## 4. WoW Forever und die Spielversion auf CurseForge
 

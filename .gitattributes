@@ -1,0 +1,7 @@
+# Lua, TOC and texts stay LF in the repository and in the working copy
+* text=auto eol=lf
+*.blp binary
+*.tga binary
+*.png binary
+*.jpg binary
+*.zip binary

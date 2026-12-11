@@ -97,3 +97,13 @@ sections shared), `Core/DKP.lua` (its thresholds in the guild settings), `UI/Tab
 settings), `Core/Init.lua`
 (`/ugm offi`), `UI/LootCouncil.lua` (the item level of each candidate), `Locales/DKP.lua`,
 `UnbrokenGuildmanager.toc`.
+
+## 2026-12-09 to 2026-12-11 · versions 1.52.1 to 1.56.2
+
+Unbroken Guildmanager's own: the weekly Pix Xizzix quest per character, read from the quest log and bags
+and shared with the guild (new file `Game/Weekly.lua`), shown as the first column of the Keys & Weeklies
+tab (`UI/TabAttunes.lua`); the dungeon of an event stored with the event and shared (new file
+`Game/EventDungeons.lua`, changed `UI/TabEvents.lua`, `Game/Events.lua`); calls to arms for battlegrounds
+(`Game/CallToArms.lua`, `UI/CallToArms.lua`); a chat reminder for a missing weekly (`Game/Weekly.lua`,
+`UI/TabProfile.lua`); `Locales/DKP.lua`, `UnbrokenGuildmanager.toc`. Release notes of the tagged version
+only (`.github/workflows/release.yml`), `.gitattributes`, README, DEPLOY.md.

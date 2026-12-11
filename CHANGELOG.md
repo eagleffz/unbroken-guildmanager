@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.56.2 (2026-12-11)
+
+- Aufgeräumt (am Addon im Spiel ändert sich nichts): NOTICE.md nachgetragen (1.52.1 bis 1.56.2), README mit Events, Keys & Weeklys, Call to arms, Marktplatz, Reserven und Loot Council, `.gitattributes` hält alle Textdateien bei LF, Release-Workflow auf `actions/checkout@v5`, DEPLOY.md erklärt den Release-Text.
+
 ## 1.56.1 (2026-12-10)
 
 - GitHub-Releases funktionieren wieder: Seit 1.43.0 war die CHANGELOG.md länger, als GitHub für einen Release-Text erlaubt (125 000 Zeichen), und der Release schlug fehl. Der Release-Text ist jetzt nur der Abschnitt der jeweiligen Version; die CHANGELOG.md mit der ganzen Geschichte bleibt im Addon und im Git. Am Addon selbst hat sich nichts geändert.
