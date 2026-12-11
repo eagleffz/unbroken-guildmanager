@@ -312,6 +312,46 @@ function RP.ForgetExternal(name)
   return PutExternal(name, { n = name, del = true })
 end
 
+-- Once per guild and client (guild.rosterExtSeeded): the players from outside the guild already in the
+-- line-ups (drafts and published ones) into the list, with their role and class there. Names the list
+-- has (also removed ones) stay as they are. Needs the guild roster (who is outside the guild).
+function RP.SeedExternals()
+  local guild, all = ns.GuildData(), Externals()
+  if not guild or not all or guild.rosterExtSeeded or not ns.GameDKP.CanEdit() then return end
+  if #(ns.Roster.Members() or {}) == 0 then return end
+  guild.rosterExtSeeded = true
+  local found, batch, count = {}, {}, 0
+  local function Add(name, role, x)
+    local key = name and ns.Names.Key(name)
+    if not key or all[key] or ns.Roster.Find(name) then return end
+    local f = found[key]
+    if not f then
+      f = { n = name }
+      found[key] = f
+    end
+    f.r = f.r or role
+    f.c = f.c or ns.RaidGroups.ExternalClass(x, name)
+  end
+  for _, plan in ipairs(RP.List()) do
+    for _, e in ipairs(plan.s or {}) do Add(e[2], e[3], plan.x) end
+    for _, n in ipairs(plan.b or {}) do Add(n, nil, plan.x) end
+  end
+  local now, me = ns.Now(), ns.PlayerName()
+  for key, f in pairs(found) do
+    local e = ValidExternal({ n = f.n, c = f.c, r = f.r, ts = now, by = me })
+    if e then
+      all[key] = e
+      batch[key], count = e, count + 1
+      if count == 5 then
+        Send("ROSX", { x = batch })
+        batch, count = {}, 0
+      end
+    end
+  end
+  if count > 0 then Send("ROSX", { x = batch }) end
+  if next(found) then ns.Fire("ROSTERPLAN") end
+end
+
 local lastDigest = 0
 local function SendDigest(force)
   if not force and GetTime() - lastDigest < 20 then return end

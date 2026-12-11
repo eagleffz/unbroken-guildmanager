@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.59.1 (2026-12-11)
+
+- Raidplaner: Externe, die schon in Line-ups stehen (Entwürfe und veröffentlichte, auch auf der Bank), kommen beim ersten Öffnen des Raidplaners einmalig mit Rolle und Klasse in die Liste der Externen. Wer aus der Liste entfernt wurde, wird nicht wieder aufgenommen.
+- Nur /reload nötig.
+
 ## 1.59.0 (2026-12-11)
 
 - Raidplaner: Liste der Externen. Wer über „+ Extern hinzufügen“ eingetragen wird, landet mit Rolle und Klasse in einer Offiziersliste und steht danach in der Mitgliederspalte rechts unter den Gildenmitgliedern zur Auswahl (grau mit „extern“, die Suche filtert mit). Klick setzt ihn in den markierten oder ersten freien Platz, Shift-Klick auf die Bank, Rechtsklick: Bank oder aus der Liste entfernen.

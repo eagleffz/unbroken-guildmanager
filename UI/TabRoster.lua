@@ -917,6 +917,7 @@ local function Build(panel)
     if not panel:IsVisible() then return end
     local can = ns.GameDKP.CanEdit()
     self.can = can
+    RP.SeedExternals() -- (once: the externals already in line-ups into the list)
     local plans = RP.List()
     if RP.pick then
       -- asked for from elsewhere (UI.RaidGroups.Show(id))
