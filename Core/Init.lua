@@ -40,6 +40,7 @@ local HANDLERS = {
     if rawget(_G, "SetItemRef") then
       hooksecurefunc("SetItemRef", function(link) ns.SafeCall(ns.TradeSkill.OnLinkClicked, link) end)
     end
+    ns.WatchOtherAsks() -- who else asks the server, named by /ugm throttle (Core/Runtime.lua)
     ns.Harvest.RestoreSound() -- a run cut off by /reload or a crash left the sound effects off
     ns.GameBlacklist.HookTooltip()
     ns.GameBlacklist.HookMenu()
@@ -316,6 +317,8 @@ SlashCmdList.UNBROKENGM = function(msg)
     end
   elseif msg:match("^stress") then
     ns.Stress.Toggle(msg:match("^stress%s+(%d+)"))
+  elseif msg == "holes" then
+    ns.UI.PrintHoles()
   elseif msg == "biglist" then
     ns.UI.Notes.ToggleBigTest()
   elseif msg == "notedebug" then
@@ -350,6 +353,9 @@ SlashCmdList.UNBROKENGM = function(msg)
     ns.Print("bank: stored data removed")
   elseif msg == "sync" then
     ns.Sync.ToggleDebug()
+  elseif msg == "throttle" then
+    -- the server's last "too fast" messages and what UnbrokenGM asked before each (Core/Asks.lua)
+    for _, line in ipairs(ns.Asks.Lines(ns.asks or ns.Asks.New())) do ns.Print(line) end
   elseif msg == "bank" then
     ns.GameBank.OnOpened() -- typed at the banker: start reading now, whatever the events did
     ns.GameBank.OnChanged()

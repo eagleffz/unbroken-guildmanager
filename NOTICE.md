@@ -126,3 +126,17 @@ kept in guild.rosterNotes and shared on the officer channel only; the note box i
 Unbroken Guildmanager's own: the raid planner's bench beside the groups, the groups in two rows of up to four,
 an archive button, and the officers' list of players from outside the guild (`Game/RosterPlan.lua`
 guild.rosterExternals, shared on the officer channel; `UI/TabRoster.lua`).
+
+## 2026-12-11 · version 1.60.0
+
+Upstream changes of Guildy 1.28.0, 1.29.0, 1.29.1 and 1.30.0 and of its main branch up to commit b6ccc1a
+(news loot folded by instance ID) by Conoar taken over (renamed as above): empty notes left blank as an
+option, the members list's sort kept, `/ugm throttle` and `/ugm holes`, Blizzard's hidden guild window
+kept from taking clicks, each member's best items per slot sent with their gear (Hall of Fame), the race of
+the member on the character page, the bank ledger's copy range, the option "J opens Blizzard's guild
+window", Ukrainian (new file `Locales/ukUA.lua`), loot of one raid folded by instance ID. Changed
+`Core/Asks.lua`, `Core/Bank.lua`, `Core/Gear.lua`, `Core/Init.lua`, `Core/News.lua`, `Core/Runtime.lua`,
+`Core/Search.lua`, `Core/Stats.lua`, `Game/Gear.lua`, `Game/ModelPool.lua`, `Game/News.lua`, `Game/Stats.lua`,
+`Game/Sync.lua`, `UI/Away.lua`, `UI/CharacterPage.lua`, `UI/Commands.lua`, `UI/Main.lua`, `UI/Options.lua`,
+`UI/Popups.lua`, `UI/TabBank.lua`, `UI/TabInfo.lua`, `UI/TabMembers.lua`, `Locales/*.lua`,
+`UnbrokenGuildmanager.toc`. `Search.CanSort` also accepts the sort keys of plugin columns.

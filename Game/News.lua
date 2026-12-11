@@ -15,10 +15,21 @@ local function Book()
   return guild and Rules.Book(guild)
 end
 
--- The store without what has grown older than News.KEEP (nothing else removes it: Prune runs on a change)
+-- The name of an instance ID in the player's language, nil when the game has none
+local function PlaceName(id)
+  local name = ns.Try(rawget(_G, "GetRealZoneText"), id)
+  if ns.AnySecret(name) or type(name) ~= "string" or name == "" then return nil end
+  return name
+end
+
+-- The store without what has grown older than News.KEEP (nothing else removes it: Prune runs on a change),
+-- and with the instance IDs of older entries filled in where their name is known (News.Repair)
 function GameNews.Fresh()
   local book = Book()
-  if book then Rules.Prune(book, ns.Now()) end
+  if book then
+    Rules.Prune(book, ns.Now())
+    Rules.Repair(book, PlaceName)
+  end
   return book
 end
 
@@ -49,13 +60,15 @@ local function IsMount(itemID)
   return mount ~= nil and mount ~= false and not ns.AnySecret(mount)
 end
 
--- The instance the player is in, nil outside one
+-- The instance the player is in: its name as this client writes it and its ID (the same in every
+-- language), nil outside one
 local function Instance()
-  local name, kind = ns.Try(rawget(_G, "GetInstanceInfo"))
-  if ns.AnySecret(name, kind) or type(name) ~= "string" or name == "" or kind == "none" or kind == nil then
+  local name, kind, _, _, _, _, _, id = ns.Try(rawget(_G, "GetInstanceInfo"))
+  if ns.AnySecret(name, kind, id) or type(name) ~= "string" or name == "" or kind == "none" or kind == nil then
     return nil
   end
-  return name
+  if type(id) ~= "number" or id < 1 or id ~= math.floor(id) then id = nil end
+  return name, id
 end
 
 -- CHAT_MSG_LOOT: an epic or better, or a mount, looted by a guild member
@@ -75,7 +88,9 @@ function GameNews.OnLoot(text)
   local mount = IsMount(itemID)
   if quality < 4 and not mount then return end
   local p = ns.Names.Normalize(m.fullName)
-  Record({ k = "loot", p = p, at = ns.Now(), i = itemID, q = quality, m = mount or nil, z = Instance(), w = Witness() },
+  local zone, zoneId = Instance()
+  Record({ k = "loot", p = p, at = ns.Now(), i = itemID, q = quality, m = mount or nil, z = zone, zi = zoneId,
+    w = Witness() },
     ns.Names.Same(p, ns.PlayerName()))
 end
 

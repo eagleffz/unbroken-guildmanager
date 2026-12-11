@@ -442,7 +442,7 @@ end
 function Bank.Ledger(bank, filter)
   filter = filter or {}
   local after = After(bank)
-  local since = filter.since or 0
+  local since, before = filter.since or 0, filter.before
   local rows = {}
   for key, log in pairs(bank.logs) do
     local isMoney = key == Bank.MONEY
@@ -450,7 +450,8 @@ function Bank.Ledger(bank, filter)
       or (not isMoney and filter.kind ~= "gold" and (not filter.tab or tostring(filter.tab) == key))
     if shown then
       for index, e in ipairs(log) do
-        if (e.ts or 0) >= since then -- nothing older than the days looked at
+        -- nothing older than the days looked at, nothing from the day a chosen range ends (before) on
+        if (e.ts or 0) >= since and (not before or (e.ts or 0) < before) then
           if e.k == "gap" then
             if not filter.who then rows[#rows + 1] = { e = e, log = key, index = index } end
           elseif not filter.who or (e.w and ns.Names.Key(e.w) == filter.who) then
@@ -466,6 +467,24 @@ function Bank.Ledger(bank, filter)
     return x.index > y.index
   end)
   return rows
+end
+
+-- A day typed by the player: "2026-12-05", "5.12.2026" or "5.12.26" (the year 2000 and after). Returns
+-- year, month, day; nil when the text is no such day.
+function Bank.ParseDay(text)
+  if type(text) ~= "string" then return nil end
+  text = text:match("^%s*(.-)%s*$")
+  local y, m, d = text:match("^(%d%d%d%d)%-(%d%d?)%-(%d%d?)$")
+  if not y then
+    d, m, y = text:match("^(%d%d?)%.(%d%d?)%.(%d%d%d?%d?)$")
+    if y and #y == 2 then y = "20" .. y elseif y and #y == 3 then y = nil end
+  end
+  y, m, d = tonumber(y), tonumber(m), tonumber(d)
+  if not (y and m and d) or m < 1 or m > 12 or d < 1 then return nil end
+  local length = ({ 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 })[m]
+  if m == 2 and (y % 4 == 0 and (y % 100 ~= 0 or y % 400 == 0)) then length = 29 end
+  if d > length then return nil end
+  return y, m, d
 end
 
 -- Ledger rows (Bank.Ledger) as a table to paste into a spreadsheet: one line per entry, the cells split

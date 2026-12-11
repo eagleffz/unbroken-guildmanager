@@ -453,7 +453,8 @@ function Stats.GearLevel(values)
   if type(values) ~= "table" then return nil end
   local best = values[Stats.GEAR.BEST]
   if best == 0 then return nil end
-  return best or values[Stats.GEAR.ILVL]
+  local worn = values[Stats.GEAR.ILVL]
+  return best or (worn ~= 0 and worn or nil) -- 0: bnet-sync wrote it while the API left the levels out
 end
 
 -- Sets BEST (nil removes it, 0 = no gear to check) in a member's StatRec, and in the snapshot of now's month

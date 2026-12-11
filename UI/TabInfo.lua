@@ -135,13 +135,27 @@ local function DayText(at)
   return date(ns.L.DATE_SHORT, at)
 end
 
+-- The name of a loot place in the player's language: from its instance ID when the game knows it, else as
+-- the witness's client wrote it
+local zoneNames = {}
+local function PlaceName(zi, z)
+  if zi then
+    if zoneNames[zi] == nil then
+      local name = ns.Try(rawget(_G, "GetRealZoneText"), zi)
+      zoneNames[zi] = (not ns.AnySecret(name) and type(name) == "string" and name ~= "") and name or false
+    end
+    if zoneNames[zi] then return zoneNames[zi] end
+  end
+  return z
+end
+
 local function BlockText(row)
   local L = ns.L
   local counts = {}
   if row.q4 > 0 then counts[#counts + 1] = L.NEWS_EPIC:format(row.q4) end
   if row.q5 > 0 then counts[#counts + 1] = "|cffff8000" .. L.NEWS_LEGENDARY:format(row.q5) .. "|r" end
   if row.mounts > 0 then counts[#counts + 1] = L.NEWS_MOUNTS:format(row.mounts) end
-  return ("|cffffd100%s|r  %s  |cff808080%s-%s|r"):format(row.z, table.concat(counts, ", "), Time(row.first), Time(row.last))
+  return ("|cffffd100%s|r  %s  |cff808080%s-%s|r"):format(PlaceName(row.zi, row.z), table.concat(counts, ", "), Time(row.first), Time(row.last))
 end
 
 local function SeenText(names)
@@ -167,7 +181,7 @@ local function RowText(row)
   if row.row == "log" then return row.line.text end
   if e.k == "loot" then
     local text = L.NEWS_LOOTED:format(NameText(e.p), ItemText(e))
-    if row.row == "entry" and e.z then text = text .. "  |cff808080" .. e.z .. "|r" end
+    if row.row == "entry" and e.z then text = text .. "  |cff808080" .. PlaceName(row.zi, e.z) .. "|r" end
     return text
   end
   if e.k == "legacy" then

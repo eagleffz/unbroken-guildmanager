@@ -251,7 +251,7 @@ function UI.SecureAction(button, getAction, tooltip, onPlainClick)
       local action = combat and getAction(self)
       local secure = type(action) == "table" and (action.click or action.macro)
       if UI.AtBank and UI.AtBank() and not combat then
-        ns.Print(ns.L.OPEN_WITH_J)
+        ns.Print(ns.WithGuildKey(ns.L.OPEN_WITH_J))
       elseif onPlainClick and (not combat or not secure) then
         onPlainClick(self)
       else

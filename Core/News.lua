@@ -3,7 +3,9 @@
 -- whoever saw it: several witnesses of one drop merge into its w.
 --   guild.news = { [id] = { k = "loot" | "legacy" | "level", p = member's full name, at = server time,
 --     i = item ID | achievement ID | level, q = quality (loot), m = true for a mount item (loot),
---     z = instance name (loot, as the witness's client names it), w = { witness names, at most 5 } } }
+--     z = instance name (loot, as the witness's client names it), zi = its instance ID (loot, the same in
+--     every language: German and English witnesses of one raid named it two ways and their drops did not fold
+--     into one block, seen 2026-12-11), w = { witness names, at most 5 } } }
 -- Forever's server sends no guild news (QueryGuildNews gave 0 in game, 2026-12-03), so this is all there is.
 local _, ns = ...
 
@@ -21,7 +23,7 @@ News.NAME_MAX = 64
 
 local KINDS = { loot = true, legacy = true, level = true }
 local WIRE_MAX = 2000      -- entries of a message that are looked at
-local FIELDS = { "k", "p", "at", "i", "q", "m", "z", "w" }
+local FIELDS = { "k", "p", "at", "i", "q", "m", "z", "zi", "w" }
 local floor, abs = math.floor, math.abs
 
 function News.Book(guild)
@@ -81,6 +83,7 @@ local function Clean(item, now)
       if not Text(item.z) then return nil end
       entry.z = item.z
     end
+    if Integer(item.zi, 1, 10000000) then entry.zi = item.zi end -- (older versions send none)
   end
   return entry
 end
@@ -119,6 +122,7 @@ local function Merge(book, entry)
   if entry.k == "loot" then
     if entry.m and not stored.m then stored.m, changed = true, true end
     if not stored.z and entry.z then stored.z, changed = entry.z, true end
+    if not stored.zi and entry.zi then stored.zi, changed = entry.zi, true end
   end
   return stored, changed
 end
@@ -308,20 +312,72 @@ function News.Counts(entries, logLines)
   return counts
 end
 
+-- The instance ID of each instance name some entry carries together with its ID (any language): entries of
+-- older versions, with a name only, find their instance through it
+function News.PlaceIds(loot)
+  local ids = {}
+  for _, e in ipairs(loot) do
+    if e.z and e.zi and not ids[e.z] then ids[e.z] = e.zi end
+  end
+  return ids
+end
+
+-- Gives loot entries that carry only a name (older versions) the instance ID their name is known by: from
+-- other entries with name and ID, and through nameOf(id) -> the name in the player's language (the game's,
+-- optional) for every ID some entry carries. Kept in the store: the repair is done once. Returns how many.
+function News.Repair(book, nameOf)
+  local loot = {}
+  for _, entry in pairs(type(book) == "table" and book or {}) do
+    if type(entry) == "table" and entry.k == "loot" then loot[#loot + 1] = entry end
+  end
+  local ids, missing = News.PlaceIds(loot), false
+  for _, e in ipairs(loot) do missing = missing or (e.zi == nil and e.z ~= nil) end
+  if not missing then return 0 end
+  if nameOf then
+    local asked = {}
+    for _, e in ipairs(loot) do
+      if e.zi and not asked[e.zi] then
+        asked[e.zi] = true
+        local name = nameOf(e.zi)
+        if type(name) == "string" and name ~= "" and not ids[name] then ids[name] = e.zi end
+      end
+    end
+  end
+  local count = 0
+  for _, e in ipairs(loot) do
+    if e.zi == nil and e.z and ids[e.z] then
+      e.zi = ids[e.z]
+      count = count + 1
+    end
+  end
+  return count
+end
+
+-- What a loot entry's place is the same by: its instance ID, else the ID its name is known by, else the name
+function News.Place(e, ids)
+  return e.zi or (e.z and ids[e.z]) or e.z
+end
+
 -- Loot entries (newest first) in runs: two or more of the same instance, each less than BLOCK_GAP from the
 -- next, make a block; any other drop stands alone
 local function LootUnits(loot, units)
+  local ids = News.PlaceIds(loot)
   local n = 1
   while n <= #loot do
     local last = n
-    while loot[last + 1] and loot[n].z and loot[last + 1].z == loot[n].z
+    local place = News.Place(loot[n], ids)
+    while loot[last + 1] and place ~= nil and News.Place(loot[last + 1], ids) == place
       and loot[last].at - loot[last + 1].at < News.BLOCK_GAP do
       last = last + 1
     end
     if last == n then
-      units[#units + 1] = { kind = "loot", at = loot[n].at, rows = { { row = "entry", e = loot[n] } } }
+      local e = loot[n]
+      local zi = e.zi or (e.z and ids[e.z]) or nil
+      units[#units + 1] = { kind = "loot", at = e.at, rows = { { row = "entry", e = e, zi = zi } } }
     else
-      local head = { row = "block", z = loot[n].z, first = loot[last].at, last = loot[n].at, q4 = 0, q5 = 0, mounts = 0 }
+      local zi = type(place) == "number" and place or nil
+      local head = { row = "block", z = loot[n].z, zi = zi, first = loot[last].at, last = loot[n].at, q4 = 0, q5 = 0,
+        mounts = 0 }
       local rows, seen = { head }, {}
       for m = n, last do
         local e = loot[m]
@@ -339,7 +395,8 @@ end
 
 -- The rows of the feed, newest first, a day header before each day's first row. filter: one of FILTERS.
 -- dayOf(at) -> a value that is equal for the same day (the UI's local date).
---   { row = "day", day, at } | { row = "entry", e } | { row = "block", z, first, last, q4, q5, mounts }
+--   { row = "day", day, at } | { row = "entry", e, zi } | { row = "block", z, zi, first, last, q4, q5, mounts }
+--   (zi: the instance ID of the place, also for entries that carry only its name, when it is known)
 --   | { row = "item", e } | { row = "seen", w } | { row = "log", line }
 -- since (optional): a { row = "since", at = since } line after the rows newer than it.
 function News.Feed(entries, logLines, filter, dayOf, since)

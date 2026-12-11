@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.60.0 (2026-12-11)
+
+Änderungen aus Guildy 1.28.0 bis 1.30.0 und den Fixes danach (von Conoar) übernommen:
+
+- Neu: Ukrainisch als Sprache (Optionen, Allgemein, Sprache; nach dem Wechsel /reload). Unbroken-eigene Texte (DKP, Raidplaner usw.) bleiben dort Englisch.
+- Neu: Optionen, Allgemein, „J öffnet Blizzards Gildenfenster“. J und der Gildenknopf zeigen dann Blizzards Fenster, der Guildmanager-Reiter an dessen rechtem Rand holt Guildmanager zurück.
+- Neu: Die Mitgliederliste merkt sich die Sortierung über den Login hinaus. Optionen, Mitglieder: leere Notizen können leer bleiben statt orange „keine Notiz“.
+- Neu: Das Kopierfenster des Bank-Kontobuchs hat eine Zeile „Von … bis …“, um nur bestimmte Tage zu kopieren.
+- Neu: /ugm throttle listet die letzten „Ihr macht das zu schnell“-Meldungen mit dem, was davor angefragt wurde; /ugm holes hilft bei unsichtbaren Klickflächen.
+- Hall of Fame: Jedes Mitglied schickt sein bestes Item pro Slot mit, damit alle dasselbe Item-Level sehen (greift, sobald die Mitglieder diese Version haben).
+- Fix: Blizzards verstecktes Gildenfenster fängt keine Klicks mehr über der Titelleiste oder dort, wo ein anderes Addon (z. B. EnhanceQoL) es hingeschoben hat.
+- Fix: Loot eines Raids wird in Info & Log zu einem Block zusammengefasst, auch wenn Zeugen in verschiedenen Sprachen spielen; der Ort steht in deiner Sprache.
+- Fix: Charakterseite: Mitglieder stehen in der Größe ihrer eigenen Rasse (auch Skyborne) und nicht mehr kurz in Unterwäsche da.
+- Fix: Neun russische Texte zeigen keine Kästchen mehr; die Zeile „Nichts passiert“ bricht im Kasten um.
+- Neue Sprachdatei in der TOC: nach dem Update das Spiel neu starten, /reload reicht nicht.
+
 ## 1.59.1 (2026-12-11)
 
 - Raidplaner: Externe, die schon in Line-ups stehen (Entwürfe und veröffentlichte, auch auf der Bank), kommen beim ersten Öffnen des Raidplaners einmalig mit Rolle und Klasse in die Liste der Externen. Wer aus der Liste entfernt wurde, wird nicht wieder aufgenommen.

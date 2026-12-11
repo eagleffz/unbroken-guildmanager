@@ -45,6 +45,28 @@ function ns.Print(text)
   if frame and frame.AddMessage then frame:AddMessage(line) else print(line) end
 end
 
+-- The key the player set for the guild window ("Guild & Communities", TOGGLEGUILDTAB) as the game writes
+-- it, "J" when none is set or the client cannot say (GitHub issue #6: J is only the default)
+function ns.GuildWindowKey()
+  local getKey, getText = rawget(_G, "GetBindingKey"), rawget(_G, "GetBindingText")
+  if type(getKey) ~= "function" then return "J" end
+  local ok, key = pcall(getKey, "TOGGLEGUILDTAB")
+  if not ok or type(key) ~= "string" or key == "" then return "J" end
+  if type(getText) == "function" then
+    local okText, text = pcall(getText, key)
+    if okText and type(text) == "string" and text ~= "" then return text end
+  end
+  return key
+end
+
+-- A text that names J (in every language as the letter J on its own), with the player's guild key
+function ns.WithGuildKey(text)
+  if type(text) ~= "string" then return text end
+  local key = ns.GuildWindowKey()
+  if key == "J" then return text end
+  return (text:gsub("%f[%w]J%f[%W]", (key:gsub("%%", "%%%%"))))
+end
+
 -- Runs fn and reports errors through the client's error handler instead of breaking the caller
 function ns.SafeCall(fn, ...)
   local ok, err = pcall(fn, ...)
@@ -130,7 +152,49 @@ end
 function ns.Ask(name, fn, ...)
   if type(fn) ~= "function" then return nil end
   ns.NoteAsk(name)
-  return Passed(pcall(fn, ...))
+  return Passed(ns.OwnCall(fn, ...))
+end
+
+-- pcall(fn, ...) marked as UnbrokenGM's own: the hooks on the server requests (ns.WatchOtherAsks) leave it out
+local own = 0
+local function Unmark(...)
+  own = own - 1
+  return ...
+end
+function ns.OwnCall(fn, ...)
+  own = own + 1
+  return Unmark(pcall(fn, ...))
+end
+
+-- The server requests other addons and Blizzard's frames make are noted with the addon behind them, so a
+-- throttle message names who asked just before (Core/Asks.lua). A post-hook only: nothing is changed.
+local WATCHED = {
+  { nil, "GuildRoster" }, { "C_GuildInfo", "GuildRoster" },
+  { nil, "QueryGuildEventLog" }, { "C_GuildInfo", "QueryGuildEventLog" },
+  { nil, "NotifyInspect" }, { nil, "SetAchievementComparisonUnit" },
+}
+local watching = false
+function ns.WatchOtherAsks()
+  local hook = rawget(_G, "hooksecurefunc")
+  if watching or type(hook) ~= "function" then return end
+  watching = true
+  for _, entry in ipairs(WATCHED) do
+    local space, name = entry[1], entry[2]
+    local t = space and rawget(_G, space) or _G
+    if type(t) == "table" and type(rawget(t, name)) == "function" then
+      local function OnOther()
+        if own > 0 then return end
+        ns.asks = ns.asks or ns.Asks.New()
+        local stack = ns.Try(rawget(_G, "debugstack"))
+        ns.Asks.NoteOther(ns.asks, name, ns.Asks.Caller(stack), GetTime())
+      end
+      if space then
+        pcall(hook, t, name, function() ns.SafeCall(OnOther) end)
+      else
+        pcall(hook, name, function() ns.SafeCall(OnOther) end)
+      end
+    end
+  end
 end
 
 -- Notes a request the caller makes itself (where it needs pcall's own result)
@@ -142,18 +206,23 @@ end
 -- UI_ERROR_MESSAGE: the server's throttle message, reported to the error handler (BugGrabber shows it)
 -- when UnbrokenGM had asked for the same thing more than once just before (Core/Asks.lua). A message right
 -- after a single request of UnbrokenGM's is only remembered for /ugm sync (ns.lastThrottle): it may be
--- anyone's.
+-- anyone's. Every throttle message is kept for /ugm throttle, with what UnbrokenGM asked before it or that
+-- it asked nothing, and shows in the chat as it comes while /ugm sync is on.
 function ns.OnUiError(_, message)
-  if ns.AnySecret(message) or type(message) ~= "string" or not ns.asks then return end
+  if ns.AnySecret(message) or type(message) ~= "string" then return end
   local throttle = rawget(_G, "ERR_GENERIC_THROTTLE")
   if type(throttle) ~= "string" or message ~= throttle then return end
-  local text, fault = ns.Asks.Blame(ns.asks, GetTime(), message)
-  if not text then return end
-  ns.lastThrottle = text
+  ns.asks = ns.asks or ns.Asks.New()
+  local now = GetTime()
+  local text, fault = ns.Asks.Blame(ns.asks, now, message)
+  if text then ns.lastThrottle = text end
+  local kept = (text or ns.Asks.Nothing(ns.asks, now, message)) .. ns.Asks.Others(ns.asks, now)
+  ns.Asks.Remember(ns.asks, ns.Try(rawget(_G, "date"), "%H:%M:%S") or "--:--:--", kept, fault)
+  if ns.Sync and ns.Sync.debug then ns.Print("|cff8fb0ffsync|r too fast: " .. kept) end
   if not fault then return end
   local getHandler = rawget(_G, "geterrorhandler")
   local handler = getHandler and getHandler()
-  if handler then pcall(handler, text) end
+  if handler then pcall(handler, kept) end
 end
 
 -- Internal events: "ROSTER" (roster changed), "PROFS" (profession data changed), "CHAT" (new chat line),

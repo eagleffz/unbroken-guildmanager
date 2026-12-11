@@ -191,6 +191,18 @@ end
 local function Build(panel)
   local L = ns.L
   local view = { filter = {}, query = "", sort = "level", desc = true }
+
+  -- The sort the player chose last (settings.memberSort = { key, desc }), kept across sessions; level,
+  -- highest first, without one
+  function view:LoadSort()
+    local saved = ns.Settings().memberSort
+    if type(saved) == "table" and ns.Search.CanSort(saved.key) and not UNSORTED[saved.key] then
+      self.sort, self.desc = saved.key, saved.desc == true
+    else
+      self.sort, self.desc = "level", true
+    end
+  end
+  view:LoadSort()
   AddExtColumns() -- [plugin columns]
 
   -- toolbar ------------------------------------------------------------------------------------
@@ -360,6 +372,7 @@ local function Build(panel)
     if not UNSORTED[column.key] then
       button:SetScript("OnClick", function()
         if view.sort == column.key then view.desc = not view.desc else view.sort, view.desc = column.key, column.desc or false end
+        ns.Settings().memberSort = { key = view.sort, desc = view.desc }
         view:Refresh()
       end)
     end
@@ -750,9 +763,11 @@ local function Build(panel)
     for key, ext in pairs(EXT) do -- [plugin columns]
       if not view.hidden[key] then c[key]:SetText(ExtText(ext, m)) end
     end
-    c.note:SetText((m.note and m.note ~= "") and m.note or ("|cffff9a5a" .. L.NO_NOTE_CELL .. "|r"))
+    -- an empty note says so in orange, unless the options switched that off (settings.memberNoNote)
+    local empty = ns.Settings().memberNoNote == false and "" or ("|cffff9a5a" .. L.NO_NOTE_CELL .. "|r")
+    c.note:SetText((m.note and m.note ~= "") and m.note or empty)
     c.officerNote:SetText(not view.viewOfficer and ""
-      or (m.officerNote and m.officerNote ~= "") and m.officerNote or ("|cffff9a5a" .. L.NO_NOTE_CELL .. "|r"))
+      or (m.officerNote and m.officerNote ~= "") and m.officerNote or empty)
     c.myNote:SetText(m.myNote or "")
     for key, cell in pairs(c) do
       if key ~= "name" and key ~= "note" and key ~= "officerNote" and key ~= "myNote" then

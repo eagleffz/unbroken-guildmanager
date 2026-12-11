@@ -268,11 +268,19 @@ local function BuildGeneral(panel)
   end)
   panel.MarketPopup:SetPoint("TOPLEFT", panel.EventPost, "BOTTOMLEFT", 0, -4)
 
+  -- J opens Blizzard's own guild window, UnbrokenGM's tab on it brings UnbrokenGM back (UI/Main.lua; from
+  -- Guildy 1.30.0, its GitHub issue #6); the player's own guild key in place of J
+  panel.BlizzardWindow = Check(panel, ns.WithGuildKey(L.OPTIONS_BLIZZARD_WINDOW), function(self)
+    ns.Settings().blizzardWindow = self:GetChecked() and true or nil
+  end)
+  panel.BlizzardWindow:SetPoint("TOPLEFT", panel.MarketPopup, "BOTTOMLEFT", 0, -4)
+  W.Tooltip(panel.BlizzardWindow, ns.WithGuildKey(L.OPTIONS_BLIZZARD_WINDOW), ns.WithGuildKey(L.OPTIONS_BLIZZARD_WINDOW_TIP))
+
   local blizzard = W.Button(panel, L.OPEN_BLIZZARD, function()
     options:Hide()
     UI.ShowBlizzard()
   end, 170, { small = true })
-  blizzard:SetPoint("TOPLEFT", panel.MarketPopup, "BOTTOMLEFT", 4, -22)
+  blizzard:SetPoint("TOPLEFT", panel.BlizzardWindow, "BOTTOMLEFT", 4, -22)
 
   -- everything this window changes back to what UnbrokenGM ships (sharing is not a look: it stays)
   local reset = W.Button(panel, L.OPTIONS_RESET_ALL, function()
@@ -281,7 +289,8 @@ local function BuildGeneral(panel)
     settings.memberStyle, settings.fameTiles, settings.fameCards, settings.fameLayout = nil, nil, nil, nil
     settings.memberOrder, settings.memberWidths = nil, nil
     settings.memberColumns, settings.memberTwinks, settings.chatProfs, settings.tooltipAnchor = nil, nil, nil, nil
-    settings.overviewPhase, settings.bank, settings.bankOpen = nil, nil, nil
+    settings.memberNoNote, settings.memberSort = nil, nil
+    settings.overviewPhase, settings.bank, settings.bankOpen, settings.blizzardWindow = nil, nil, nil, nil
     settings.startTab, settings.leftTab, settings.awaySummary, settings.awayMode = nil, nil, nil, nil
     settings.ding60, settings.ding60Post = nil, nil -- ding60Post: the guild chat line of 1.9.4 and before
     UI.SetScale(nil)
@@ -313,6 +322,7 @@ local function BuildGeneral(panel)
     self.EventRemind:SetChecked(ns.Settings().eventRemind ~= false)
     self.EventPost:SetChecked(ns.Settings().eventPost ~= false)
     self.MarketPopup:SetChecked(ns.Settings().marketPopup ~= false or ns.Settings().orderPopup ~= false)
+    self.BlizzardWindow:SetChecked(ns.Settings().blizzardWindow == true)
   end
 end
 
@@ -437,13 +447,23 @@ local function BuildColumns(panel)
   local twinksTip = W.Text(panel, "GameFontDisableSmall", L.OPTIONS_TWINKS_TIP)
   twinksTip:SetPoint("TOPLEFT", panel.Twinks, "BOTTOMLEFT", 26, -2)
   twinksTip:SetPoint("RIGHT", -12, 0)
+  -- the orange "no note" in the note columns, or an empty cell (settings.memberNoNote, UI/TabMembers.lua)
+  panel.NoNoteMark = Check(panel, L.OPTIONS_NO_NOTE_MARK, function(self)
+    ns.Settings().memberNoNote = Off(self)
+    RefreshTab("members")
+  end)
+  panel.NoNoteMark:SetPoint("TOPLEFT", twinksTip, "BOTTOMLEFT", -26, -8)
+  local noNoteTip = W.Text(panel, "GameFontDisableSmall", L.OPTIONS_NO_NOTE_MARK_TIP)
+  noNoteTip:SetPoint("TOPLEFT", panel.NoNoteMark, "BOTTOMLEFT", 26, -2)
+  noNoteTip:SetPoint("RIGHT", -12, 0)
   local tip = W.Text(panel, "GameFontDisableSmall", L.OPTIONS_COLUMNS_TIP)
-  tip:SetPoint("TOPLEFT", twinksTip, "BOTTOMLEFT", -26, -14)
+  tip:SetPoint("TOPLEFT", noNoteTip, "BOTTOMLEFT", -26, -14)
   tip:SetPoint("RIGHT", -12, 0)
   tip:SetJustifyH("LEFT")
 
   function panel:Refresh()
     self.Twinks:SetChecked(ns.Settings().memberTwinks ~= false)
+    self.NoNoteMark:SetChecked(ns.Settings().memberNoNote ~= false)
   end
 end
 
@@ -528,7 +548,7 @@ local function BuildMembers(panel)
   local columns = ns.CreateFrame("Frame", nil, panel)
   columns:SetPoint("TOPLEFT", 0, 0)
   columns:SetPoint("RIGHT", 0, 0)
-  columns:SetHeight(96)
+  columns:SetHeight(140)
   BuildColumns(columns)
   local head = W.Text(panel, "GameFontNormal", L.OPTIONS_STYLE_HEAD)
   head:SetPoint("TOPLEFT", columns, "BOTTOMLEFT", 4, -4)
@@ -544,6 +564,7 @@ local function BuildMembers(panel)
   panel.Parts = { columns = columns, style = style, players = players }
   panel.Cards = style.Cards
   panel.Twinks = columns.Twinks
+  panel.NoNoteMark = columns.NoNoteMark
   panel.Players = players
 
   function panel:Refresh()
@@ -579,7 +600,7 @@ local function BuildBank(panel)
     ns.Settings().bankOpen = Off(self)
   end)
   panel.Open:SetPoint("TOPLEFT", 6, 0)
-  local openTip = W.Text(panel, "GameFontDisableSmall", L.OPTIONS_BANK_OPEN_TIP)
+  local openTip = W.Text(panel, "GameFontDisableSmall", ns.WithGuildKey(L.OPTIONS_BANK_OPEN_TIP))
   openTip:SetPoint("TOPLEFT", panel.Open, "BOTTOMLEFT", 26, -2)
   openTip:SetPoint("RIGHT", -12, 0)
 

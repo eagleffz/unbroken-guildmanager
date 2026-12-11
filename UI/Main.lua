@@ -175,6 +175,10 @@ UI.Host = Host
 -- Blizzard's window under UnbrokenGM's top left corner. Its size stays Blizzard's (814 x 426, always
 -- smaller than UnbrokenGM's minimum): it is one of Blizzard's managed panels, which lay out by width. By
 -- coordinates, never anchored to UnbrokenGM's frame (UnbrokenGM is its child).
+-- A few units below UnbrokenGM's top edge: Blizzard's close and minimize buttons stand 3 units above its
+-- window and, invisible at alpha 0, took clicks just above UnbrokenGM's title bar (GitHub issue #5,
+-- measured with /ugm holes 2026-12-07). UnbrokenGM is taller than Blizzard's window by far.
+UI.HOST_DROP = 8
 local function PlaceHost()
   local host = Host()
   if not (host and frame) or blizzardMode then return end
@@ -185,11 +189,61 @@ local function PlaceHost()
   if type(scale) == "number" and scale > 0 then left, top = left * scale, top * scale end
   placingHost = true
   host:ClearAllPoints()
-  host:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
+  host:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top - UI.HOST_DROP)
   placingHost = false
   if UI.Notes and UI.Notes.Follow then UI.Notes.Follow() end -- Blizzard's member panel beside UnbrokenGM
+  UI.ScheduleHostCheck()
 end
 UI.PlaceHost = PlaceHost
+
+-- An addon that moves windows (EnhanceQoL's Mover, GitHub issue #5, 2026-12-09) puts Blizzard's window
+-- back where the player once dragged it, after UnbrokenGM placed it. Under UnbrokenGM nothing shows; once UnbrokenGM
+-- is dragged elsewhere the invisible window swallows the clicks there. One frame after each placing
+-- UnbrokenGM looks (UI.Holes): what sticks out is placed once more, and what still sticks out after that
+-- takes no mouse until Blizzard's window shows itself or closes (UI.RestoreHostMouse).
+local hostCheckDue, hostRetried = false, false
+local mutedHost = {} -- frame -> true: mouse switched off by UnbrokenGM
+function UI.MuteHostHoles(found)
+  if InCombatLockdown() then return end
+  for _, hole in ipairs(found) do
+    local f = hole.frame
+    if f.IsMouseEnabled and f:IsMouseEnabled() and not (f.IsProtected and f:IsProtected()) then
+      f:EnableMouse(false)
+      mutedHost[f] = true
+    end
+  end
+end
+
+function UI.RestoreHostMouse()
+  if InCombatLockdown() then return end
+  for f in pairs(mutedHost) do
+    f:EnableMouse(true)
+    mutedHost[f] = nil
+  end
+end
+
+function UI.CheckHost()
+  hostCheckDue = false
+  if blizzardMode or not (frame and frame:IsVisible()) or not UI.Holes then return end
+  local found = UI.Holes()
+  if not found or #found == 0 then
+    hostRetried = false
+    return
+  end
+  if not hostRetried then
+    hostRetried = true
+    PlaceHost() -- checks again one frame later
+    return
+  end
+  hostRetried = false
+  UI.MuteHostHoles(found)
+end
+
+function UI.ScheduleHostCheck()
+  if hostCheckDue then return end
+  hostCheckDue = true
+  C_Timer.After(0, function() ns.SafeCall(UI.CheckHost) end)
+end
 
 local function SavePosition()
   local settings = ns.Settings()
@@ -1090,6 +1144,60 @@ local function Embed()
   PlaceHost()
 end
 
+-- /ugm holes: the parts of Blizzard's window that are invisible (its alpha 0) but still take the
+-- mouse outside UnbrokenGM's window, where they swallow clicks meant for the world (GitHub issue #5)
+function UI.Holes()
+  local host = Host()
+  if not (host and frame and frame:IsVisible()) then return nil end
+  local base = UIParent:GetEffectiveScale()
+  local function Rect(f)
+    local l, b, w, h = f:GetRect()
+    if not l then return nil end
+    local s = f:GetEffectiveScale() / base
+    return l * s, b * s, (l + w) * s, (b + h) * s
+  end
+  local gl, gb, gr, gt = Rect(frame)
+  if not gl then return nil end
+  local sw, sh = UIParent:GetWidth(), UIParent:GetHeight()
+  local found = {}
+  local function Walk(f)
+    for _, child in ipairs({ f:GetChildren() }) do
+      if child ~= frame and child:IsVisible() then
+        local l, b, r, t = Rect(child)
+        -- (parked off screen, such as Blizzard's member list: nothing to click there)
+        local onScreen = l and r > 0 and l < sw and t > 0 and b < sh
+        if onScreen and child:IsMouseEnabled() and (child:GetEffectiveAlpha() or 1) < 0.05 and r - l > 1 and t - b > 1
+          and (l < gl - 1 or b < gb - 1 or r > gr + 1 or t > gt + 1) then
+          found[#found + 1] = { frame = child, name = child:GetDebugName(), rect = { l, b, r, t } }
+        end
+        Walk(child)
+      end
+    end
+  end
+  local l, b, r, t = Rect(host)
+  if l and host:IsMouseEnabled() and (l < gl - 1 or b < gb - 1 or r > gr + 1 or t > gt + 1) then
+    found[#found + 1] = { frame = host, name = host:GetDebugName(), rect = { l, b, r, t } }
+  end
+  Walk(host)
+  return found, { gl, gb, gr, gt }, { l, b, r, t }
+end
+
+-- (in a window to copy from: the lines go to a bug report)
+function UI.PrintHoles()
+  local found, guildy, blizzard = UI.Holes()
+  if not found then ns.Print("holes: open Guildmanager's window first (" .. ns.GuildWindowKey() .. ")") return end
+  local function Box(r) return r[1] and ("left %d bottom %d right %d top %d"):format(r[1], r[2], r[3], r[4]) or "?" end
+  local host = Host()
+  local lines = {
+    ("Guildmanager %s, scale %.2f"):format(Box(guildy), frame:GetScale()),
+    ("Blizzard %s, scale %.2f, effective %.2f, UIParent %.2f, screen %d x %d"):format(Box(blizzard), host:GetScale(),
+      host:GetEffectiveScale(), UIParent:GetEffectiveScale(), UIParent:GetWidth(), UIParent:GetHeight()),
+  }
+  if #found == 0 then lines[#lines + 1] = "none: nothing invisible of Blizzard's window takes clicks outside Guildmanager" end
+  for _, hole in ipairs(found) do lines[#lines + 1] = ("%s  %s"):format(hole.name, Box(hole.rect)) end
+  UI.CopyLines(table.concat(lines, "\n"), "Guildmanager holes")
+end
+
 -- Fills UnbrokenGM's window when Blizzard's window shows: the tab or page of this session, the
 -- communities without a guild
 local function Open()
@@ -1132,6 +1240,12 @@ local function HookHost()
   hostHooked = true
   host:HookScript("OnShow", function()
     if blizzardMode then return end
+    -- Options, General: J opens Blizzard's own window; UnbrokenGM's window is not even built until its
+    -- UnbrokenGM tab is clicked (GitHub issue #6). Everything else, sharing included, works as always.
+    if ns.Settings().blizzardWindow then
+      UI.ShowBlizzard(nil, true)
+      return
+    end
     ns.Perf.Call("open", "window", ns.SafeCall, Open)
     -- battlegrounds and instances: the game hides the guild chat from addons (chat messaging lockdown,
     -- Core/Runtime.lua), Blizzard's own window still shows it, so it opens instead; its UnbrokenGM tab brings
@@ -1142,6 +1256,7 @@ local function HookHost()
     end
   end)
   host:HookScript("OnHide", function()
+    UI.RestoreHostMouse()
     -- next time UnbrokenGM again
     if blizzardMode then
       blizzardMode = nil
@@ -1154,7 +1269,9 @@ local function HookHost()
   hooksecurefunc(host, "SetPoint", function()
     if not placingHost and not blizzardMode and frame and host:IsShown() then C_Timer.After(0, PlaceHost) end
   end)
-  if host:IsShown() and not blizzardMode then ns.SafeCall(Open) end
+  if host:IsShown() and not blizzardMode then
+    if ns.Settings().blizzardWindow then UI.ShowBlizzard(nil, true) else ns.SafeCall(Open) end
+  end
 end
 
 local hostWatch = ns.CreateFrame("Frame")
@@ -1173,7 +1290,7 @@ function UI.Show()
     blizzardMode = nil
     Open()
   else
-    ns.Print(ns.L.OPEN_WITH_J)
+    ns.Print(ns.WithGuildKey(ns.L.OPEN_WITH_J))
   end
 end
 
@@ -1246,10 +1363,11 @@ end
 -- (Info tab, member menu, joining a community)
 function UI.ShowBlizzard(message, quiet) -- message: said instead of the general hint; quiet: nothing said
   local host = Host()
-  if not (host and host:IsShown() and frame) then return end
+  if not (host and host:IsShown()) then return end
   blizzardMode = true
-  frame:Hide()
+  if frame then frame:Hide() end
   if UI.Notes then ns.SafeCall(UI.Notes.Release) end -- Blizzard's member list, and with it its chat
+  UI.RestoreHostMouse()
   host:SetAlpha(1)
   HostForGamepad(false)
   if hostGeometry then

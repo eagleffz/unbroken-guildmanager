@@ -10,10 +10,11 @@ local Locale = {}
 ns.Locale = Locale
 
 -- every language Guildmanager can have, in the order they are listed and photographed (/ugm shots all)
-Locale.ORDER = { "enUS", "deDE", "frFR", "esES", "ruRU", "ptBR", "koKR" }
+Locale.ORDER = { "enUS", "deDE", "frFR", "esES", "ruRU", "ukUA", "ptBR", "koKR" }
 -- each in its own language, never translated: found again from any language
 Locale.NAMES = { enUS = "English", deDE = "Deutsch", frFR = "Français", esES = "Español", ruRU = "Русский",
-  ptBR = "Português (Brasil)", koKR = "한국어" }
+  ukUA = "Українська", ptBR = "Português (Brasil)", koKR = "한국어" }
+-- (no client runs in Ukrainian: ukUA is only ever a choice in the options)
 -- client locales that share another one's texts
 local SAME = { esMX = "esES", enGB = "enUS" }
 

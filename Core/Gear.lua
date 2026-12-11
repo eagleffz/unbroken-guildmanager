@@ -152,9 +152,56 @@ local function ReadBonuses(text)
   return #list > 0 and list or nil
 end
 
+-- The best items a member sends about themselves (rec.claim, wire c = {"group:itemID:n", ...}): the items of
+-- their own client's best per slot (Gear.NoteBest), in hist's form but without levels. Every client then
+-- asks the game for the levels and checks slot and required level like any other item, so all of them reach
+-- the same number as the member's own client; a made-up item counts at most like gear one says one wears.
+Gear.MAX_CLAIM = 40 -- items on the wire
+local function ClaimGroup(text)
+  local slot = tonumber(text)
+  if slot then return IsInt(slot) and slot >= 1 and slot <= 19 and slot ~= 16 and slot ~= 17 and slot or nil end
+  return (text == "ring" or text == "trinket" or text == "2h" or text == "mh" or text == "oh") and text or nil
+end
+
+-- The wire form of a best list: the items whose level the game gave, nil without any
+local function ClaimWire(hist)
+  local list = {}
+  for group, entries in pairs(type(hist) == "table" and hist or {}) do
+    if ClaimGroup(tostring(group)) and type(entries) == "table" then
+      for id, seen in pairs(entries) do
+        if IsId(id) and type(seen) == "table" and (seen.l == nil or type(seen.l) == "number") then
+          list[#list + 1] = ("%s:%d:%d"):format(tostring(group), id, math.min(2, math.max(1, seen.n or 1)))
+        end
+      end
+    end
+  end
+  table.sort(list)
+  for n = #list, Gear.MAX_CLAIM + 1, -1 do list[n] = nil end
+  return #list > 0 and list or nil
+end
+
+-- A best list from the wire, nil when nothing in it is usable; at most MAX_PENDING items per group
+local function ReadClaim(raw)
+  if type(raw) ~= "table" then return nil end
+  local claim, counts = {}, {}
+  for n = 1, math.min(#raw, Gear.MAX_CLAIM) do
+    local text = raw[n]
+    local g, id, copies
+    if type(text) == "string" then g, id, copies = text:match("^([%w]+):(%d+):(%d)$") end
+    local group = g and ClaimGroup(g)
+    id, copies = tonumber(id), tonumber(copies)
+    if group and IsId(id) and (copies == 1 or copies == 2) and (counts[group] or 0) < Gear.MAX_PENDING then
+      claim[group] = claim[group] or {}
+      if not claim[group][id] then counts[group] = (counts[group] or 0) + 1 end
+      claim[group][id] = { n = copies }
+    end
+  end
+  return next(claim) and claim or nil
+end
+
 -- A record from the guild (wire form) as stored, or nil; nil too without a single valid item (an empty
--- record would wipe good gear). u, t and b (unique IDs, stored stats, bonus IDs) are optional; a wrong
--- entry is dropped.
+-- record would wipe good gear). u, t and b (unique IDs, stored stats, bonus IDs) and c (best items) are
+-- optional; a wrong entry is dropped.
 function Gear.Validate(raw, now)
   if type(raw) ~= "table" or not IsId(raw.ts) or raw.ts > now + 300 then return nil end
   local rec = { ts = raw.ts, src = Gear.SOURCES[raw.src] and raw.src or "relay", items = {} }
@@ -191,11 +238,13 @@ function Gear.Validate(raw, now)
       if bonuses then item.b = bonuses end
     end
   end
+  rec.claim = ReadClaim(raw.c)
   return rec
 end
 
--- The wire form of a stored record
-function Gear.Wire(rec)
+-- The wire form of a stored record; claim: the best items to send with it (the own character's best per
+-- slot), else the ones the record carries
+function Gear.Wire(rec, claim)
   local slots, list, uniques, stats, bonuses = {}, {}, {}, {}, {}
   for slot in pairs(rec.items or {}) do slots[#slots + 1] = slot end
   table.sort(slots)
@@ -217,7 +266,8 @@ function Gear.Wire(rec)
     end
   end
   return { ts = rec.ts, src = rec.src, r = rec.race, x = rec.sex, i = list,
-    u = #uniques > 0 and uniques or nil, t = #stats > 0 and stats or nil, b = #bonuses > 0 and bonuses or nil }
+    u = #uniques > 0 and uniques or nil, t = #stats > 0 and stats or nil, b = #bonuses > 0 and bonuses or nil,
+    c = ClaimWire(claim or rec.claim) }
 end
 
 -- How much of its items a record carries beyond the six fields: bonus IDs, unique IDs, stored stats
@@ -236,10 +286,16 @@ end
 -- Newer wins; at the same time the member's own reading stays against an api or seen record, else the one
 -- that carries more of its items
 -- (bonus IDs, unique IDs, stored stats: an older UnbrokenGM's reading of the same gear lacks them), else the
--- member's own reading. A record without items is never taken. True when rec was taken.
+-- member's own reading. A record without items is never taken. True when rec was taken. A record without
+-- best items (an inspect, an older UnbrokenGM) takes over the ones of the record it replaces.
 function Gear.Merge(book, key, rec)
   if type(rec) ~= "table" or type(rec.items) ~= "table" or not next(rec.items) then return false end
   local have = book[key]
+  local function Take()
+    if rec.claim == nil and type(have) == "table" and type(have.claim) == "table" then rec.claim = have.claim end
+    book[key] = rec
+    return true
+  end
   if type(have) == "table" and type(have.ts) == "number" then
     if have.ts > rec.ts then return false end
     if have.ts == rec.ts then
@@ -250,8 +306,7 @@ function Gear.Merge(book, key, rec)
       if more < less or (more == less and (rec.src ~= "self" or have.src == "self")) then return false end
     end
   end
-  book[key] = rec
-  return true
+  return Take()
 end
 
 -- { [nameKey] = ts } of the records younger than MAX_AGE
@@ -275,12 +330,13 @@ function Gear.Prune(book, keep)
   return removed
 end
 
--- Average item level times ten over the listed slots with an item, nil without items
+-- Average item level times ten over the listed slots with an item that has a level, nil without any (an
+-- api record has l = 0 where the Battle.net API left the level out)
 function Gear.Average(rec)
   local sum, count = 0, 0
   for _, slot in ipairs(Gear.LIST_SLOTS) do
     local item = rec and rec.items and rec.items[slot]
-    if item then sum, count = sum + (item.l or 0), count + 1 end
+    if item and type(item.l) == "number" and item.l > 0 then sum, count = sum + item.l, count + 1 end
   end
   if count == 0 then return nil end
   return math.floor(sum / count * 10 + 0.5)
@@ -446,10 +502,10 @@ function Gear.BestEntries(items, check)
   return entries
 end
 
--- The item levels in group of both, highest first; each item as often as it was worn at once
-local function Levels(hist, extra, group)
+-- The item levels in group of all three, highest first; each item as often as it was worn at once
+local function Levels(hist, extra, claim, group)
   local best = {}
-  for _, book in ipairs({ hist or false, extra or false }) do
+  for _, book in ipairs({ hist or false, extra or false, claim or false }) do
     local entries = type(book) == "table" and book[group]
     for id, seen in pairs(type(entries) == "table" and entries or {}) do
       if type(seen) == "table" and type(seen.l) == "number" then
@@ -467,23 +523,24 @@ local function Levels(hist, extra, group)
   return list
 end
 
--- Average item level times ten of the best item in each slot over hist and extra (Gear.BestEntries of the
--- gear worn now), nil without any. Rings and trinkets: the two best. Weapons: a two-hander or main hand
+-- Average item level times ten of the best item in each slot over hist, extra (Gear.BestEntries of the
+-- gear worn now) and claim (the best items the member sent, rec.claim, levels from Gear.ResolveBest), nil
+-- without any. Rings and trinkets: the two best. Weapons: a two-hander or main hand
 -- and off hand, whichever gives the higher average.
-function Gear.BestAverage(hist, extra)
+function Gear.BestAverage(hist, extra, claim)
   local sum, count = 0, 0
   for _, slot in ipairs(SINGLE) do
-    local best = Levels(hist, extra, slot)[1]
+    local best = Levels(hist, extra, claim, slot)[1]
     if best then sum, count = sum + best, count + 1 end
   end
   for _, group in ipairs({ "ring", "trinket" }) do
-    local list = Levels(hist, extra, group)
+    local list = Levels(hist, extra, claim, group)
     for i = 1, math.min(2, #list) do sum, count = sum + list[i], count + 1 end
   end
   local options = {}
-  local two = Levels(hist, extra, "2h")[1]
+  local two = Levels(hist, extra, claim, "2h")[1]
   if two then options[#options + 1] = { two, 1 } end
-  local main, off = Levels(hist, extra, "mh")[1], Levels(hist, extra, "oh")[1]
+  local main, off = Levels(hist, extra, claim, "mh")[1], Levels(hist, extra, claim, "oh")[1]
   if main or off then options[#options + 1] = { (main or 0) + (off or 0), (main and 1 or 0) + (off and 1 or 0) } end
   local best
   for _, option in ipairs(options) do

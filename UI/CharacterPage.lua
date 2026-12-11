@@ -32,6 +32,8 @@ local NAME_GAP = 11     -- air between the gold frame's outer bottom edge and th
 local MODEL_ZOOM = 0.8
 local MODEL_SCENE = 596 -- the game's scene of a player in the shop and dressing room
 local MODEL_DRESS_AFTER = 0.5 -- s a donor's body needs before it takes the stored items (checked in game)
+local MODEL_ITEMS_WAIT = 2 -- s at most a dressed body stays unseen while the client loads its items
+local MODEL_ITEMS_STEP = 0.25 -- s between two looks at those items
 local MODEL_RETRY_AFTER = 0.5 -- s between looks for a donor while one is missing
 local GEAR_SHARE = 0.62 -- of the room right of the hero card, the rest is the column
 local GEAR_TOP = 32     -- the heading line (title, summary, column label) above the rows
@@ -78,7 +80,7 @@ local function RaceInfo(m)
     -- the client has not seen them: race and sex from their shared gear (Core/Gear.lua), without a name
     local guild = ns.GuildData()
     local rec = guild and type(guild.gear) == "table" and guild.gear[m.key] or nil
-    englishRace = type(rec) == "table" and ns.GameGear and ns.GameGear.RACE_FILES[rec.race] or nil
+    englishRace = type(rec) == "table" and ns.GameGear and ns.GameGear.RaceFile(rec.race) or nil
     if not englishRace or (rec.sex ~= 2 and rec.sex ~= 3) then return nil end
     localizedRace, sex = nil, rec.sex
   end
@@ -1302,6 +1304,36 @@ local function Build()
       and (body.race == nil or (body.race == route.race and body.sex == route.sex))
   end
 
+  -- Keeps scene unseen with "Loading" in the picture while a body takes its stored items: a body
+  -- shown before it is dressed stands in its underwear for a moment
+  local function Hide(scene)
+    scene:SetAlpha(0)
+    scene:Show()
+    hero.Portrait:Hide()
+    hero.WaitHint:SetText(L.MODEL_LOADING)
+    hero.WaitHint:Show()
+  end
+
+  -- Dresses actor in member m's stored items and shows it once the client has them, after
+  -- MODEL_ITEMS_WAIT seconds at the latest; ok() false: a newer member or body took over, nothing happens
+  local function Reveal(actor, m, route, ok)
+    ns.SafeCall(ns.GameGear.DressStored, actor, m)
+    local waited = 0
+    local function Done()
+      if not ok() then return end
+      if waited > 0 then ns.SafeCall(ns.GameGear.DressStored, actor, m) end -- the items that came late
+      page.modelBody = { key = m.key, race = route.race, sex = route.sex }
+      ShowModel(true)
+    end
+    local function Look()
+      if not ok() then return end
+      if waited >= MODEL_ITEMS_WAIT or ns.GameGear.StoredLoading(m) == 0 then return Done() end
+      waited = waited + MODEL_ITEMS_STEP
+      C_Timer.After(MODEL_ITEMS_STEP, Look)
+    end
+    Look()
+  end
+
   -- Shows member m (routes in Game/Gear.lua). Loaded again only when GameGear.ModelKey changes: the
   -- member, the route or their gear.
   function page:RenderModel(m)
@@ -1321,17 +1353,14 @@ local function Build()
       Borrow(body, m.key)
       self.modelFor = m.key
       body.scene:ApplyView()
+      local function Current() return page.modelDress == token and page.borrowed == body end
       local function Dress()
-        if page.modelDress ~= token or page.borrowed ~= body then return end
-        ns.SafeCall(ns.GameGear.DressStored, body.actor, m)
-        page.modelBody = { key = m.key, race = route.race, sex = route.sex }
-        ShowModel(true)
+        if Current() then Reveal(body.actor, m, route, Current) end
       end
-      if body.ready then return Dress() end
-      -- a body built a moment ago: unseen until dressed
+      -- unseen until dressed: a body built a moment ago, and items the client is still loading
       model:Hide()
-      body.scene:SetAlpha(0)
-      body.scene:Show()
+      Hide(body.scene)
+      if body.ready then return Dress() end
       C_Timer.After(MODEL_DRESS_AFTER, Dress)
       return
     end
@@ -1346,8 +1375,8 @@ local function Build()
       self.modelFor = m.key
     end
     pcall(model.TransitionToModelSceneID, model, MODEL_SCENE, 1, 1, true)
-    local actor = ns.Try(model.GetPlayerActor, model)
-    model.actor = type(actor) == "table" and actor or nil
+    local actor = ns.GameGear.PlayerActor(model, route) -- the actor sized for the body shown
+    model.actor = actor
     local camera = type(model.GetActiveCamera) == "function" and ns.Try(model.GetActiveCamera, model)
     local distance = type(camera) == "table" and ns.Try(camera.GetZoomDistance, camera)
     model.distance = type(distance) == "number" and not ns.IsSecret(distance) and distance or nil
@@ -1362,16 +1391,12 @@ local function Build()
       ShowModel(true)
       return
     end
-    -- the donor's body takes the stored items a moment later; until then a hidden model stays unseen
-    if not model:IsShown() then
-      model:SetAlpha(0)
-      model:Show()
-    end
+    -- the donor's body takes the stored items a moment later; until then the model stays unseen, also
+    -- when it showed the member before (the donor's body is in its underwear)
+    Hide(model)
+    local function Current() return page.modelDress == token end
     C_Timer.After(MODEL_DRESS_AFTER, function()
-      if page.modelDress ~= token then return end
-      ns.SafeCall(ns.GameGear.DressStored, actor, m)
-      page.modelBody = { key = m.key, race = route.race, sex = route.sex }
-      ShowModel(true)
+      if Current() then Reveal(actor, m, route, Current) end
     end)
   end
 
@@ -1385,7 +1410,7 @@ local function Build()
     local guild = ns.GuildData()
     local rec = guild and type(guild.gear) == "table" and guild.gear[m.key]
     local info = RaceInfo(m)
-    local raceFile = info and info.file or (type(rec) == "table" and ns.GameGear.RACE_FILES[rec.race]) or nil
+    local raceFile = info and info.file or (type(rec) == "table" and ns.GameGear.RaceFile(rec.race)) or nil
     local w, h = area:GetWidth() or 0, area:GetHeight() or 0
     local key = ("%s:%s:%s:%s"):format(tostring(raceFile), tostring(m.classFile), w, h)
     if key == self.bgKey then return end

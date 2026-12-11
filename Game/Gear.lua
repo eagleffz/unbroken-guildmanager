@@ -87,8 +87,9 @@ end
 
 local bestWaiting = {} -- nameKey -> true: an item of that member's best is still loading
 
--- Works out BEST for the member anew: the items kept for good plus the gear the guild knows they wear now.
--- Fires STATS when it changed.
+-- Works out BEST for the member anew: the items kept for good, the gear the guild knows they wear now and
+-- the best items they sent about themselves (rec.claim; asked of the game only once the warm-up is done,
+-- which loads them paced). Fires STATS when it changed.
 function GameGear.RefreshBest(key)
   local guild = ns.GuildData()
   local member = guild and type(key) == "string" and guild.members[key]
@@ -97,11 +98,13 @@ function GameGear.RefreshBest(key)
   local hist = type(guild.gearBest) == "table" and guild.gearBest[key] or nil
   if hist then G.ResolveBest(hist, BestCheck(key, true)) end
   local worn = type(guild.gear) == "table" and guild.gear[key]
+  local claim = type(worn) == "table" and type(worn.claim) == "table" and worn.claim or nil
+  if claim then G.ResolveBest(claim, BestCheck(key, GameGear.WarmDone and GameGear.WarmDone() or false)) end
   local extra = G.BestEntries(type(worn) == "table" and worn.items, BestCheck(key, false))
-  local waiting = G.BestPending(hist) or G.BestPending(extra)
+  local waiting = G.BestPending(hist) or G.BestPending(extra) or G.BestPending(claim)
   bestWaiting[key] = waiting or nil
   -- no gear to check and none loading: the item level the record claims counts nowhere (0)
-  local best = G.BestAverage(hist, extra) or (not waiting and 0 or nil)
+  local best = G.BestAverage(hist, extra, claim) or (not waiting and 0 or nil)
   if ns.Stats.SetBest(rec, best, ns.Now(), ns.GameStats.Date) then ns.Fire("STATS", key) end
 end
 
@@ -685,6 +688,44 @@ function GameGear.LoadModel(actor, route)
   return ok and result ~= false
 end
 
+-- The player actor of scene for the body route shows. The game's scene has an actor per race and sex
+-- (tag "dwarf-male", "nightelf-female", ...), each sized and placed for that body, and GetPlayerActor
+-- without arguments picks the viewer's (Blizzard_SharedXML/ModelSceneMixin.lua): a tall race in a dwarf
+-- viewer's actor stood too big for the frame, only its legs in sight. So it is asked with the race and
+-- sex of the body shown; the own character keeps the game's pick, and so does a unit whose race or sex
+-- the game keeps secret. The scene's other actors are emptied: the actor of the member shown before
+-- keeps its body through a scene transition, and stood beside the new one. nil when the scene hands out
+-- no actor.
+function GameGear.PlayerActor(scene, route)
+  local raceFile, sex
+  if route.kind == "unit" then
+    local _, file = ns.Try(rawget(_G, "UnitRace"), route.unit)
+    local unitSex = ns.Try(rawget(_G, "UnitSex"), route.unit)
+    if not ns.AnySecret(file, unitSex) then raceFile, sex = file, unitSex end
+  elseif route.kind ~= "player" then
+    raceFile, sex = GameGear.RaceFile(route.race), route.sex
+  end
+  local actor
+  if type(raceFile) == "string" and (sex == 2 or sex == 3) then
+    raceFile = GameGear.ActorRace(scene, raceFile, sex)
+    actor = ns.Try(scene.GetPlayerActor, scene, nil, nil, raceFile, sex)
+  else
+    actor = ns.Try(scene.GetPlayerActor, scene)
+  end
+  if type(actor) ~= "table" then return nil end
+  local ok, iter, state, first = pcall(scene.EnumerateActiveActors, scene)
+  if ok and type(iter) == "function" then
+    pcall(function()
+      for other in iter, state, first do
+        if other ~= actor and type(other) == "table" and type(other.ClearModel) == "function" then
+          pcall(other.ClearModel, other)
+        end
+      end
+    end)
+  end
+  return actor
+end
+
 -- The picture behind the model ---------------------------------------------------------------------
 -- Blizzard's dressing room art, in this order: a race atlas, the classic four race tiles
 -- ("Interface\DressUpFrame\DressUpBackground-<race>1..4": 256x256, 64x256, 256x128, 64x128 over 320x384),
@@ -692,6 +733,34 @@ end
 GameGear.RACE_FILES = { [1] = "Human", [2] = "Orc", [3] = "Dwarf", [4] = "NightElf", [5] = "Scourge", [6] = "Tauren",
   [7] = "Gnome", [8] = "Troll", [10] = "BloodElf", [11] = "Draenei" }
 GameGear.TILES = "Interface\\DressUpFrame\\DressUpBackground-"
+
+-- The race file of raceID: the list above, else the client's (Forever's own races, like the Skyborne
+-- elves, are not in the list; C_CreatureInfo.GetRaceInfo knows them). nil when neither knows it.
+function GameGear.RaceFile(race)
+  if type(race) ~= "number" then return nil end
+  local known = GameGear.RACE_FILES[race]
+  if known then return known end
+  local creature = rawget(_G, "C_CreatureInfo")
+  local info = creature and ns.Try(rawget(creature, "GetRaceInfo"), race)
+  local file = type(info) == "table" and info.clientFileString
+  return type(file) == "string" and file ~= "" and file or nil
+end
+
+-- Races whose body the scene may have no actor for, and the race whose actor fits them: the Skyborne
+-- stand as tall as blood elves (the game's ModelFrameMixin gives both the same camera values)
+GameGear.STAND_IN = { Skyborne = "BloodElf" }
+
+-- The race whose actor of scene a body of raceFile and sex stands in: raceFile itself when the scene
+-- has an actor tagged for it (or cannot say), else its stand-in. Without either, GetPlayerActor falls
+-- back to the viewer's actor, and a dwarf saw a Skyborne as a giant.
+function GameGear.ActorRace(scene, raceFile, sex)
+  local stand = GameGear.STAND_IN[raceFile]
+  if not stand or type(scene.GetActorByTag) ~= "function" then return raceFile end
+  local lower, gender = raceFile:lower(), sex == 2 and "male" or "female"
+  local own = ns.Try(scene.GetActorByTag, scene, lower .. "-" .. gender) or ns.Try(scene.GetActorByTag, scene, lower)
+  if type(own) == "table" then return raceFile end
+  return stand
+end
 
 -- The atlas info of name when the client has that atlas
 function GameGear.Atlas(name)
@@ -724,6 +793,21 @@ function GameGear.ModelBackground(raceFile, classFile, probe)
     if info then return { source = "class atlas", name = name, info = info } end
   end
   return nil
+end
+
+-- How many of member m's stored items the client is still loading: a body dressed in them shows bare
+-- skin where they go until they arrive. 0 when nothing is stored or the client cannot say.
+function GameGear.StoredLoading(m)
+  local rec = Record(m)
+  if not (rec and type(rec.items) == "table") then return 0 end
+  local loading = 0
+  for slot = 1, 19 do
+    local item = rec.items[slot]
+    if item and IsItemId(item.id) and not GameGear.IsGone(item.id) and IsCached(item.id) == false then
+      loading = loading + 1
+    end
+  end
+  return loading
 end
 
 -- Undresses actor and dresses it in member m's stored items
@@ -1073,6 +1157,15 @@ local function WarmList()
         list[#list + 1] = item
       end
     end
+    -- the best items members sent about themselves (Core/Gear.lua, rec.claim)
+    for _, entries in pairs(type(rec) == "table" and type(rec.claim) == "table" and rec.claim or {}) do
+      for id, entry in pairs(type(entries) == "table" and entries or {}) do
+        if IsItemId(id) and type(entry) == "table" and entry.l == nil and not seen[id] then
+          seen[id] = true
+          list[#list + 1] = id
+        end
+      end
+    end
   end
   return list
 end
@@ -1122,6 +1215,9 @@ local function WarmBody()
 end
 
 function WarmStep() ns.Perf.Call("warm-up:", "step", WarmBody) end
+
+-- Whether the warm-up after login is done (until then the game is not asked for items one by one)
+function GameGear.WarmDone() return warm == false end
 
 -- Starts the warm-up (again, once a run is done)
 function GameGear.WarmUp()

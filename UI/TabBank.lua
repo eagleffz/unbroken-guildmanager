@@ -619,8 +619,7 @@ local function Build(panel)
     local bank = self.bank
     if not bank then return end
     local date = rawget(_G, "date") or os.date
-    local rows = B.Ledger(bank, self.filter)
-    local text = B.Export(rows, {
+    local opts = {
       heads = { L.BANK_COL_WHEN, L.BANK_COL_WHO, L.BANK_COL_ACTION, L.BANK_COL_ITEM, L.BANK_COL_COUNT,
         L.BANK_GOLD, L.BANK_COL_TAB },
       when = function(ts) return date("%Y-%m-%d %H:%M", ts) end,
@@ -634,8 +633,35 @@ local function Build(panel)
         local name = ns.Try(info, e.i or e.id)
         return type(name) == "string" and name or nil
       end,
+    }
+    -- what the ledger lists, else the days typed in the copy window (from 0:00 on the first to the end
+    -- of the last); its filters stay
+    local function Export(since, before)
+      local filter = {}
+      for k, v in pairs(self.filter) do filter[k] = v end
+      if since then filter.since, filter.before = since, before end
+      local rows = B.Ledger(bank, filter)
+      return B.Export(rows, opts), L.BANK_EXPORT_TITLE:format(#rows), rows
+    end
+    local text, title, rows = Export()
+    local oldest = rows[#rows] and rows[#rows].e.ts or self.filter.since or ns.Now()
+    local function Midnight(y, m, d)
+      local clock = rawget(_G, "time") or os.time
+      return clock({ year = y, month = m, day = d, hour = 0 })
+    end
+    UI.CopyLines(text, title, L.BANK_EXPORT_HINT, {
+      from = date("%Y-%m-%d", oldest),
+      to = date("%Y-%m-%d", ns.Now()),
+      apply = function(fromText, toText)
+        local y1, m1, d1 = B.ParseDay(fromText)
+        local y2, m2, d2 = B.ParseDay(toText)
+        if not (y1 and y2) then return nil end
+        local since, before = Midnight(y1, m1, d1), Midnight(y2, m2, d2 + 1)
+        if before <= since then since, before = Midnight(y2, m2, d2), Midnight(y1, m1, d1 + 1) end
+        local newText, newTitle = Export(since, before)
+        return newText, newTitle
+      end,
     })
-    UI.CopyLines(text, L.BANK_EXPORT_TITLE:format(#rows), L.BANK_EXPORT_HINT)
   end
   -- what it lists, in its title row: the kind, the bank tab (a button each, or a menu where the ledger
   -- is too narrow for them) and one member only

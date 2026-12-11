@@ -2,7 +2,9 @@
 -- ("Ihr macht das zu schnell", ERR_GENERIC_THROTTLE) can be laid at UnbrokenGM's door when UnbrokenGM had just asked
 -- for something. The server names no sender, so without UnbrokenGM's own note nobody would know who caused it.
 -- Laid at its door only when UnbrokenGM asked for the same thing more than once just before (Asks.Blame).
--- Reported to the error handler (BugGrabber, BugSack) by Core/Init.lua.
+-- Reported to the error handler (BugGrabber, BugSack) by Core/Init.lua. Every throttle message is kept
+-- with what UnbrokenGM asked before it, also when it asked nothing: /ugm throttle lists them, and while
+-- /ugm sync is on each one shows in the chat as it comes.
 local _, ns = ...
 
 local Asks = {}
@@ -12,9 +14,52 @@ Asks.GAP = 2            -- seconds a request may lie before the message to be bl
 Asks.WINDOW = 10        -- seconds of requests the report also lists
 Asks.REPORT_GAP = 60    -- seconds between two reports
 Asks.KEEP = 20          -- requests remembered
+Asks.HISTORY = 10       -- throttle messages /ugm throttle lists
 
 function Asks.New()
-  return { list = {}, reported = -math.huge }
+  return { list = {}, reported = -math.huge, throttles = {}, count = 0, others = {} }
+end
+
+-- The addon behind a request, from the call stack of a hook on it (debugstack): the first addon folder
+-- that is not UnbrokenGM's, else Blizzard's own code folder (FrameXML, SharedXML), else "?"
+function Asks.Caller(stack)
+  if type(stack) ~= "string" then return "?" end
+  for line in stack:gmatch("[^\n]+") do
+    local addon = line:match("AddOns[/\\]([^/\\]+)[/\\]")
+    if addon and addon ~= "UnbrokenGuildmanager" then return addon end
+    if not addon then
+      local folder = line:match("Interface[/\\](%a+)[/\\]")
+      if folder then return folder end
+    end
+  end
+  return "?"
+end
+
+-- Notes a request someone else made (a hook on it, Core/Runtime.lua). One call seen through two names
+-- of the same function (GuildRoster and C_GuildInfo.GuildRoster) counts once.
+function Asks.NoteOther(log, name, by, at)
+  local list = log.others
+  local last = list[#list]
+  if last and last.name == name and last.by == by and last.at == at then return end
+  list[#list + 1] = { name = name, by = by, at = at }
+  while #list > Asks.KEEP do table.remove(list, 1) end
+end
+
+-- The others' requests in the WINDOW seconds before `at`, for a throttle message's text: "" when none
+function Asks.Others(log, at)
+  local counts, order = {}, {}
+  for _, ask in ipairs(log.others) do
+    if ask.at <= at and at - ask.at <= Asks.WINDOW then
+      local key = ask.name .. " by " .. ask.by
+      if not counts[key] then order[#order + 1] = key end
+      counts[key] = (counts[key] or 0) + 1
+    end
+  end
+  if #order == 0 then return "" end
+  for n, key in ipairs(order) do
+    if counts[key] > 1 then order[n] = key .. " x" .. counts[key] end
+  end
+  return "; others in the last " .. Asks.WINDOW .. " s: " .. table.concat(order, ", ")
 end
 
 function Asks.Note(log, name, at)
@@ -51,4 +96,34 @@ function Asks.Blame(log, at, message)
   if not repeated or at - log.reported < Asks.REPORT_GAP then return text, false end
   log.reported = at
   return text, true
+end
+
+-- The text for a throttle message at `at` after which Blame found nothing of UnbrokenGM's: what UnbrokenGM asked
+-- last, when that was within WINDOW seconds (so a request just outside the GAP still shows)
+function Asks.Nothing(log, at, message)
+  local text = ('UnbrokenGM: the server said "%s", UnbrokenGM asked nothing in the %d s before'):format(tostring(message), Asks.GAP)
+  local last = log.list[#log.list]
+  if last and at >= last.at and at - last.at <= Asks.WINDOW then
+    text = text .. (" (last: %s %.1f s before)"):format(last.name, at - last.at)
+  end
+  return text
+end
+
+-- Keeps a throttle message for /ugm throttle: clock is the time of day it came, fault whether it was
+-- reported as UnbrokenGM's. The last HISTORY are kept, all are counted.
+function Asks.Remember(log, clock, text, fault)
+  local list = log.throttles
+  list[#list + 1] = { clock = clock, text = text, fault = fault and true or false }
+  while #list > Asks.HISTORY do table.remove(list, 1) end
+  log.count = log.count + 1
+end
+
+-- Lines for /ugm throttle
+function Asks.Lines(log)
+  if log.count == 0 then return { 'throttle: no "too fast" from the server since login' } end
+  local lines = { ('throttle: %d "too fast" since login, the last %d:'):format(log.count, #log.throttles) }
+  for _, entry in ipairs(log.throttles) do
+    lines[#lines + 1] = entry.clock .. " " .. entry.text .. (entry.fault and " [reported as UnbrokenGM's fault]" or "")
+  end
+  return lines
 end

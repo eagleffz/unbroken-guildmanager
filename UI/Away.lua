@@ -33,7 +33,7 @@ local function OpenMember(name)
   if not m then return end
   local shown = UI.IsShown()
   UI.ShowMember(m)
-  if not shown then ns.Print(ns.L.AWAY_PRESS_J_MEMBER:format(W.ClassName(m.name, m.classFile))) end
+  if not shown then ns.Print(ns.WithGuildKey(ns.L.AWAY_PRESS_J_MEMBER):format(W.ClassName(m.name, m.classFile))) end
 end
 
 -- One line of a list: a mark (Info & Log's) or an item icon, the name, what happened, how long ago.
@@ -96,6 +96,8 @@ local function ListBox(parent, title, hint, empty)
   end
   box.Empty = W.Text(box, "GameFontDisableSmall", empty)
   box.Empty:SetPoint("TOPLEFT", PAD, -42)
+  box.Empty:SetPoint("RIGHT", -PAD, 0) -- a long line wraps inside the box instead of running past it
+  box.Empty:SetJustifyH("LEFT")
   box.Rows, box.Heads = {}, {}
   box.More = W.Text(box, "GameFontDisableSmall")
   -- entries: { e, ... } and { head = text } for a heading between them
@@ -247,7 +249,7 @@ local function Build()
     win:Hide()
     local shown = UI.IsShown()
     UI.SelectTabLater("info")
-    if not shown then ns.Print(L.AWAY_PRESS_J_LOG) end
+    if not shown then ns.Print(ns.WithGuildKey(L.AWAY_PRESS_J_LOG)) end
   end, 160)
   win.Log:SetPoint("RIGHT", win.Close, "LEFT", -8, 0)
   win.Test = W.Text(body, "GameFontDisableSmall")

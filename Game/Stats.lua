@@ -374,7 +374,7 @@ function GameStats.TryUnit(unit)
   QuietBlizzard()
   -- SetAchievementComparisonUnit returns nothing: only a failing call counts
   ns.NoteAsk("SetAchievementComparisonUnit")
-  if not pcall(set, unit) then
+  if not ns.OwnCall(set, unit) then
     WakeBlizzard()
     pending = nil
     MarkProbe(nil)
@@ -545,7 +545,7 @@ function GameStats.StartInspect(request, values)
   lateGear = nil -- a new inspect replaces the kept equipment
   inspecting = job
   ns.NoteAsk("NotifyInspect")
-  if not pcall(notify, unit) then
+  if not ns.OwnCall(notify, unit) then
     inspecting = nil
     job.why, job.failed = "inspect failed", true
     return job
@@ -625,7 +625,7 @@ function GameStats.OnInspectReady(guid)
       if n == REINSPECT_AT and notify and not InCombatLockdown() and not BlizzardBusy() then
         Log(("%s: %d of %d items, inspecting once more"):format(job.request.name, links, ids))
         ns.NoteAsk("NotifyInspect")
-        pcall(notify, unit)
+        ns.OwnCall(notify, unit)
       end
     else
       job.why = "member no longer in a unit"

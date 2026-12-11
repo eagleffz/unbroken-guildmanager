@@ -128,9 +128,11 @@ end
 
 -- Text of many lines to copy (the bank ledger as a table, UI/TabBank.lua): a larger window in the middle
 -- of the screen, all of it selected. Ctrl+C copies, Escape or the button closes it. hint: the line under
--- the title (default: how to copy)
+-- the title (default: how to copy). range (optional): a row "From ... to ..." over the text, with
+-- range.from and range.to typed in at first; its button calls range.apply(from, to), which returns the new
+-- text and title, or nil when the days are no days (the hint then says how to type them).
 local copyArea
-function UI.CopyLines(text, title, hint)
+function UI.CopyLines(text, title, hint, range)
   local L = ns.L
   if not copyArea then
     copyArea = ns.Pad.Popup(W.Box(UIParent, 0.06, 0.95))
@@ -145,8 +147,43 @@ function UI.CopyLines(text, title, hint)
     copyArea.Hint:SetPoint("TOPLEFT", copyArea.Title, "BOTTOMLEFT", 0, -6)
     copyArea.Hint:SetPoint("RIGHT", -14, 0)
     copyArea.Hint:SetJustifyH("LEFT")
+    -- the days to copy: From [ ] to [ ] [Show]
+    local row = ns.CreateFrame("Frame", nil, copyArea)
+    copyArea.Range = row
+    row:SetPoint("TOPLEFT", copyArea.Hint, "BOTTOMLEFT", 0, -8)
+    row:SetPoint("RIGHT", -14, 0)
+    row:SetHeight(22)
+    row.FromLabel = W.Text(row, "GameFontNormalSmall", L.COPY_RANGE_FROM)
+    row.FromLabel:SetPoint("LEFT", 0, 0)
+    row.From = W.EditBox(row, 96)
+    row.From:SetPoint("LEFT", row.FromLabel, "RIGHT", 8, 0)
+    row.ToLabel = W.Text(row, "GameFontNormalSmall", L.COPY_RANGE_TO)
+    row.ToLabel:SetPoint("LEFT", row.From, "RIGHT", 10, 0)
+    row.To = W.EditBox(row, 96)
+    row.To:SetPoint("LEFT", row.ToLabel, "RIGHT", 8, 0)
+    local function Apply()
+      local r = copyArea.range
+      if not r then return end
+      row.From:ClearFocus()
+      row.To:ClearFocus()
+      local newText, newTitle = r.apply(row.From:GetText(), row.To:GetText())
+      if not newText then
+        copyArea.Hint:SetText(L.COPY_RANGE_BAD)
+        return
+      end
+      copyArea.text = newText
+      copyArea.Title:SetText(newTitle or "")
+      copyArea.Hint:SetText(copyArea.hint or L.COPY_LINES_HINT)
+      local edit = copyArea.Area.EditBox
+      edit:SetText(newText)
+      edit:SetFocus()
+      edit:HighlightText()
+    end
+    row.Apply = W.Button(row, L.COPY_RANGE_APPLY, Apply, 80, { small = true })
+    row.Apply:SetPoint("LEFT", row.To, "RIGHT", 10, 0)
+    row.From:SetScript("OnEnterPressed", Apply)
+    row.To:SetScript("OnEnterPressed", Apply)
     copyArea.Area = W.InputArea(copyArea)
-    copyArea.Area:SetPoint("TOPLEFT", copyArea.Hint, "BOTTOMLEFT", 0, -10)
     copyArea.Area:SetPoint("BOTTOMRIGHT", -34, 44)
     local edit = copyArea.Area.EditBox
     edit:SetWidth(570)
@@ -167,7 +204,17 @@ function UI.CopyLines(text, title, hint)
   end
   copyArea.text = text
   copyArea.Title:SetText(title or "")
+  copyArea.hint = hint
   copyArea.Hint:SetText(hint or L.COPY_LINES_HINT)
+  copyArea.range = range
+  copyArea.Range:SetShown(range ~= nil)
+  if range then
+    copyArea.Range.From:SetText(range.from or "")
+    copyArea.Range.To:SetText(range.to or "")
+  end
+  copyArea.Area:ClearAllPoints()
+  copyArea.Area:SetPoint("TOPLEFT", range and copyArea.Range or copyArea.Hint, "BOTTOMLEFT", 0, -10)
+  copyArea.Area:SetPoint("BOTTOMRIGHT", -34, 44)
   copyArea:ClearAllPoints()
   copyArea:SetPoint("CENTER", UIParent, "CENTER", 0, 40)
   copyArea:Show()

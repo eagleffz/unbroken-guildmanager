@@ -20,8 +20,10 @@
 --   (Core/Cooldowns.lua): a character's profession cooldowns as read in the game. Own ones are sent only
 --   with settings.share, others are relayed like the rest.
 --   SUM also carries g = {nameKey = ts}, GEAR {m = name, g = {ts, src, r, x, i = {"slot:id:e:s:l:q", ...},
---   u = {"slot:uniqueID", ...}, t = {"slot:AGILITY=13,...", ...}, b = {"slot:bonusID,bonusID", ...}}}
---   (u, t and b optional; older clients ignore them)
+--   u = {"slot:uniqueID", ...}, t = {"slot:AGILITY=13,...", ...}, b = {"slot:bonusID,bonusID", ...},
+--   c = {"group:itemID:n", ...}}} (u, t, b and c optional; older clients ignore them). c (since 1.29.1 of
+--   Guildy): the member's own best item per slot, sent by them and relayed with the record; each client
+--   checks it with the game (Core/Gear.lua, rec.claim)
 --   (Core/Gear.lua): a member's gear item by item, own or read nearby, records younger than 60 days.
 --   Own gear only with settings.share; older UnbrokenGM versions have no handler for GEAR and drop it.
 --   SUM also carries k = {nameKey = ts}, GEAR also k = {ts, src, p = {p1, p2, p3}} (Core/Talents.lua): a
@@ -640,7 +642,9 @@ local function SendGear(key, still)
   if not rec and not tal and not cs then return end
   local member, m = guild.members[key], ns.Roster.Find(key)
   local name = (member and member.name) or (m and ns.Names.Normalize(m.fullName)) or key
-  Send("GEAR", { m = name, g = rec and ns.Gear.Wire(rec) or nil, k = tal and ns.Talents.Wire(tal) or nil,
+  -- the own character's best item per slot rides along, so every client reaches the same item level
+  local claim = IsOwnKey(key) and type(guild.gearBest) == "table" and guild.gearBest[key] or nil
+  Send("GEAR", { m = name, g = rec and ns.Gear.Wire(rec, claim) or nil, k = tal and ns.Talents.Wire(tal) or nil,
     v = cs and ns.CharStats.Wire(cs) or nil },
     { still = still, sent = function(at)
       if rec then Saw(seenGear, key, rec.ts, at) end
