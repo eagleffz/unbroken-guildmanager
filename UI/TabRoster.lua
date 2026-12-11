@@ -194,6 +194,18 @@ local function Build(panel)
     view.sel = nil
     view:Refresh()
   end
+  -- one from the list of externals (RP.ExternalList) into the plan with its role and class; bench: onto it
+  local function PutExternal(ext, bench)
+    if not view.id then ns.Print(L.ROS_PICK_PLAN) return end
+    Change(function(w)
+      local slot = not bench and (view.sel or RP.FreeSlot(w)) or nil
+      if not bench and not slot then ns.Print(L.ROS_FULL) return end
+      RP.Place(w, ext.n, slot, ext.r)
+      if ext.c and not RP.ClassOf(w, ext.n) then RP.SetClass(w, ext.n, ext.c) end
+    end)
+    view.sel = nil
+    view:Refresh()
+  end
 
   -- the class of a player from outside the guild: a menu of the classes (and "unknown"); done(classFile)
   local function ClassMenu(anchor, name, current, done)
@@ -383,6 +395,7 @@ local function Build(panel)
             RP.Place(w, name, slot, role)
             RP.SetClass(w, name, classFile)
           end)
+          RP.SaveExternal(name, classFile, role)
           view.sel = nil
           view.Search:SetText("")
           view:Refresh()
@@ -405,8 +418,16 @@ local function Build(panel)
     row.Where = W.Text(row, "GameFontDisableSmall")
     row.Where:SetPoint("RIGHT", -4, 0)
     row:SetScript("OnMouseUp", function(self, button)
-      local m = self.m
+      local m, ext = self.m, self.ext
+      if ext and button == "RightButton" then
+        -- one from the list of externals: onto the bench, or out of the list
+        W.OpenMenu(self, { { text = NameText(ext.n, ext.c), isTitle = true },
+          { text = L.ROS_TO_BENCH, onClick = function() PutExternal(ext, true) end },
+          { text = "|cffff5a4a" .. L.ROS_EXT_FORGET .. "|r", onClick = function() RP.ForgetExternal(ext.n) end } }, 180)
+        return
+      end
       if not view.id then ns.Print(L.ROS_PICK_PLAN) return end
+      if ext then PutExternal(ext, IsShiftKeyDown()) return end
       if button == "RightButton" or IsShiftKeyDown() then
         Change(function(w) RP.Place(w, m.name, nil) end)
       else
@@ -415,15 +436,15 @@ local function Build(panel)
     end)
     row:SetScript("OnEnter", function(self)
       GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-      GameTooltip:SetText(W.ClassName(self.m.name, self.m.classFile))
-      GameTooltip:AddLine(L.ROS_POOL_TIP, 0.8, 0.8, 0.8, true)
+      GameTooltip:SetText(self.ext and NameText(self.ext.n, self.ext.c) or W.ClassName(self.m.name, self.m.classFile))
+      GameTooltip:AddLine(self.ext and L.ROS_EXT_LIST_TIP or L.ROS_POOL_TIP, 0.8, 0.8, 0.8, true)
       GameTooltip:Show()
     end)
     row:SetScript("OnLeave", function() GameTooltip:Hide() end)
   end, function(row, item)
-    row.m = item.m
+    row.m, row.ext = item.m, item.ext
     row.Hl:SetShown(item.index % 2 == 0)
-    row.Name:SetText(RG.RoleIcon(item.role) .. " " .. NameText(item.m.name) .. "  |cff8f8268" .. (item.m.level or "") .. "|r")
+    row.Name:SetText(RG.RoleIcon(item.role) .. " " .. NameText(item.m.name, item.ext and item.ext.c) .. "  |cff8f8268" .. (item.m.level or "") .. "|r")
     row.Where:SetText(item.where or "")
   end)
   view.Pool:Place(6, -90, -6, 8)
@@ -1063,8 +1084,18 @@ local function Build(panel)
             or where == "bench" and ("|cffffd100" .. L.ROS_ON_BENCH .. "|r") or nil }
       end
     end
+    -- the list of players from outside the guild (officers), whatever the filters above, by the search
+    for _, e in ipairs(RP.ExternalList()) do
+      if not ns.Roster.Find(e.n) and (query == "" or ns.Names.Lower(e.n):find(query, 1, true)) then
+        local where, at = RP.Locate(w, e.n)
+        items[#items + 1] = { m = { name = e.n, classFile = e.c }, ext = e, role = e.r or "dps", placed = where ~= nil,
+          where = where == "slot" and ("|cff40e040" .. L.ROS_IN_GROUP:format(math.floor((at - 1) / 5) + 1) .. "|r")
+            or where == "bench" and ("|cffffd100" .. L.ROS_ON_BENCH .. "|r") or nil }
+      end
+    end
     table.sort(items, function(a, b)
       if a.placed ~= b.placed then return not a.placed end
+      if (a.ext and true or false) ~= (b.ext and true or false) then return not a.ext end
       if a.role ~= b.role then return (ROLE_ORDER[a.role] or 9) < (ROLE_ORDER[b.role] or 9) end
       if (a.m.classFile or "") ~= (b.m.classFile or "") then return (a.m.classFile or "") < (b.m.classFile or "") end
       return a.m.name < b.m.name

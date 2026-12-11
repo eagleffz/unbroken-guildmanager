@@ -108,11 +108,6 @@ tab (`UI/TabAttunes.lua`); the dungeon of an event stored with the event and sha
 `UI/TabProfile.lua`); `Locales/DKP.lua`, `UnbrokenGuildmanager.toc`. Release notes of the tagged version
 only (`.github/workflows/release.yml`), `.gitattributes`, README, DEPLOY.md.
 
-## 2026-12-11 · version 1.58.0
-
-Unbroken Guildmanager's own: an officer note per raid line-up (`Game/RosterPlan.lua` RP.Note/RP.SetNote,
-kept in guild.rosterNotes and shared on the officer channel only; the note box in `UI/TabRoster.lua`).
-
 ## 2026-12-11 · version 1.57.0
 
 Unbroken Guildmanager's own: the raid archive. New files `Game/RaidLog.lua` (a raid's kills, wipes, drops,
@@ -120,3 +115,14 @@ loot lines and who came and left, recorded while a raid runs and shared with the
 `UI/RaidArchive.lua` (the archive in the raid planner: time line, what happened, loot, history and loot per
 player); changed `UI/TabRoster.lua` (the archive in the list, line-ups put into the archive),
 `Locales/DKP.lua`, `UnbrokenGuildmanager.toc`.
+
+## 2026-12-11 · version 1.58.0
+
+Unbroken Guildmanager's own: an officer note per raid line-up (`Game/RosterPlan.lua` RP.Note/RP.SetNote,
+kept in guild.rosterNotes and shared on the officer channel only; the note box in `UI/TabRoster.lua`).
+
+## 2026-12-11 · version 1.58.1–1.59.0
+
+Unbroken Guildmanager's own: the raid planner's bench beside the groups, the groups in two rows of up to four,
+an archive button, and the officers' list of players from outside the guild (`Game/RosterPlan.lua`
+guild.rosterExternals, shared on the officer channel; `UI/TabRoster.lua`).

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.59.0 (2026-12-11)
+
+- Raidplaner: Liste der Externen. Wer über „+ Extern hinzufügen“ eingetragen wird, landet mit Rolle und Klasse in einer Offiziersliste und steht danach in der Mitgliederspalte rechts unter den Gildenmitgliedern zur Auswahl (grau mit „extern“, die Suche filtert mit). Klick setzt ihn in den markierten oder ersten freien Platz, Shift-Klick auf die Bank, Rechtsklick: Bank oder aus der Liste entfernen.
+- Die Liste teilen sich alle Offiziere über den Offizierskanal, wie die Entwürfe.
+- Nur /reload nötig.
+
 ## 1.58.3 (2026-12-11)
 
 - Raidplaner: Neuer Knopf „Archivieren“ oben neben „Löschen“ (Offiziere). Er legt das gewählte Line-up ins Archiv; bei einem archivierten Line-up heißt er „Zurückholen“. Rechtsklick in der Liste geht weiterhin.

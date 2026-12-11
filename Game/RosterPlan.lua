@@ -6,6 +6,8 @@
 --   ROSN { n = { [id] = Note } }  officer notes of line-ups (drafts and published ones; the digest has them as dn)
 -- Note = { t = text (nil: none), ts, by }: guild.rosterNotes[plan id], apart from the plan, so a published
 -- raid group (seen by the whole guild) never carries it.
+--   ROSX { x = { [name key] = External } }  the list of players from outside the guild to pick from
+--   (digest: dx); External = { n, c = classFile, r = role, ts, by, del }: guild.rosterExternals
 -- Plan = { id, name, ts, by, size (10, 20, 40), raid (an id of the raid list, Game/RaidGroups.lua, or nil),
 --   x = { { "Name", classFile } } (the class of players from outside the guild, set by hand),
 --   s = { { slot 1..size, "Name", role }, ... }, b = { "Name", ... } }
@@ -238,13 +240,6 @@ function RP.Note(id)
   return note.t, note.by, note.ts
 end
 
-local lastDigest = 0
-local function SendDigest(force)
-  if not force and GetTime() - lastDigest < 20 then return end
-  lastDigest = GetTime()
-  Send("ROSD", { d = Digest(), dn = NoteDigest() })
-end
-
 -- Sets the note of a line-up (nil or "": none). Returns true when it changed.
 function RP.SetNote(id, text)
   local notes = Notes()
@@ -257,6 +252,71 @@ function RP.SetNote(id, text)
   ns.Fire("ROSTERPLAN")
   Send("ROSN", { n = { [id] = note } })
   return true
+end
+
+-- the officers' list of players from outside the guild, to pick from in the planner ------------------
+-- guild.rosterExternals[name key] = { n = "Name", c = classFile, r = role, ts, by, del = true (removed) }
+local function Externals()
+  local guild = ns.GuildData()
+  if not guild then return nil end
+  if type(guild.rosterExternals) ~= "table" then guild.rosterExternals = {} end
+  return guild.rosterExternals
+end
+local function ValidExternal(raw)
+  if type(raw) ~= "table" or not IsInt(raw.ts) then return nil end
+  local n, by = Text(raw.n), Text(raw.by, 60)
+  if not n or not by then return nil end
+  local c = type(raw.c) == "string" and raw.c:match("^%u+$") and #raw.c <= 12 and raw.c or nil
+  return { n = n, c = c, r = ROLE_OK[raw.r] and raw.r or nil, ts = raw.ts, by = by, del = raw.del and true or nil }
+end
+local function ExternalDigest()
+  local d = {}
+  for key, e in pairs(Externals() or {}) do
+    if type(e) == "table" and IsInt(e.ts) then d[key] = e.ts end
+  end
+  return d
+end
+
+-- The list (officers only): { { n, c, r }, ... } by name
+function RP.ExternalList()
+  local list = {}
+  if not ns.GameDKP.CanEdit() then return list end
+  for _, e in pairs(Externals() or {}) do
+    if type(e) == "table" and not e.del and e.n then list[#list + 1] = e end
+  end
+  table.sort(list, function(a, b) return a.n:lower() < b.n:lower() end)
+  return list
+end
+
+local function PutExternal(name, raw)
+  local all = Externals()
+  local key = name and ns.Names.Key(name)
+  if not all or not key or not ns.GameDKP.CanEdit() then return false end
+  local old = all[key]
+  raw.ts = math.max(ns.Now(), (type(old) == "table" and tonumber(old.ts) or 0) + 1)
+  raw.by = ns.PlayerName()
+  local e = ValidExternal(raw)
+  if not e then return false end
+  all[key] = e
+  ns.Fire("ROSTERPLAN")
+  Send("ROSX", { x = { [key] = e } })
+  return true
+end
+-- Into the list (or changed there): name, class (nil: unknown), role
+function RP.SaveExternal(name, classFile, role)
+  local e = (Externals() or {})[name and ns.Names.Key(name) or ""]
+  if type(e) == "table" and not e.del and e.n == name and e.c == classFile and e.r == role then return false end
+  return PutExternal(name, { n = name, c = classFile, r = role })
+end
+function RP.ForgetExternal(name)
+  return PutExternal(name, { n = name, del = true })
+end
+
+local lastDigest = 0
+local function SendDigest(force)
+  if not force and GetTime() - lastDigest < 20 then return end
+  lastDigest = GetTime()
+  Send("ROSD", { d = Digest(), dn = NoteDigest(), dx = ExternalDigest() })
 end
 
 local function Stamp(old)
@@ -354,6 +414,49 @@ local function FromOfficer(sender)
   return not ns.Names.Same(sender, ns.PlayerName()) and ns.GameDKP.CanEdit() and ns.Roster.IsOfficer(sender)
 end
 
+-- keyed stores (notes, externals): { [key] = { ts, by, ... } }, the newer ts wins
+local function Behind(mine, theirs)
+  if type(theirs) ~= "table" then return false end
+  mine = mine or {}
+  for key, ts in pairs(theirs) do
+    local have = mine[key]
+    if tonumber(ts) and tonumber(ts) > ((type(have) == "table" and tonumber(have.ts)) or 0) then return true end
+  end
+  return false
+end
+local function SendNewer(mine, theirs, prefix, kind, field)
+  theirs = type(theirs) == "table" and theirs or {}
+  local batch, count = {}, 0
+  for key, e in pairs(mine or {}) do
+    if type(e) == "table" and IsInt(e.ts) and e.ts > (tonumber(theirs[key]) or 0) and (seen[prefix .. key] or 0) < e.ts then
+      seen[prefix .. key] = e.ts
+      batch[key], count = e, count + 1
+      if count == 5 then
+        Send(kind, { [field] = batch })
+        batch, count = {}, 0
+      end
+    end
+  end
+  if count > 0 then Send(kind, { [field] = batch }) end
+end
+local function Take(mine, got, prefix, valid)
+  if not mine or type(got) ~= "table" then return end
+  local taken = false
+  for id, raw in pairs(got) do
+    local key = Text(id, 60)
+    local e = key and valid(raw)
+    if e and ns.Roster.IsOfficer(e.by) then
+      seen[prefix .. key] = math.max(seen[prefix .. key] or 0, e.ts)
+      local have = mine[key]
+      if not (type(have) == "table" and IsInt(have.ts) and have.ts >= e.ts) then
+        mine[key] = e
+        taken = true
+      end
+    end
+  end
+  if taken then ns.Fire("ROSTERPLAN") end
+end
+
 function GROUP.ROSD(d, sender)
   if not FromOfficer(sender) or type(d.d) ~= "table" then return end
   local plans = Plans()
@@ -363,11 +466,7 @@ function GROUP.ROSD(d, sender)
     local have = plans[id]
     if tonumber(ts) and tonumber(ts) > ((type(have) == "table" and have.ts) or 0) then behind = true end
   end
-  local notes = Notes() or {}
-  for id, ts in pairs(type(d.dn) == "table" and d.dn or {}) do
-    local have = notes[id]
-    if tonumber(ts) and tonumber(ts) > ((type(have) == "table" and have.ts) or 0) then behind = true end
-  end
+  if Behind(Notes(), d.dn) or Behind(Externals(), d.dx) then behind = true end
   if behind then C_Timer.After(math.random(2, 6), function() SendDigest() end) end
   C_Timer.After(1 + math.random() * 4, function()
     local batch = {}
@@ -382,41 +481,18 @@ function GROUP.ROSD(d, sender)
       end
     end
     if #batch > 0 then Send("ROSP", { p = batch }) end
-    -- the notes the other is behind on
-    local theirs = type(d.dn) == "table" and d.dn or {}
-    local notes, count = {}, 0
-    for id, note in pairs(Notes() or {}) do
-      if type(note) == "table" and IsInt(note.ts) and note.ts > (tonumber(theirs[id]) or 0) and (seen["n:" .. id] or 0) < note.ts then
-        seen["n:" .. id] = note.ts
-        notes[id], count = note, count + 1
-        if count == 5 then
-          Send("ROSN", { n = notes })
-          notes, count = {}, 0
-        end
-      end
-    end
-    if count > 0 then Send("ROSN", { n = notes }) end
+    -- the notes and the externals the other is behind on
+    SendNewer(Notes(), d.dn, "n:", "ROSN", "n")
+    SendNewer(Externals(), d.dx, "x:", "ROSX", "x")
   end)
 end
 
 function GROUP.ROSN(d, sender)
-  if not FromOfficer(sender) or type(d.n) ~= "table" then return end
-  local notes = Notes()
-  if not notes then return end
-  local taken = false
-  for id, raw in pairs(d.n) do
-    local key = Text(id, 60)
-    local note = key and ValidNote(raw)
-    if note and ns.Roster.IsOfficer(note.by) then
-      seen["n:" .. key] = math.max(seen["n:" .. key] or 0, note.ts)
-      local have = notes[key]
-      if not (type(have) == "table" and IsInt(have.ts) and have.ts >= note.ts) then
-        notes[key] = note
-        taken = true
-      end
-    end
-  end
-  if taken then ns.Fire("ROSTERPLAN") end
+  if FromOfficer(sender) then Take(Notes(), d.n, "n:", ValidNote) end
+end
+
+function GROUP.ROSX(d, sender)
+  if FromOfficer(sender) then Take(Externals(), d.x, "x:", ValidExternal) end
 end
 
 function GROUP.ROSP(d, sender)
