@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.57.0 (2026-12-11)
+
+- Raid-Archiv im Raidplaner: Jeder Raid, der im Addon gestartet wird (Raidplaner „Raid starten“ oder DKP-Tab), wird vom Client des Lootmasters aufgezeichnet: Kills und Wipes mit Dauer, Drops ab Blau (Boss oder Trash), wer welches Item bekommen hat und wie (DKP, 0 DKP/SR/LC, entzaubert, beim Lootmaster, ohne Addon gelootet, nicht vergeben), DKP-Buchungen und wer im Raid dazukam oder ging.
+- Links in der Liste steht unter den Line-ups jetzt „Archiv“. Ein Klick auf einen Raid zeigt oben Datum, Dauer, Kills/Wipes, Items und Teilnehmer, darunter einen Zeitstrahl (Kills grün, Wipes rot, Loot lila, mit Tooltips), den Verlauf, die Lootliste und wer dabei war. Offiziere können den Raid umbenennen und löschen (die DKP-Einträge bleiben), CSV-Export wie beim DKP-Tab.
+- Ein Klick auf „Archiv“ öffnet die History: alle Raids, filterbar nach Raid und Zeitraum (4 Wochen, 3 Monate, alle), daneben „Loot pro Spieler“ (Items und Raids, Tooltip mit den einzelnen Items).
+- Der laufende Raid erscheint live im Archiv (beim Lootmaster sofort, bei den anderen nach jedem Boss). Am Ende geht der Raid an die ganze Gilde; ältere Raids holen sich neue Clients über den normalen Abgleich. Es bleiben die letzten 100 Raids.
+- Line-ups lassen sich per Rechtsklick ins Archiv legen (Offiziere); sie verschwinden dann aus der Liste oben und stehen unter „Archiv“, Rechtsklick holt sie zurück.
+- Neue Dateien in der TOC: nach dem Update das Spiel neu starten, /reload reicht nicht.
+
 ## 1.56.2 (2026-12-11)
 
 - Aufgeräumt (am Addon im Spiel ändert sich nichts): NOTICE.md nachgetragen (1.52.1 bis 1.56.2), README mit Events, Keys & Weeklys, Call to arms, Marktplatz, Reserven und Loot Council, `.gitattributes` hält alle Textdateien bei LF, Release-Workflow auf `actions/checkout@v5`, DEPLOY.md erklärt den Release-Text.

@@ -107,3 +107,11 @@ tab (`UI/TabAttunes.lua`); the dungeon of an event stored with the event and sha
 (`Game/CallToArms.lua`, `UI/CallToArms.lua`); a chat reminder for a missing weekly (`Game/Weekly.lua`,
 `UI/TabProfile.lua`); `Locales/DKP.lua`, `UnbrokenGuildmanager.toc`. Release notes of the tagged version
 only (`.github/workflows/release.yml`), `.gitattributes`, README, DEPLOY.md.
+
+## 2026-12-11 · version 1.57.0
+
+Unbroken Guildmanager's own: the raid archive. New files `Game/RaidLog.lua` (a raid's kills, wipes, drops,
+loot lines and who came and left, recorded while a raid runs and shared with the guild) and
+`UI/RaidArchive.lua` (the archive in the raid planner: time line, what happened, loot, history and loot per
+player); changed `UI/TabRoster.lua` (the archive in the list, line-ups put into the archive),
+`Locales/DKP.lua`, `UnbrokenGuildmanager.toc`.

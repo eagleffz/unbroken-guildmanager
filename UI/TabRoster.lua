@@ -1,4 +1,4 @@
--- The raid planner (Game/RosterPlan.lua): drafts of raid line-ups (officers only) and the published raids
+-- The raid planner (Game/RosterPlan.lua): drafts of raid line-ups (officers only), the published raids and the archive (UI/RaidArchive.lua)
 -- (raid groups, Game/RaidGroups.lua: the whole guild sees them, read-only for everyone but the officers).
 --   left:   drafts and published raids (new, copy, delete), below them the bench of the picked one
 --   top:    date, DKP pool, publish (a draft), CSV
@@ -226,9 +226,14 @@ local function Build(panel)
     row.Name:SetWordWrap(false)
     row.Count = W.Text(row, "GameFontDisableSmall")
     row.Count:SetPoint("RIGHT", -4, 0)
-    row:SetScript("OnMouseUp", function(self)
-      if not self.plan.id then return end
-      view.id, view.sel = self.plan.id, nil
+    row:SetScript("OnMouseUp", function(self, button)
+      local p = self.plan
+      -- the archive (UI/RaidArchive.lua): its heading the history, a raid that ran, a line-up put away
+      if p.archive then UI.RaidArchive.Show(view, "*") return end
+      if p.log then UI.RaidArchive.Show(view, p.log.id) return end
+      if not p.id then return end
+      if button == "RightButton" then UI.RaidArchive.PlanMenu(self, p) return end
+      view.id, view.sel, view.log = p.id, nil, nil
       view:Refresh()
     end)
     row:SetScript("OnEnter", function(self)
@@ -243,14 +248,21 @@ local function Build(panel)
     row:SetScript("OnLeave", function() GameTooltip:Hide() end)
   end, function(row, plan)
     row.plan = plan
+    if plan.log then
+      row.Hl:SetShown(view.log == plan.log.id)
+      local text, count = UI.RaidArchive.RowText(plan)
+      row.Name:SetText(text)
+      row.Count:SetText(count)
+      return
+    end
     if plan.head then
       -- a heading: the drafts, the published raids
-      row.Hl:Hide()
+      row.Hl:SetShown(plan.archive == true and view.log == "*")
       row.Name:SetText("|cffffd100" .. plan.head .. "|r")
       row.Count:SetText("")
       return
     end
-    row.Hl:SetShown(plan.id == view.id)
+    row.Hl:SetShown(plan.id == view.id and not view.log)
     local mine = false
     for _, e in ipairs(plan.s) do
       if ns.Names.Same(e[2], ns.PlayerName()) then mine = true end
@@ -409,6 +421,7 @@ local function Build(panel)
   mid:SetPoint("TOPLEFT", left, "TOPRIGHT", GAP, 0)
   mid:SetPoint("BOTTOMRIGHT", right, "BOTTOMLEFT", -GAP, 0)
   view.Mid, view.Right, view.Body = mid, right, body
+  UI.RaidArchive.Attach(view, left)
 
   -- above the groups: the date, the DKP pool, publish (a draft), CSV ---------------------------------
   -- two rows: date, pool, publish, CSV; below them the loot (type and its settings)
@@ -821,7 +834,8 @@ local function Build(panel)
       RP.pick = nil
     end
     if self.id and not RP.Get(self.id) then self.id, self.sel = nil, nil end
-    if not self.id and plans[1] then self.id = plans[1].id end
+    local shown = UI.RaidArchive.Visible(plans)
+    if not self.id and shown[1] then self.id = shown[1].id end
     local plan = self.id and RP.Get(self.id)
     self.size = plan and plan.size or RP.SLOTS
     if self.sel and self.sel > self.size then self.sel = nil end
@@ -831,7 +845,7 @@ local function Build(panel)
     Layout()
     -- the list: the drafts, then the published raids, each under a heading
     local items, lastKind = {}, nil
-    for _, p in ipairs(plans) do
+    for _, p in ipairs(shown) do
       local kind = p.published and "pub" or "draft"
       if kind ~= lastKind then
         items[#items + 1] = { head = p.published and L.ROS_HEAD_PUBLISHED or L.ROS_HEAD_DRAFTS, s = {}, b = {} }
@@ -839,10 +853,13 @@ local function Build(panel)
       end
       items[#items + 1] = p
     end
+    -- (no line-up: room for the hint above the archive)
+    if #shown == 0 then for _ = 1, 3 do items[#items + 1] = { head = "", s = {}, b = {} } end end
+    UI.RaidArchive.ListItems(items, plans)
     for i, p in ipairs(items) do p.index = i end
     self.Plans:SetItems(items)
     self.PlansEmpty:SetText(can and L.ROS_NO_PLANS or L.ROS_NO_PUBLISHED)
-    self.PlansEmpty:SetShown(#plans == 0)
+    self.PlansEmpty:SetShown(#shown == 0)
     if not self.Name:HasFocus() then self.Name:SetText(plan and plan.name or "") end
     for _, control in ipairs({ self.Name, self.Size, self.Target, self.Copy, self.Delete, self.Invite, self.Arrange,
       self.When, self.PoolButton }) do
@@ -963,6 +980,7 @@ local function Build(panel)
     end)
     for i, item in ipairs(items) do item.index = i end
     self.Pool:SetItems(items)
+    UI.RaidArchive.Refresh()
   end
 
   function view:OnShow() self:Refresh() end
@@ -970,6 +988,7 @@ local function Build(panel)
   ns.On("ROSTER", function() view:Refresh() end)
   ns.On("DKP_RAID", function() view:Refresh() end) -- (Refresh does nothing while the tab is hidden)
   ns.On("DKP", function() view:Refresh() end) -- (the published raids: raid groups)
+  ns.On("RAIDLOG", function() view:Refresh() end) -- (the archive in the list)
   return view
 end
 
