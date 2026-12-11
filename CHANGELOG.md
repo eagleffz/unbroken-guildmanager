@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.58.2 (2026-12-11)
+
+- Raidplaner: Die Gruppen stehen jetzt in zwei Reihen mit bis zu vier Spalten und werden von oben nach unten, dann von links nach rechts gefüllt (1 3 5 7 / 2 4 6 8). Jede Gruppe ist ein Viertel breit, die Bank steht direkt rechts neben der letzten Spalte.
+- Nur /reload nötig.
+
 ## 1.58.1 (2026-12-11)
 
 - Raidplaner: Die Bank steht jetzt als eigener Kasten rechts neben den Gruppen statt unten in der linken Spalte. Die Liste der Line-ups links hat dadurch die ganze Höhe.

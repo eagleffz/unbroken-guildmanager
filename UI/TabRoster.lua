@@ -841,7 +841,8 @@ local function Build(panel)
   end)
   W.Tooltip(view.Note, L.ROS_NOTE, L.ROS_NOTE_TIP)
 
-  -- two columns of groups (as many as the size has), as large as the room above the buffs allows
+  -- the groups (as many as the size has) in two rows of up to four, filled top to bottom, then left to
+  -- right (1 3 5 7 / 2 4 6 8), each a quarter of the width; the bench right of the last column
   local function Layout()
     local width, height = mid:GetWidth(), mid:GetHeight()
     if not width or width < 50 or not height or height < 50 then return end
@@ -853,15 +854,16 @@ local function Build(panel)
       cell:SetWidth(cellW - 6)
     end
     local groups = math.floor((view.size or RP.SLOTS) / 5)
-    local rows = math.ceil(groups / 2)
+    local rows = math.min(2, groups)
+    local cols = math.ceil(groups / 2)
     local room = height - BUFF_H - GAP - STRIP_H - (view.can and (NOTE_H + GAP) or 0)
     -- the bench to the right of the groups, as high as they are
     local BENCH_W = math.max(150, math.min(200, width * 0.18))
-    local boxW = (width - BENCH_W - 2 * GAP) / 2
+    local boxW = (width - BENCH_W - 4 * GAP) / 4
     local boxH = math.min(30 + 5 * 25, (room - (rows - 1) * GAP) / rows)
     local slotH = math.max(14, math.min(24, (boxH - 30) / 5))
     for g, box in ipairs(view.Groups) do
-      local col, row = (g - 1) % 2, math.floor((g - 1) / 2)
+      local col, row = math.floor((g - 1) / 2), (g - 1) % 2
       box:ClearAllPoints()
       box:SetPoint("TOPLEFT", col * (boxW + GAP), -STRIP_H - row * (boxH + GAP))
       box:SetSize(boxW, boxH)
@@ -875,7 +877,7 @@ local function Build(panel)
     -- at least as high as the groups, and room for the whole bench (15) where there is space for it
     local bench = view.BenchBox
     bench:ClearAllPoints()
-    bench:SetPoint("TOPLEFT", 2 * (boxW + GAP), -STRIP_H)
+    bench:SetPoint("TOPLEFT", cols * (boxW + GAP), -STRIP_H)
     bench:SetSize(BENCH_W, math.max(60, math.min(room, math.max(rows * boxH + (rows - 1) * GAP, 30 + RP.BENCH * 18))))
   end
   mid:SetScript("OnSizeChanged", Layout)
