@@ -273,17 +273,20 @@ local function Build(panel)
     row.Name:SetText("  " .. (mine and STAR or "") .. plan.name .. (plan.when and Gray("  " .. plan.when) or ""))
     row.Count:SetText(#plan.s .. "/" .. (plan.size or RP.SLOTS))
   end)
-  view.Plans:Place(6, -28, -6, 230)
+  view.Plans:Place(6, -28, -6, 8)
   view.PlansEmpty = W.Text(left, "GameFontDisableSmall", L.ROS_NO_PLANS)
   view.PlansEmpty:SetPoint("TOPLEFT", 12, -32)
   view.PlansEmpty:SetPoint("RIGHT", -10, 0)
   view.PlansEmpty:SetWordWrap(true)
 
-  view.BenchTitle = W.Text(left, "GameFontNormal", L.ROS_BENCH)
-  view.BenchTitle:SetPoint("BOTTOMLEFT", 10, 210)
-  local benchHolder = ns.CreateFrame("Frame", nil, left)
-  benchHolder:SetPoint("TOPLEFT", view.BenchTitle, "BOTTOMLEFT", -4, -6)
-  benchHolder:SetPoint("BOTTOMRIGHT", left, "BOTTOMRIGHT", -6, 8)
+  -- the bench: a box to the right of the groups (placed by Layout below, in the middle part)
+  local benchBox = W.Box(left)
+  view.BenchBox = benchBox
+  view.BenchTitle = W.Text(benchBox, "GameFontNormalSmall", L.ROS_BENCH)
+  view.BenchTitle:SetPoint("TOPLEFT", 8, -6)
+  local benchHolder = ns.CreateFrame("Frame", nil, benchBox)
+  benchHolder:SetPoint("TOPLEFT", 4, -22)
+  benchHolder:SetPoint("BOTTOMRIGHT", -4, 6)
   view.Bench = W.ScrollList(benchHolder, 18, function(row)
     row:EnableMouse(true)
     row.Name = W.Text(row, "GameFontHighlightSmall")
@@ -307,9 +310,10 @@ local function Build(panel)
     row.Name:SetText(ns.RaidGroups.RoleIcon(RoleOf(name)) .. " " .. NameText(name, RG.ExternalClass(view.x, name)))
   end)
   view.Bench:Place(0, 0, 0, 0)
-  view.BenchHint = W.Text(left, "GameFontDisableSmall", L.ROS_BENCH_HINT)
-  view.BenchHint:SetPoint("TOPLEFT", view.BenchTitle, "BOTTOMLEFT", 2, -8)
-  view.BenchHint:SetPoint("RIGHT", -10, 0)
+  view.BenchHint = W.Text(benchBox, "GameFontDisableSmall", L.ROS_BENCH_HINT)
+  view.BenchHint:SetPoint("TOPLEFT", view.BenchTitle, "BOTTOMLEFT", 0, -8)
+  view.BenchHint:SetPoint("RIGHT", -8, 0)
+  view.BenchHint:SetJustifyH("LEFT")
   view.BenchHint:SetWordWrap(true)
 
   -- right: the members ---------------------------------------------------------------------------------
@@ -421,6 +425,7 @@ local function Build(panel)
   mid:SetPoint("TOPLEFT", left, "TOPRIGHT", GAP, 0)
   mid:SetPoint("BOTTOMRIGHT", right, "BOTTOMLEFT", -GAP, 0)
   view.Mid, view.Right, view.Body = mid, right, body
+  view.BenchBox:SetParent(mid)
   UI.RaidArchive.Attach(view, left)
 
   -- above the groups: the date, the DKP pool, publish (a draft), CSV ---------------------------------
@@ -850,7 +855,9 @@ local function Build(panel)
     local groups = math.floor((view.size or RP.SLOTS) / 5)
     local rows = math.ceil(groups / 2)
     local room = height - BUFF_H - GAP - STRIP_H - (view.can and (NOTE_H + GAP) or 0)
-    local boxW = (width - GAP) / 2
+    -- the bench to the right of the groups, as high as they are
+    local BENCH_W = math.max(150, math.min(200, width * 0.18))
+    local boxW = (width - BENCH_W - 2 * GAP) / 2
     local boxH = math.min(30 + 5 * 25, (room - (rows - 1) * GAP) / rows)
     local slotH = math.max(14, math.min(24, (boxH - 30) / 5))
     for g, box in ipairs(view.Groups) do
@@ -865,6 +872,11 @@ local function Build(panel)
         box[i]:SetHeight(slotH)
       end
     end
+    -- at least as high as the groups, and room for the whole bench (15) where there is space for it
+    local bench = view.BenchBox
+    bench:ClearAllPoints()
+    bench:SetPoint("TOPLEFT", 2 * (boxW + GAP), -STRIP_H)
+    bench:SetSize(BENCH_W, math.max(60, math.min(room, math.max(rows * boxH + (rows - 1) * GAP, 30 + RP.BENCH * 18))))
   end
   mid:SetScript("OnSizeChanged", Layout)
   view.NoPlan = W.Text(mid, "GameFontDisable", L.ROS_NO_PLAN)
@@ -938,6 +950,7 @@ local function Build(panel)
     self.Size:SetText(L.ROS_SIZE_N:format(self.size))
     self.Target:SetText(raid and raid.name or L.ROS_TARGET_NONE)
     self.BuffBox:SetShown(plan ~= nil)
+    self.BenchBox:SetShown(plan ~= nil)
     -- the officers' note: another line-up picked while typing keeps the text for the one it was typed for
     local noteEdit = self.Note.EditBox
     local noteId = plan and can and plan.id or nil

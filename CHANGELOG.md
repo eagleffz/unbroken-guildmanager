@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.58.1 (2026-12-11)
+
+- Raidplaner: Die Bank steht jetzt als eigener Kasten rechts neben den Gruppen statt unten in der linken Spalte. Die Liste der Line-ups links hat dadurch die ganze Höhe.
+- Nur /reload nötig.
+
 ## 1.58.0 (2026-12-11)
 
 - Raidplaner: Offiziersnotiz pro Line-up, über den Raid-Buffs. Nur Offiziere sehen und bearbeiten sie, auch wenn das Line-up veröffentlicht ist (die Notiz geht nur über den Offizierskanal, nie mit der Raidgruppe an die Gilde). Mehrzeilig, bis 500 Zeichen, wird beim Tippen gespeichert; daneben steht, wer sie zuletzt geändert hat.
