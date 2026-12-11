@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.58.3 (2026-12-11)
+
+- Raidplaner: Neuer Knopf „Archivieren“ oben neben „Löschen“ (Offiziere). Er legt das gewählte Line-up ins Archiv; bei einem archivierten Line-up heißt er „Zurückholen“. Rechtsklick in der Liste geht weiterhin.
+- Nur /reload nötig.
+
 ## 1.58.2 (2026-12-11)
 
 - Raidplaner: Die Gruppen stehen jetzt in zwei Reihen mit bis zu vier Spalten und werden von oben nach unten, dann von links nach rechts gefüllt (1 3 5 7 / 2 4 6 8). Jede Gruppe ist ein Viertel breit, die Bank steht direkt rechts neben der letzten Spalte.

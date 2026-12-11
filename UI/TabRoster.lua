@@ -145,6 +145,14 @@ local function Build(panel)
       view:Refresh()
     end }, L.ROS_DELETE, true)
   end, 80, { small = true }))
+  -- the line-up into the archive (UI/RaidArchive.lua) or back; also by right-click in the list
+  view.Archive = page:Left(W.Button(page.Bar, L.RA_ARCHIVE_BTN, function()
+    local plan = view.id and RP.Get(view.id)
+    if not plan then return end
+    ns.GameRaidLog.SetArchived(plan.id, not ns.GameRaidLog.Archived(plan.id))
+    view:Refresh()
+  end, 90, { small = true }))
+  W.Tooltip(view.Archive, L.RA_ARCHIVE, L.RA_ARCHIVE_TIP)
   view.Arrange = W.Button(page.Bar, L.ROS_ARRANGE, function()
     if view.id then Say(RP.Arrange(view.id)) end
   end, 130, { small = true })
@@ -927,6 +935,9 @@ local function Build(panel)
       control:SetEnabled(can and plan ~= nil)
     end
     self.New:SetEnabled(can)
+    self.Archive:SetShown(can)
+    self.Archive:SetEnabled(can and plan ~= nil)
+    self.Archive:SetText(plan and ns.GameRaidLog.Archived(plan.id) and L.RA_UNARCHIVE_BTN or L.RA_ARCHIVE_BTN)
     self.External:SetEnabled(can and plan ~= nil)
     for _, control in ipairs({ self.New, self.Copy, self.Delete, self.Invite, self.Arrange, self.StartRaid }) do
       control:SetShown(can)
