@@ -3,6 +3,9 @@
 -- channel of the DKP messages (never the guild channel):
 --   ROSD { d = { [id] = ts } }   what an officer has (after login, every few minutes)
 --   ROSP { p = { Plan, ... } }   plans, new or changed ones; a deleted one as { id, ts, by, deleted }
+--   ROSN { n = { [id] = Note } }  officer notes of line-ups (drafts and published ones; the digest has them as dn)
+-- Note = { t = text (nil: none), ts, by }: guild.rosterNotes[plan id], apart from the plan, so a published
+-- raid group (seen by the whole guild) never carries it.
 -- Plan = { id, name, ts, by, size (10, 20, 40), raid (an id of the raid list, Game/RaidGroups.lua, or nil),
 --   x = { { "Name", classFile } } (the class of players from outside the guild, set by hand),
 --   s = { { slot 1..size, "Name", role }, ... }, b = { "Name", ... } }
@@ -198,11 +201,62 @@ local function Digest()
   return d
 end
 
+-- officer notes -------------------------------------------------------------------------------------
+RP.NOTE = 500
+local function Notes()
+  local guild = ns.GuildData()
+  if not guild then return nil end
+  if type(guild.rosterNotes) ~= "table" then guild.rosterNotes = {} end
+  return guild.rosterNotes
+end
+-- several lines; no escapes, no other control characters
+local function NoteText(s)
+  if type(s) ~= "string" then return nil end
+  s = s:gsub("|", ""):gsub("\r", ""):gsub("[%z\1-\9\11-\31]", ""):gsub("\n\n\n+", "\n\n"):match("^%s*(.-)%s*$")
+  if s == "" then return nil end
+  return s:sub(1, RP.NOTE)
+end
+local function ValidNote(raw)
+  if type(raw) ~= "table" or not IsInt(raw.ts) then return nil end
+  local by = Text(raw.by, 60)
+  if not by then return nil end
+  return { t = NoteText(raw.t), ts = raw.ts, by = by }
+end
+local function NoteDigest()
+  local d = {}
+  for id, note in pairs(Notes() or {}) do
+    if type(note) == "table" and IsInt(note.ts) then d[id] = note.ts end
+  end
+  return d
+end
+
+-- The officers' note of a line-up (officers only): text, by, ts; nil when there is none
+function RP.Note(id)
+  if not id or not ns.GameDKP.CanEdit() then return nil end
+  local note = (Notes() or {})[id]
+  if type(note) ~= "table" or not note.t then return nil end
+  return note.t, note.by, note.ts
+end
+
 local lastDigest = 0
 local function SendDigest(force)
   if not force and GetTime() - lastDigest < 20 then return end
   lastDigest = GetTime()
-  Send("ROSD", { d = Digest() })
+  Send("ROSD", { d = Digest(), dn = NoteDigest() })
+end
+
+-- Sets the note of a line-up (nil or "": none). Returns true when it changed.
+function RP.SetNote(id, text)
+  local notes = Notes()
+  if not id or not notes or not ns.GameDKP.CanEdit() then return false end
+  local t = NoteText(text)
+  local old = notes[id]
+  if (type(old) == "table" and old.t or nil) == t then return false end
+  local note = { t = t, ts = math.max(ns.Now(), (type(old) == "table" and tonumber(old.ts) or 0) + 1), by = ns.PlayerName() }
+  notes[id] = note
+  ns.Fire("ROSTERPLAN")
+  Send("ROSN", { n = { [id] = note } })
+  return true
 end
 
 local function Stamp(old)
@@ -309,6 +363,11 @@ function GROUP.ROSD(d, sender)
     local have = plans[id]
     if tonumber(ts) and tonumber(ts) > ((type(have) == "table" and have.ts) or 0) then behind = true end
   end
+  local notes = Notes() or {}
+  for id, ts in pairs(type(d.dn) == "table" and d.dn or {}) do
+    local have = notes[id]
+    if tonumber(ts) and tonumber(ts) > ((type(have) == "table" and have.ts) or 0) then behind = true end
+  end
   if behind then C_Timer.After(math.random(2, 6), function() SendDigest() end) end
   C_Timer.After(1 + math.random() * 4, function()
     local batch = {}
@@ -323,7 +382,41 @@ function GROUP.ROSD(d, sender)
       end
     end
     if #batch > 0 then Send("ROSP", { p = batch }) end
+    -- the notes the other is behind on
+    local theirs = type(d.dn) == "table" and d.dn or {}
+    local notes, count = {}, 0
+    for id, note in pairs(Notes() or {}) do
+      if type(note) == "table" and IsInt(note.ts) and note.ts > (tonumber(theirs[id]) or 0) and (seen["n:" .. id] or 0) < note.ts then
+        seen["n:" .. id] = note.ts
+        notes[id], count = note, count + 1
+        if count == 5 then
+          Send("ROSN", { n = notes })
+          notes, count = {}, 0
+        end
+      end
+    end
+    if count > 0 then Send("ROSN", { n = notes }) end
   end)
+end
+
+function GROUP.ROSN(d, sender)
+  if not FromOfficer(sender) or type(d.n) ~= "table" then return end
+  local notes = Notes()
+  if not notes then return end
+  local taken = false
+  for id, raw in pairs(d.n) do
+    local key = Text(id, 60)
+    local note = key and ValidNote(raw)
+    if note and ns.Roster.IsOfficer(note.by) then
+      seen["n:" .. key] = math.max(seen["n:" .. key] or 0, note.ts)
+      local have = notes[key]
+      if not (type(have) == "table" and IsInt(have.ts) and have.ts >= note.ts) then
+        notes[key] = note
+        taken = true
+      end
+    end
+  end
+  if taken then ns.Fire("ROSTERPLAN") end
 end
 
 function GROUP.ROSP(d, sender)

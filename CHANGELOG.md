@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.58.0 (2026-12-11)
+
+- Raidplaner: Offiziersnotiz pro Line-up, über den Raid-Buffs. Nur Offiziere sehen und bearbeiten sie, auch wenn das Line-up veröffentlicht ist (die Notiz geht nur über den Offizierskanal, nie mit der Raidgruppe an die Gilde). Mehrzeilig, bis 500 Zeichen, wird beim Tippen gespeichert; daneben steht, wer sie zuletzt geändert hat.
+- Nur /reload nötig.
+
 ## 1.57.0 (2026-12-11)
 
 - Raid-Archiv im Raidplaner: Jeder Raid, der im Addon gestartet wird (Raidplaner „Raid starten“ oder DKP-Tab), wird vom Client des Lootmasters aufgezeichnet: Kills und Wipes mit Dauer, Drops ab Blau (Boss oder Trash), wer welches Item bekommen hat und wie (DKP, 0 DKP/SR/LC, entzaubert, beim Lootmaster, ohne Addon gelootet, nicht vergeben), DKP-Buchungen und wer im Raid dazukam oder ging.

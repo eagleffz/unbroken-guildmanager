@@ -108,6 +108,11 @@ tab (`UI/TabAttunes.lua`); the dungeon of an event stored with the event and sha
 `UI/TabProfile.lua`); `Locales/DKP.lua`, `UnbrokenGuildmanager.toc`. Release notes of the tagged version
 only (`.github/workflows/release.yml`), `.gitattributes`, README, DEPLOY.md.
 
+## 2026-12-11 · version 1.58.0
+
+Unbroken Guildmanager's own: an officer note per raid line-up (`Game/RosterPlan.lua` RP.Note/RP.SetNote,
+kept in guild.rosterNotes and shared on the officer channel only; the note box in `UI/TabRoster.lua`).
+
 ## 2026-12-11 · version 1.57.0
 
 Unbroken Guildmanager's own: the raid archive. New files `Game/RaidLog.lua` (a raid's kills, wipes, drops,

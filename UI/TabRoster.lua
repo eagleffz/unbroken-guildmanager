@@ -789,6 +789,53 @@ local function Build(panel)
     view.Buffs[i] = cell
   end
 
+  -- above the buffs: the officers' note of the line-up (Game/RosterPlan.lua RP.SetNote; officers only,
+  -- never in the published raid group). Saved when the box loses the focus; Escape puts the old text back.
+  local NOTE_H = 78
+  local noteBox = W.Box(mid)
+  noteBox:SetPoint("BOTTOMLEFT", buffBox, "TOPLEFT", 0, GAP)
+  noteBox:SetPoint("BOTTOMRIGHT", buffBox, "TOPRIGHT", 0, GAP)
+  noteBox:SetHeight(NOTE_H)
+  view.NoteBox = noteBox
+  local noteTitle = W.Text(noteBox, "GameFontNormalSmall", L.ROS_NOTE)
+  noteTitle:SetPoint("TOPLEFT", 8, -7)
+  view.NoteInfo = W.Text(noteBox, "GameFontDisableSmall")
+  view.NoteInfo:SetPoint("LEFT", noteTitle, "RIGHT", 8, 0)
+  view.NoteInfo:SetPoint("RIGHT", noteBox, "RIGHT", -8, 0)
+  view.NoteInfo:SetJustifyH("LEFT")
+  view.NoteInfo:SetWordWrap(false)
+  view.Note = W.InputArea(noteBox)
+  view.Note:SetPoint("TOPLEFT", 8, -22)
+  view.Note:SetPoint("BOTTOMRIGHT", -28, 6)
+  local noteEdit = view.Note.EditBox
+  noteEdit:SetFontObject("GameFontHighlightSmall")
+  noteEdit:SetMaxLetters(RP.NOTE)
+  view.Note:SetScript("OnSizeChanged", function(self, width) noteEdit:SetWidth(math.max(50, width or 300)) end)
+  noteEdit:SetScript("OnEscapePressed", function(self)
+    self.cancel = true
+    self:ClearFocus()
+  end)
+  noteEdit:SetScript("OnEditFocusLost", function(self)
+    local id = view.noteId
+    if self.cancel then
+      self.cancel = nil
+      self:SetText(id and RP.Note(id) or "")
+      return
+    end
+    if id then RP.SetNote(id, self:GetText()) end
+  end)
+  -- also saved two seconds after the last key (a click elsewhere does not always take the focus away)
+  local typed = 0
+  noteEdit:SetScript("OnTextChanged", function(self, user)
+    if not user then return end
+    typed = typed + 1
+    local mine, id = typed, view.noteId
+    C_Timer.After(2, function()
+      if mine == typed and id and id == view.noteId and self:HasFocus() then RP.SetNote(id, self:GetText()) end
+    end)
+  end)
+  W.Tooltip(view.Note, L.ROS_NOTE, L.ROS_NOTE_TIP)
+
   -- two columns of groups (as many as the size has), as large as the room above the buffs allows
   local function Layout()
     local width, height = mid:GetWidth(), mid:GetHeight()
@@ -802,7 +849,7 @@ local function Build(panel)
     end
     local groups = math.floor((view.size or RP.SLOTS) / 5)
     local rows = math.ceil(groups / 2)
-    local room = height - BUFF_H - GAP - STRIP_H
+    local room = height - BUFF_H - GAP - STRIP_H - (view.can and (NOTE_H + GAP) or 0)
     local boxW = (width - GAP) / 2
     local boxH = math.min(30 + 5 * 25, (room - (rows - 1) * GAP) / rows)
     local slotH = math.max(14, math.min(24, (boxH - 30) / 5))
@@ -891,6 +938,24 @@ local function Build(panel)
     self.Size:SetText(L.ROS_SIZE_N:format(self.size))
     self.Target:SetText(raid and raid.name or L.ROS_TARGET_NONE)
     self.BuffBox:SetShown(plan ~= nil)
+    -- the officers' note: another line-up picked while typing keeps the text for the one it was typed for
+    local noteEdit = self.Note.EditBox
+    local noteId = plan and can and plan.id or nil
+    if self.noteId ~= noteId and noteEdit:HasFocus() then
+      local old, text = self.noteId, noteEdit:GetText()
+      self.noteId = noteId
+      noteEdit.cancel = true -- (losing the focus then shows the new line-up's note, saves nothing)
+      noteEdit:ClearFocus()
+      if old then RP.SetNote(old, text) end
+    end
+    self.noteId = noteId
+    self.NoteBox:SetShown(noteId ~= nil)
+    if noteId then
+      local text, by, ts = RP.Note(noteId)
+      if not noteEdit:HasFocus() then noteEdit:SetText(text or "") end
+      self.NoteInfo:SetText(text and by and ts and L.ROS_NOTE_BY:format(NameText(by), date("%d.%m. %H:%M", ts))
+        or L.ROS_NOTE_EMPTY)
+    end
     self.NoPlan:SetText(can and L.ROS_NO_PLAN or L.ROS_NO_PUBLISHED)
     self.NoPlan:SetShown(plan == nil)
 
