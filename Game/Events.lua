@@ -226,8 +226,15 @@ end
 -- Whether the player may delete the event. Blizzard's calendar asks this apart from editing
 -- (ContextMenuEventCanRemove): a guild master may delete anyone's guild event without being allowed
 -- to edit it (CurseForge, 2026-12-01: a GM saw no Delete in Guildmanager for spam events Blizzard let them delete)
+-- Since 2.2.0 Guildmanager offers it to the event's creator and the guild's officers only, also where the
+-- calendar would let other ranks delete. Who created it is known once the event was opened (GE.Detail).
+local function MayRemove(item)
+  return GE.IsCreator(item.key) or ns.Roster.IsOfficer(ns.PlayerName()) == true
+end
+
 function GE.CanRemove(item)
   local C = Cal()
+  if not item or not MayRemove(item) then return false end
   if not (C and item and item.answerable ~= nil) then return false end
   if not C.ContextMenuEventCanRemove then return GE.CanEdit(item) end
   if BlizzardShown() then return false end
@@ -639,6 +646,7 @@ end
 -- Deletes an event of the list for everyone (inside the click that confirms it)
 function GE.Delete(item)
   local C = Cal()
+  if not item or not MayRemove(item) then return false end
   if not (C and item and C.ContextMenuSelectEvent and C.ContextMenuEventRemove) or BlizzardShown() then return false end
   local offset, day, index = Place(item)
   if not offset then return false end

@@ -170,3 +170,7 @@ Unbroken Guildmanager's own: opening with the guild bank is off by default (`UI/
 
 Unbroken Guildmanager's own: call to arms for Upper Blackrock Spire with ten players, and the Darkspear Islands
 battleground (`Game/CallToArms.lua`, `Game/RaidGroups.lua`, `UI/CallToArms.lua`, `Locales/DKP.lua`).
+
+## 2026-12-12 · version 2.2.0
+
+Unbroken Guildmanager's own: only an event's creator and officers may delete it (`Game/Events.lua`).

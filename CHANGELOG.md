@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.2.0 (2026-12-12)
+
+- Events: „Löschen“ sehen nur noch der Ersteller des Events und Offiziere, auch wenn der Kalender es anderen Rängen erlauben würde.
+- Das gilt im Guildmanager. In Blizzards eigenem Kalender entscheiden weiterhin die Gildenrechte des Rangs.
+- Nur /reload nötig (von einer Version vor 1.61.0: Spiel neu starten).
+
 ## 2.1.0 (2026-12-12)
 
 - Call to arms: Die Obere Schwarzfelsspitze (UBRS) ist jetzt eine Gruppe für 10 Spieler. „Gesucht“ wird mit 2 Tanks, 2 Heilern und 6 DDs abzüglich dir vorbelegt, bis zu 9 Spieler lassen sich suchen. Beim Einladen wird die Gruppe automatisch zum Raid.
