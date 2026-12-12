@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.0.0 (2026-12-12)
+
+Unbroken Guildmanager 2.0. Am Addon ändert sich gegenüber 1.62.1 nichts, die neue Nummer fasst zusammen, was seit 1.45 dazugekommen ist:
+
+- Ruf: eigener Reiter mit den Rufständen der Gilde und deiner eigenen Charaktere, mit Zugewinn und Zielen.
+- Keys & Weeklys: Schlüssel, Pix-Weekly, Teile des UBRS-Siegels und Barrow Deeps (Eulenstatuette, Brosche der Wächterinnen).
+- Raid-Archiv: Aufzeichnung jedes gestarteten Raids mit Kills, Wipes, Loot und Teilnehmern, dazu Line-ups archivieren. Archivierte Raids zählen nirgends mehr als offen.
+- Raidplaner: Externe mit Rolle und Klasse samt gemeinsamer Liste, Offiziersnotiz, neue Anordnung mit eigenem Kasten für die Bank, Nachricht im Gildenchat beim Veröffentlichen.
+- O-Dashboard: Übersicht für Offiziere.
+- Call to arms auch für Schlachtfelder; Events nennen die fehlenden Rollen und speichern den gewählten Dungeon.
+- Übernommen aus Guildy: Ukrainisch, Wahl des Fensters auf J, gemerkte Sortierung der Mitgliederliste und viele Fixes.
+- Wer von einer Version vor 1.61.0 kommt: Spiel neu starten, /reload reicht nicht.
+
 ## 1.62.1 (2026-12-12)
 
 - Behoben: Archivierte Raids standen weiter in der Offiziersübersicht unter den Raidgruppen („es fehlen: …“). Sie sind jetzt dort weg, ebenso auf der Übersicht, im DKP-Tab („du bist eingeplant in“), im Fenster „Raid starten“ und in der Line-up-Auswahl der Reserven.

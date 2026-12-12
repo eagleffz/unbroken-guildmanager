@@ -156,3 +156,8 @@ the Wardens with its shards (`Game/Attunes.lua`, `UI/TabAttunes.lua`, `Locales/D
 Unbroken Guildmanager's own: archived line-ups no longer count as raid groups still ahead (`Game/RaidGroups.lua`,
 `Game/OfficerFeed.lua`, `UI/OfficerDashboard.lua`, `UI/Dashboard.lua`, `UI/DKPWindows.lua`, `UI/SoftResWindow.lua`,
 `Locales/DKP.lua`).
+
+## 2026-12-12 · version 2.0.0
+
+Unbroken Guildmanager's own: new version number, no change to the code since 1.62.1 (`UnbrokenGuildmanager.toc`,
+`CHANGELOG.md`).
