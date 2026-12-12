@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.62.0 (2026-12-12)
+
+- Neu auf „Keys & Weeklys“: zwei Spalten für Barrow Deeps (Tiefengrabhügel).
+- Eulenstatuette: Haken, wenn die Quest „Unbefleckte Eulenstatuette“ abgegeben ist. Vorher zeigt das Symbol hell, dass der Charakter die Statuette schon hat.
+- Brosche der Wächterinnen (Zugang zu den letzten Bossen): Haken, wenn die Questreihe „Das Geheimnis der Tiefengrabhügel“ fertig ist. Vorher zeigen Symbole die fünf Splitter und ob der verderbte Edelstein abgegeben ist; der Tooltip nennt, was fehlt.
+
 ## 1.61.0 (2026-12-12)
 
 - Neu: Reiter „Ruf“. Ansicht „Gilde“: eine Zeile pro Mitglied, eine Spalte pro Fraktion, der Rufstand in seiner Farbe. Der Tooltip nennt die genauen Werte und was bis Ehrfürchtig fehlt; der Spaltenkopf zählt die Ehrfürchtigen, ein Klick sortiert danach. Filter Stufe 60, Online, Alle und Namenssuche.

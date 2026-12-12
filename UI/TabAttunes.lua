@@ -21,7 +21,7 @@ local PART_ICON = 12 -- a key part's icon in the cell
 -- A key part as a small icon: bright when had, dark when missing (a coloured square where the game gives
 -- no icon)
 local function PartIcon(part, has, size)
-  local id = part.it and part.it[1]
+  local id = part.iconItem or (part.it and part.it[1])
   local get = (C_Item and C_Item.GetItemIconByID) or rawget(_G, "GetItemIcon")
   local icon = id and get and ns.Try(get, id)
   local tint = has and "255:255:255" or "60:60:60"
@@ -90,7 +90,7 @@ local function Build(panel)
     head:SetScript("OnEnter", function(self)
       GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
       GameTooltip:SetText(A.Name(self.e.id))
-      GameTooltip:AddLine(self.e.kind == "att" and L.AT_KIND_ATT or L.AT_KIND_KEY, 0.7, 0.7, 0.7)
+      GameTooltip:AddLine(self.e.kind == "att" and L.AT_KIND_ATT or self.e.kind == "quest" and L.AT_KIND_QUEST or L.AT_KIND_KEY, 0.7, 0.7, 0.7)
       GameTooltip:AddLine(L.AT_HAVE_N:format(self.have or 0, self.known or 0), 1, 1, 1)
       GameTooltip:AddLine(L.AT_SORT_TIP, 0.6, 0.6, 0.6, true)
       GameTooltip:Show()

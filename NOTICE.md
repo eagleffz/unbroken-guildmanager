@@ -145,3 +145,8 @@ window", Ukrainian (new file `Locales/ukUA.lua`), loot of one raid folded by ins
 
 Unbroken Guildmanager's own: the Reputation tab (new files `Game/Reputation.lua` and `UI/TabReputation.lua`;
 the setting showRep in `Core/DKP.lua` and `UI/TabManage.lua`, texts in `Locales/DKP.lua`).
+
+## 2026-12-12 · version 1.62.0
+
+Unbroken Guildmanager's own: Barrow Deeps on the Keys & Weeklies tab, the owl statuette quest and the Brooch of
+the Wardens with its shards (`Game/Attunes.lua`, `UI/TabAttunes.lua`, `Locales/DKP.lua`).

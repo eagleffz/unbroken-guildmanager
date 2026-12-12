@@ -4,7 +4,7 @@
 --   DSUM carries at = { t, n }; DATT { l = { {k, a, ts, by}, ... } }
 -- Taken from the character itself only (by = that character). What was read once stays: a key put in the
 -- bank, which the game does not always count, must not go missing (a destroyed key stays as well).
--- Quest and item ids from the game's 1.12 data (not taken from other addons).
+-- Quest and item ids from the game's 1.12 data (not taken from other addons); Barrow Deeps from Wowhead.
 local _, ns = ...
 
 local A = {}
@@ -12,13 +12,16 @@ ns.GameAttunes = A
 
 local BATCH = 15
 
--- kind "att": attunement, "key": a key item. q: quests (any one counts), it: items (any one counts),
+-- kind "att": attunement, "quest": a quest handed in, "key": a key item. q: quests (any one counts), it:
+-- items (any one counts),
 -- icon: a texture, else the first item's icon
 A.LIST = {
   { id = "mc", kind = "att", q = { 7848 }, icon = "Interface\\Icons\\Spell_Fire_Incinerate" },
   { id = "ony", kind = "att", q = { 6502, 6602 }, it = { 16309 } },
   { id = "bwl", kind = "att", q = { 7761 }, icon = "Interface\\Icons\\INV_Misc_Head_Dragon_Black" },
   { id = "naxx", kind = "att", q = { 9121, 9122, 9123 }, icon = "Interface\\Icons\\Spell_Shadow_RaiseDead" },
+  { id = "bdowl", kind = "quest", q = { 97267 }, icon = "Interface\\Icons\\INV_Jewelcrafting_AzureOwl" },
+  { id = "barrow", kind = "key", q = { 96266 }, it = { 277136 } },
   { id = "ubrs", kind = "key", q = { 4743 }, it = { 12344 } },
   { id = "quint", kind = "key", it = { 17333, 22754 } },
   { id = "scholo", kind = "key", it = { 13704 } },
@@ -32,7 +35,21 @@ A.LIST = {
 -- The parts of a key that has a way to it, no columns of their own: the Seal of Ascension (UBRS) needs the
 -- Unadorned Seal and the three generals' gemstones of Lower Blackrock Spire, handed to Vaelan in quest 4742
 -- (done: all of them count). Items 12219, 12335 (Smolderthorn), 12336 (Spirestone), 12337 (Bloodaxe).
+-- The Brooch of the Wardens (the locked last part of Barrow Deeps): a shard from each of the first five
+-- bosses, combined to the Corrupted Gemstone (277154; having it counts as all five), handed in with quest
+-- 96265; then quest 96266 makes the brooch. The owl statuette: carried, not handed in yet.
 A.PARTS = {
+  bdowl = {
+    { id = "bdowl_item", it = { 275985 } },
+  },
+  barrow = {
+    { id = "bd_chill", q = { 96265 }, it = { 277172, 277154 } },
+    { id = "bd_dread", q = { 96265 }, it = { 277174, 277154 } },
+    { id = "bd_tangle", q = { 96265 }, it = { 277175, 277154 } },
+    { id = "bd_sorrow", q = { 96265 }, it = { 277178, 277154 } },
+    { id = "bd_ameth", q = { 96265 }, it = { 277179, 277154 } },
+    { id = "bd_gem", q = { 96265 }, iconItem = 277154 }, -- (handed in: the quest only)
+  },
   ubrs = {
     { id = "ubrs_seal", q = { 4742 }, it = { 12219 } },
     { id = "ubrs_smolder", q = { 4742 }, it = { 12335 } },
@@ -183,13 +200,15 @@ local function Validate(raw, now)
   if type(raw) ~= "table" or type(raw.k) ~= "string" or raw.k == "" or #raw.k > 60 then return nil end
   if type(raw.ts) ~= "number" or raw.ts <= 0 or raw.ts ~= math.floor(raw.ts) or raw.ts > now + 86400 then return nil end
   if type(raw.by) ~= "string" or raw.by == "" or #raw.by > 60 then return nil end
-  if type(raw.a) ~= "string" or #raw.a > 200 then return nil end
+  if type(raw.a) ~= "string" or #raw.a > 400 then return nil end
   return raw.k, { a = Join(Parse(raw.a)), ts = raw.ts, by = raw.by }
 end
 
 local function Newer(a, b)
   if not b then return true end
   if a.ts ~= b.ts then return a.ts > b.ts end
+  -- the same reading passed on by an older version lacks the ids it does not know: the fuller one wins
+  if a.by == b.by then return #a.a > #(b.a or "") end
   return a.by > b.by
 end
 
