@@ -140,3 +140,8 @@ window", Ukrainian (new file `Locales/ukUA.lua`), loot of one raid folded by ins
 `Game/Sync.lua`, `UI/Away.lua`, `UI/CharacterPage.lua`, `UI/Commands.lua`, `UI/Main.lua`, `UI/Options.lua`,
 `UI/Popups.lua`, `UI/TabBank.lua`, `UI/TabInfo.lua`, `UI/TabMembers.lua`, `Locales/*.lua`,
 `UnbrokenGuildmanager.toc`. `Search.CanSort` also accepts the sort keys of plugin columns.
+
+## 2026-12-12 · version 1.61.0
+
+Unbroken Guildmanager's own: the Reputation tab (new files `Game/Reputation.lua` and `UI/TabReputation.lua`;
+the setting showRep in `Core/DKP.lua` and `UI/TabManage.lua`, texts in `Locales/DKP.lua`).

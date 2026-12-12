@@ -28,6 +28,8 @@ marketplace, bank, overview, Hall of Fame, keys & weeklies, info, ranks, call to
   60 apart, time windows 3 days to all.
 - **Spec column** in the member list (the former plugin Guildy_Spec).
 - **Events**: guild events with the dungeon or raid stored, sign-ups and roles, reminders.
+- **Reputation**: the standing of every member with the factions the officers chose, and all factions of the
+  own characters with gains, goals and the days left.
 - **Keys & Weeklies**: attunements and keys of the whole guild, and the weekly Pix Xizzix quest with
   the items still missing; a chat reminder at level 60 when the weekly is not taken yet.
 - **Call to arms** (`/cta`): start a dungeon or battleground group now; everyone with a fitting

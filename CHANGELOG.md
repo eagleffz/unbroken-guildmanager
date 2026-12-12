@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.61.0 (2026-12-12)
+
+- Neu: Reiter „Ruf“. Ansicht „Gilde“: eine Zeile pro Mitglied, eine Spalte pro Fraktion, der Rufstand in seiner Farbe. Der Tooltip nennt die genauen Werte und was bis Ehrfürchtig fehlt; der Spaltenkopf zählt die Ehrfürchtigen, ein Klick sortiert danach. Filter Stufe 60, Online, Alle und Namenssuche.
+- Ansicht „Meine“: alle Fraktionen deiner Charaktere auf diesem Rechner mit Balken, Zugewinn heute und in den letzten 7 Tagen. Ein Klick auf eine Fraktion setzt ein Ziel; dahinter steht, wie viel fehlt und wie viele Tage es im bisherigen Tempo dauert.
+- Offiziere wählen über „Fraktionen“, welche Spalten die Gilde sieht (höchstens 12), auch Fraktionen, die es nur in Forever gibt. Voreingestellt: Argentumdämmerung, Hydraxianer, Thoriumbruderschaft, Holzschlundfeste, Zirkel des Cenarius, Stamm der Zandalar, Brut Nozdormus.
+- Geteilt werden nur die Fraktionen der Spalten, und nur wenn das Teilen in den Optionen an ist. Alle anderen Fraktionen, Zugewinne und Ziele bleiben auf deinem Rechner. Mitglieder ohne diese Version erscheinen mit „?“.
+- Verwaltung: Für den Reiter „Ruf“ lässt sich wie bei den anderen einstellen, wer ihn sieht.
+
 ## 1.60.0 (2026-12-11)
 
 Änderungen aus Guildy 1.28.0 bis 1.30.0 und den Fixes danach (von Conoar) übernommen:
