@@ -36,10 +36,19 @@ function GameRG.Get(id)
   return group
 end
 
--- The groups the player is planned in
-function GameRG.Mine()
+-- The groups not put into the archive (Game/RaidLog.lua): the raids still ahead
+function GameRG.Active()
   local list = {}
   for _, group in ipairs(GameRG.Groups()) do
+    if not ns.GameRaidLog.Archived(group.id) then list[#list + 1] = group end
+  end
+  return list
+end
+
+-- The groups the player is planned in (without the archived ones)
+function GameRG.Mine()
+  local list = {}
+  for _, group in ipairs(GameRG.Active()) do
     if RG.Has(group, ns.PlayerName()) then list[#list + 1] = group end
   end
   return list

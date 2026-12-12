@@ -150,3 +150,9 @@ the setting showRep in `Core/DKP.lua` and `UI/TabManage.lua`, texts in `Locales/
 
 Unbroken Guildmanager's own: Barrow Deeps on the Keys & Weeklies tab, the owl statuette quest and the Brooch of
 the Wardens with its shards (`Game/Attunes.lua`, `UI/TabAttunes.lua`, `Locales/DKP.lua`).
+
+## 2026-12-12 · version 1.62.1
+
+Unbroken Guildmanager's own: archived line-ups no longer count as raid groups still ahead (`Game/RaidGroups.lua`,
+`Game/OfficerFeed.lua`, `UI/OfficerDashboard.lua`, `UI/Dashboard.lua`, `UI/DKPWindows.lua`, `UI/SoftResWindow.lua`,
+`Locales/DKP.lua`).

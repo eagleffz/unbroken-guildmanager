@@ -589,8 +589,8 @@ end
 local NEEDS = { [10] = { tank = 2, heal = 3, dps = 5 }, [20] = { tank = 3, heal = 5, dps = 12 },
   [40] = { tank = 4, heal = 10, dps = 26 } }
 
--- The raid groups with what they lack: { { group, size, have = { tank, heal, dps, classes }, missing =
--- { tank, heal, dps }, free = places not filled }, ... }, the ones lacking most first
+-- The raid groups (without the archived ones) with what they lack:
+-- { { group, size, have = { tank, heal, dps, classes }, missing = { tank, heal, dps }, free = places not filled }, ... }, the ones lacking most first
 function Feed.Recruiting()
   local list = {}
   local GRG, RG = ns.GameRaidGroups, ns.RaidGroups
@@ -599,7 +599,7 @@ function Feed.Recruiting()
     local m = ns.Roster.Find(name)
     return m and m.classFile
   end
-  for _, group in ipairs(GRG.Groups()) do
+  for _, group in ipairs(GRG.Active()) do
     local size = group.size or 40
     local need = NEEDS[size] or NEEDS[40]
     local have = RG.Composition(group, ClassOf)

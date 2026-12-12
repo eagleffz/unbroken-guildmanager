@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.62.1 (2026-12-12)
+
+- Behoben: Archivierte Raids standen weiter in der Offiziersübersicht unter den Raidgruppen („es fehlen: …“). Sie sind jetzt dort weg, ebenso auf der Übersicht, im DKP-Tab („du bist eingeplant in“), im Fenster „Raid starten“ und in der Line-up-Auswahl der Reserven.
+
 ## 1.62.0 (2026-12-12)
 
 - Neu auf „Keys & Weeklys“: zwei Spalten für Barrow Deeps (Tiefengrabhügel).

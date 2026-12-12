@@ -1566,7 +1566,7 @@ function SR.Refresh()
   if not sr or not sr:IsShown() then return end
   local L = ns.L
   local G = ns.GameRaidGroups
-  local groups = G.Groups()
+  local groups = G.Active()
   if sr.pick and not G.Get(sr.pick) then sr.pick = nil end
   sr.List:SetItems(groups)
   sr.None:SetShown(#groups == 0)
@@ -1593,7 +1593,7 @@ function SR.Open(groupId)
   if not sr then BuildStartRaid() end
   -- the group asked for, else the last one picked, else the player's own
   local G = ns.GameRaidGroups
-  sr.pick = (groupId and G.Get(groupId) and groupId) or (sr.pick and G.Get(sr.pick) and sr.pick)
+  sr.pick = (groupId and G.Get(groupId) and groupId) or (sr.pick and G.Get(sr.pick) and not ns.GameRaidLog.Archived(sr.pick) and sr.pick)
     or ((G.Mine()[1] or {}).id)
   sr:Show()
   SR.Refresh()

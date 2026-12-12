@@ -302,7 +302,7 @@ local function BuildContent(f)
   -- reserves before the raid for a line-up of the roster planner (Game/SoftResPre.lua)
   f.ForPlan = W.MenuButton(f, L.RES_PRE_OPEN, function()
     local items = { { text = L.RES_PRE_OPEN_TITLE, isTitle = true } }
-    for _, plan in ipairs(ns.RosterPlan.List()) do
+    for _, plan in ipairs(UI.RaidArchive.Visible(ns.RosterPlan.List())) do
       items[#items + 1] = { text = plan.name, onClick = function()
         local list, why = ns.GameSRPre.Create(plan.id, f.openSoft, f.openHard)
         if list then

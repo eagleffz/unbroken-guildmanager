@@ -580,6 +580,6 @@ end
 
 UI.RegisterTab("officers", 10.79, "OFD_TAB", Build, nil, Allowed)
 
-for _, event in ipairs({ "OFFICER_FEED", "ROSTER", "TWINKS", "FAMILY", "BLACKLIST", "DKP", "DKP_WIPE_ASK", "USERS" }) do
+for _, event in ipairs({ "OFFICER_FEED", "ROSTER", "TWINKS", "FAMILY", "BLACKLIST", "DKP", "DKP_WIPE_ASK", "USERS", "RAIDLOG" }) do
   ns.On(event, function() O.Refresh() end)
 end

@@ -750,7 +750,7 @@ end
 -- the tab of the main window, the first one
 UI.RegisterTab("dashboard", 0.5, "DASH_TITLE", BuildTab)
 
-for _, event in ipairs({ "DKP", "BOARD", "PROFILE", "EVENTS", "PROFS", "ROSTER", "MARKET" }) do
+for _, event in ipairs({ "DKP", "BOARD", "PROFILE", "EVENTS", "PROFS", "ROSTER", "MARKET", "RAIDLOG" }) do
   ns.On(event, function() D.Refresh() end)
 end
 
