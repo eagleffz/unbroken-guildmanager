@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.0.1 (2026-12-12)
+
+- „Guildmanager mit der Gildenbank öffnen“ (Optionen, Bank) ist jetzt ab Werk aus. Das gilt auch für alle, die schon installiert haben: Wer es nutzen will, setzt den Haken einmal neu. Die Bankdaten werden weiterhin gelesen und geteilt.
+- Nur /reload nötig (von einer Version vor 1.61.0: Spiel neu starten).
+
 ## 2.0.0 (2026-12-12)
 
 Unbroken Guildmanager 2.0. Am Addon ändert sich gegenüber 1.62.1 nichts, die neue Nummer fasst zusammen, was seit 1.45 dazugekommen ist:

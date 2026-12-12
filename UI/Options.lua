@@ -597,7 +597,7 @@ end
 local function BuildBank(panel)
   local L = ns.L
   panel.Open = Check(panel, L.OPTIONS_BANK_OPEN, function(self)
-    ns.Settings().bankOpen = Off(self)
+    ns.Settings().bankOpen = self:GetChecked() and true or nil
   end)
   panel.Open:SetPoint("TOPLEFT", 6, 0)
   local openTip = W.Text(panel, "GameFontDisableSmall", ns.WithGuildKey(L.OPTIONS_BANK_OPEN_TIP))
@@ -640,7 +640,7 @@ local function BuildBank(panel)
   tip:SetPoint("RIGHT", -12, 0)
 
   function panel:Refresh()
-    self.Open:SetChecked(ns.Settings().bankOpen ~= false)
+    self.Open:SetChecked(ns.Settings().bankOpen == true)
     self.Share:SetValue(UI.BankSetting("share") or 0.25)
     -- with no source at all the tip says what it needs
     local active = UI.BankPrices()

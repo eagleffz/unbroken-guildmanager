@@ -161,3 +161,7 @@ Unbroken Guildmanager's own: archived line-ups no longer count as raid groups st
 
 Unbroken Guildmanager's own: new version number, no change to the code since 1.62.1 (`UnbrokenGuildmanager.toc`,
 `CHANGELOG.md`).
+
+## 2026-12-12 · version 2.0.1
+
+Unbroken Guildmanager's own: opening with the guild bank is off by default (`UI/Main.lua`, `UI/Options.lua`).

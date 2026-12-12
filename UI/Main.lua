@@ -1294,13 +1294,13 @@ function UI.Show()
   end
 end
 
--- At the guild banker (Game/Bank.lua): UnbrokenGM on its Bank tab beside the bank, unless switched off
--- (settings.bankOpen == false). Blizzard's guild window cannot be opened from addon code without
+-- At the guild banker (Game/Bank.lua): UnbrokenGM on its Bank tab beside the bank, when switched on
+-- (settings.bankOpen == true, off by default since 2.0.1). Blizzard's guild window cannot be opened from addon code without
 -- tainting it, so here UnbrokenGM's window shows without it, as a window of its own; it closes with the
 -- bank. All tabs can be read; what works through Blizzard's own buttons (notes, inviting, editing
 -- texts: UI/Commands.lua) waits for the window opened with J, and the communities stay away. With the guild window already open, its Bank tab is selected.
 function UI.ShowAtBank()
-  if ns.Settings().bankOpen == false or not IsInGuild() or blizzardMode then return end
+  if ns.Settings().bankOpen ~= true or not IsInGuild() or blizzardMode then return end
   local host = Host()
   if host and host:IsShown() then
     if frame and frame:IsShown() then UI.SelectTab("bank") end
