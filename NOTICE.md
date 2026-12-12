@@ -165,3 +165,8 @@ Unbroken Guildmanager's own: new version number, no change to the code since 1.6
 ## 2026-12-12 · version 2.0.1
 
 Unbroken Guildmanager's own: opening with the guild bank is off by default (`UI/Main.lua`, `UI/Options.lua`).
+
+## 2026-12-12 · version 2.1.0
+
+Unbroken Guildmanager's own: call to arms for Upper Blackrock Spire with ten players, and the Darkspear Islands
+battleground (`Game/CallToArms.lua`, `Game/RaidGroups.lua`, `UI/CallToArms.lua`, `Locales/DKP.lua`).

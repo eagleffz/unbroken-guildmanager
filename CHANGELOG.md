@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.1.0 (2026-12-12)
+
+- Call to arms: Die Obere Schwarzfelsspitze (UBRS) ist jetzt eine Gruppe für 10 Spieler. „Gesucht“ wird mit 2 Tanks, 2 Heilern und 6 DDs abzüglich dir vorbelegt, bis zu 9 Spieler lassen sich suchen. Beim Einladen wird die Gruppe automatisch zum Raid.
+- Call to arms, Schlachtfeld: neu die Darkspear-Inseln aus Forever (15 gegen 15, Stufe 30–39, 40–49, 50–59 und 60).
+- Call to arms: Platz für 12 statt 8 Antworten, Zusagen stehen oben, Absagen darunter.
+- Wer noch eine ältere Version hat, sieht Aufrufe für die Darkspear-Inseln nicht, und bei UBRS höchstens 4 pro Rolle.
+- Nur /reload nötig (von einer Version vor 1.61.0: Spiel neu starten).
+
 ## 2.0.1 (2026-12-12)
 
 - „Guildmanager mit der Gildenbank öffnen“ (Optionen, Bank) ist jetzt ab Werk aus. Das gilt auch für alle, die schon installiert haben: Wer es nutzen will, setzt den Haken einmal neu. Die Bankdaten werden weiterhin gelesen und geteilt.

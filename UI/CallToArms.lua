@@ -10,7 +10,7 @@ local UI = ns.UI
 local View = {}
 UI.CallToArms = View
 
-local PAD, ANSWERS = 16, 8
+local PAD, ANSWERS = 16, 12
 local POP_W = 380
 local pop
 
@@ -20,9 +20,10 @@ local function CharText(char)
   return ("%s %d"):format(W.ClassName(char.name, char.classFile), char.level or 0)
 end
 
-local function Say(why)
+local function Say(why, most)
   local key = "CTA_ERR_" .. tostring(why):upper()
   local text = ns.L[key]
+  if why == "need" then text = text:format(most or 4) end
   ns.Print(text ~= key and text or tostring(why))
 end
 
@@ -61,13 +62,15 @@ local function RememberRole(char, role)
   s.ctaRoleSpecs[key] = SpecRole(char) or false
 end
 
--- Whom a five-player group still needs besides the caller: one tank, one healer, three damage
+-- Whom a group still needs besides the caller: one tank, one healer, three damage; in a group of ten
+-- (Upper Blackrock Spire) two, two and six, as for the events (UI/TabEvents.lua Needs)
 local GROUP = { tank = 1, heal = 1, dps = 3 }
+local GROUP_TEN = { tank = 2, heal = 2, dps = 6 }
 -- (a battleground: four more players of any role, no healer asked for by default)
-local function NeedFor(role, bg)
+local function NeedFor(role, bg, size)
   if bg then return { tank = 0, heal = 0, dps = 4 } end
   local need = {}
-  for r, n in pairs(GROUP) do need[r] = r == role and n - 1 or n end
+  for r, n in pairs(size == 10 and GROUP_TEN or GROUP) do need[r] = r == role and n - 1 or n end
   return need
 end
 
@@ -173,7 +176,8 @@ local function Build(panel)
     local items = { { text = L.CTA_DUNGEON, isTitle = true } }
     for _, d in ipairs(C.Dungeons()) do
       local fits = level >= d.min and level <= d.max
-      items[#items + 1] = { text = ("%s  |cff999999(%d–%d)|r"):format(d.name, d.min, d.max), checked = f.dungeon == d.key,
+      local size = C.Size(d.key) == 10 and (", " .. L.EV_UBRS_SIZE) or ""
+      items[#items + 1] = { text = ("%s  |cff999999(%d–%d%s)|r"):format(d.name, d.min, d.max, size), checked = f.dungeon == d.key,
         color = not fits and { 0.7, 0.7, 0.7 } or nil, onClick = function() f.dungeon = d.key; view:Refresh() end }
     end
     return items
@@ -234,9 +238,10 @@ local function Build(panel)
     f.NeedText.dps:SetText(bg and L.CTA_ROLE_ANY or RoleName("dps"))
   end
   f.LayoutNeed()
-  -- whom the group needs, filled in for the caller's role (a five-player group: 1 tank, 1 healer, 3 damage)
+  -- whom the group needs, filled in for the caller's role and the size of the dungeon (five or ten)
   function f.FillNeed(role)
-    for r, n in pairs(NeedFor(role, f.kind == "bg")) do f.Need[r]:SetText(tostring(n)) end
+    f.size = C.Size(f.kind == "bg" and "bg" or f.dungeon or "")
+    for r, n in pairs(NeedFor(role, f.kind == "bg", f.size)) do f.Need[r]:SetText(tostring(n)) end
   end
   f.FillNeed("dps")
 
@@ -259,12 +264,12 @@ local function Build(panel)
     for role, key in pairs({ tank = "t", heal = "h", dps = "d" }) do need[key] = tonumber(f.Need[role]:GetText()) or 0 end
     f.Note:ClearFocus()
     local key = f.kind == "bg" and f.bg or f.dungeon
-    local ok, why = C.Start(key, f.char, f.role, need, f.Note:GetText(), f.kind == "bg" and f.bracket or nil)
+    local ok, why, most = C.Start(key, f.char, f.role, need, f.Note:GetText(), f.kind == "bg" and f.bracket or nil)
     if ok then
       local d = C.Dungeon(key)
       ns.Print(L.CTA_SENT:format(d and d.name or "?"))
     else
-      Say(why)
+      Say(why, most)
     end
   end, 160, { small = true })
   f.Send:SetPoint("TOPLEFT", noteLabel, "BOTTOMLEFT", -2, -16)
@@ -294,7 +299,7 @@ local function Build(panel)
   for i = 1, ANSWERS do
     local row = ns.CreateFrame("Frame", nil, right)
     row:SetHeight(20)
-    row:SetPoint("TOPLEFT", view.AnswersTitle, "BOTTOMLEFT", 0, -6 - (i - 1) * 22)
+    row:SetPoint("TOPLEFT", view.AnswersTitle, "BOTTOMLEFT", 0, -6 - (i - 1) * 20)
     row:SetPoint("RIGHT", -12, 0)
     row.Text = W.Text(row, "GameFontHighlightSmall")
     row.Text:SetPoint("LEFT", 0, 0)
@@ -307,7 +312,7 @@ local function Build(panel)
   end
 
   view.OthersTitle = W.Text(right, "GameFontNormal", L.CTA_OTHERS)
-  view.OthersTitle:SetPoint("TOPLEFT", view.AnswersTitle, "BOTTOMLEFT", 0, -6 - ANSWERS * 22 - 16)
+  view.OthersTitle:SetPoint("TOPLEFT", view.AnswersTitle, "BOTTOMLEFT", 0, -6 - ANSWERS * 20 - 10)
   view.OthersHint = W.Text(right, "GameFontDisableSmall", L.CTA_OTHERS_NONE)
   view.OthersHint:SetPoint("TOPLEFT", view.OthersTitle, "BOTTOMLEFT", 0, -6)
   view.Others = {}
@@ -350,22 +355,22 @@ local function Build(panel)
 
   function view:Refresh()
     if not f.char then f.char = C.MyChars()[1] end
-    -- the role by the character's spec (or as picked by hand under that spec); a new role fills in
-    -- whom the group needs anew, numbers typed by hand stay while it is the same
-    local role = RememberedRole(f.char)
-    if role ~= f.role then
-      f.role = role
-      f.FillNeed(role)
-    end
-    f.Role:SetValue(f.role or "dps")
-    f.Kind:SetValue(f.kind)
-    f.Char:SetText(CharText(f.char))
     -- a dungeon for the character's level when none is picked yet
     if not f.dungeon then
       for _, d in ipairs(C.Dungeons()) do
         if f.char.level >= d.min and f.char.level <= d.max then f.dungeon = d.key end
       end
     end
+    -- the role by the character's spec (or as picked by hand under that spec); a new role or a dungeon of
+    -- another size fills in whom the group needs anew, numbers typed by hand stay while both are the same
+    local role = RememberedRole(f.char)
+    if role ~= f.role or f.size ~= C.Size(f.kind == "bg" and "bg" or f.dungeon or "") then
+      f.role = role
+      f.FillNeed(role)
+    end
+    f.Role:SetValue(f.role or "dps")
+    f.Kind:SetValue(f.kind)
+    f.Char:SetText(CharText(f.char))
     local d = f.dungeon and C.Dungeon(f.dungeon)
     if f.kind == "bg" then
       -- a battleground: any one by default, the bracket of the character's level
@@ -393,7 +398,11 @@ local function Build(panel)
     f.Chat:SetChecked(ns.Settings().ctaChat ~= false)
     self:RefreshTimes()
 
-    local answers = call and call.answers or {}
+    -- (who comes first, those who declined below)
+    local answers = {}
+    for _, yes in ipairs({ true, false }) do
+      for _, a in ipairs(call and call.answers or {}) do if a.yes == yes then answers[#answers + 1] = a end end
+    end
     self.AnswersHint:SetText(#answers > 0 and "" or (call and L.CTA_NO_ANSWERS or L.CTA_ANSWERS_HINT))
     for i, row in ipairs(self.Rows) do
       local a = answers[i]

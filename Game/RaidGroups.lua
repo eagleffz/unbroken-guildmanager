@@ -385,10 +385,21 @@ function GameRG.InviteNames(list, party)
     end
   end
   if #names == 0 then return 0 end
+  local count = #names
+  -- (names of the last call still waiting for the group to become a raid stay in line)
+  if inviting then
+    for i = inviting.next, #inviting.names do
+      local key = ns.Names.Key(inviting.names[i])
+      if not seen[key] then
+        seen[key] = true
+        names[#names + 1] = inviting.names[i]
+      end
+    end
+  end
   chatQueue = nil
   inviting = { names = names, next = 1, party = party }
   InviteMore()
-  return #names
+  return count
 end
 
 local frame = ns.CreateFrame("Frame")

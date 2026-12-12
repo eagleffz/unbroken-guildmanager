@@ -14,9 +14,12 @@ ns.GameCTA = CTA
 
 CTA.RUN = 300          -- seconds a call runs
 CTA.POPUP = 60         -- seconds the popup stays
-CTA.MAX_NEED = 4       -- a group of five: the caller and four more
+CTA.SIZES = { ubrs = 10 } -- dungeons for more than a group of five (Upper Blackrock Spire: a raid of ten)
 local ROLES = { tank = true, heal = true, dps = true }
 CTA.ROLES = { "tank", "heal", "dps" }
+
+-- How many players a dungeon (battleground) group holds; a call looks for one less, the caller is in
+function CTA.Size(key) return CTA.SIZES[key] or 5 end
 
 CTA.mine = nil         -- the player's own call: { id, dungeon, min, max, char, role, need, note, ends, answers = { {...} } }
 CTA.incoming = {}      -- calls of others still running: [id] = call
@@ -60,6 +63,7 @@ CTA.BATTLEGROUNDS = {
   { key = "wsg", name = "CTA_BG_WSG", min = 10, max = 60 },
   { key = "ab", name = "CTA_BG_AB", min = 20, max = 60 },
   { key = "av", name = "CTA_BG_AV", min = 51, max = 60 },
+  { key = "dsi", name = "CTA_BG_DSI", min = 30, max = 60 }, -- (15 against 15, new in WoW Forever)
 }
 
 function CTA.Battlegrounds()
@@ -144,9 +148,10 @@ function CTA.Reach(min, max)
 end
 
 local function Clean(s, n) return type(s) == "string" and s:sub(1, n) or nil end
-local function Count(v) v = math.floor(tonumber(v) or 0); return math.max(0, math.min(CTA.MAX_NEED, v)) end
+local function Count(v, most) v = math.floor(tonumber(v) or 0); return math.max(0, math.min(most, v)) end
 
--- Starts a call. Returns true, or false and why ("off", "rights", "pause", "dungeon", "need", "running").
+-- Starts a call. Returns true, or false and why ("off", "rights", "pause", "dungeon", "need", "running"; with
+-- "need" also how many may be looked for at most).
 -- bracket: for a battleground the levels called ({min, max}, one of CTA.Brackets)
 function CTA.Start(dungeonKey, char, role, need, note, bracket)
   if not CTA.Enabled() then return false, "off" end
@@ -159,8 +164,9 @@ function CTA.Start(dungeonKey, char, role, need, note, bracket)
     local b = bracket or CTA.BracketFor(d, char and char.level or 60)
     d = { key = d.key, name = d.name, min = b.min, max = b.max, bg = true }
   end
-  need = { t = d.bg and 0 or Count(need and need.t), h = Count(need and need.h), d = Count(need and need.d) }
-  if need.t + need.h + need.d == 0 or need.t + need.h + need.d > CTA.MAX_NEED then return false, "need" end
+  local most = CTA.Size(d.key) - 1
+  need = { t = d.bg and 0 or Count(need and need.t, most), h = Count(need and need.h, most), d = Count(need and need.d, most) }
+  if need.t + need.h + need.d == 0 or need.t + need.h + need.d > most then return false, "need", most end
   local pause = Config().ctaPause * 60
   local key = ns.Names.Key(ns.PlayerName())
   if lastCall[key] and GetTime() - lastCall[key] < pause then return false, "pause" end
@@ -227,8 +233,13 @@ end
 
 local function Muted() return ns.Settings().ctaMuted == date("%Y-%m-%d") end
 
--- Invites an answer's character
+-- Invites an answer's character. For a dungeon of more than five the group becomes a raid as soon as
+-- somebody is in it (Game/RaidGroups.lua), a party would be full at five.
 function CTA.Invite(name)
+  if CTA.mine and CTA.Size(CTA.mine.dungeon) > 5 then
+    ns.GameRaidGroups.InviteNames({ name })
+    return
+  end
   local invite = (C_PartyInfo and C_PartyInfo.InviteUnit) or rawget(_G, "InviteUnit")
   if invite then pcall(invite, ns.Names.ToServer(name)) end
 end
@@ -248,9 +259,10 @@ G().SYNC.CTA = function(d, sender)
   if lastCall[key] and GetTime() - lastCall[key] < pause then return end
   lastCall[key] = GetTime()
   local nd = type(d.nd) == "table" and d.nd or {}
+  local most = CTA.Size(dungeon.key) - 1
   local call = { id = d.id, sender = sender, dungeon = dungeon.key, bg = dungeon.bg, name = dungeon.name, min = mn, max = mx,
     char = Clean(d.c, 60) or sender, classFile = Clean(d.cl, 20), level = tonumber(d.lv) or 0,
-    role = ROLES[d.r] and d.r or "dps", need = { t = Count(nd.t), h = Count(nd.h), d = Count(nd.d) },
+    role = ROLES[d.r] and d.r or "dps", need = { t = Count(nd.t, most), h = Count(nd.h, most), d = Count(nd.d, most) },
     note = Clean(d.n, 80) or "", ends = GetTime() + math.min(CTA.RUN, tonumber(d.e) or CTA.RUN) }
   -- the player's characters in the range (the logged in one first)
   local chars, fit = CTA.MyChars(), false
