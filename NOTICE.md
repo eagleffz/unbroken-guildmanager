@@ -174,3 +174,7 @@ battleground (`Game/CallToArms.lua`, `Game/RaidGroups.lua`, `UI/CallToArms.lua`,
 ## 2026-12-12 · version 2.2.0
 
 Unbroken Guildmanager's own: only an event's creator and officers may delete it (`Game/Events.lua`).
+
+## 2026-12-13 · version 2.2.1
+
+Unbroken Guildmanager's own: the guild view of the reputation tab shows the standing as numbers (`UI/TabReputation.lua`).

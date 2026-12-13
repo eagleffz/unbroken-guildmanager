@@ -1,5 +1,5 @@
 -- Reputation tab (data: Game/Reputation.lua).
---   "Guild": one row per member, one column per faction the officers chose, the standing in its color; a
+--   "Guild": one row per member, one column per faction the officers chose, the standing as numbers in its color; a
 --     click on a column's head sorts by it, the tooltip has the numbers.
 --   "Mine":  every faction of one of the own characters with a bar, what was gained today and in 7 days,
 --     and a goal with the days left at that pace (click a row).
@@ -11,7 +11,8 @@ local W = ns.Widgets
 
 local ROW, MINE_ROW = 20, 24
 local NAME_W = 190
-local COL_MIN, COL_MAX = 52, 120
+local COL_MIN, COL_MAX = 52, 190
+local COL_NAMED = 140 -- (columns this wide show the level's name before the numbers)
 local UNKNOWN = "|cff5a5a5a?|r"
 local DASH = "|cff5a5a5a–|r"
 local GREY = "|cff8f8268"
@@ -33,6 +34,16 @@ end
 local function LevelText(level)
   local c = COLORS[level]
   return ("|cff%02x%02x%02x%s|r"):format(c[1] * 255, c[2] * 255, c[3] * 255, LevelName(level))
+end
+
+-- A cell of the guild view: how far into its level, in the level's color ("Friendly (1,234 / 6,000)" where
+-- the column is wide enough, else "(1,234 / 6,000)" alone; the tooltip names the level)
+local function CellText(value, wide)
+  local level, into, of = ns.GameRep.Level(value)
+  local c = COLORS[level]
+  local numbers = "(" .. Number(into) .. " / " .. Number(of) .. ")"
+  if wide then numbers = LevelName(level) .. " " .. numbers end
+  return ("|cff%02x%02x%02x%s|r"):format(c[1] * 255, c[2] * 255, c[3] * 255, numbers)
 end
 
 local function GainText(n)
@@ -218,7 +229,7 @@ local function BuildGuild(body, view)
     PlaceCells(row)
     for i, id in ipairs(cols) do
       local value = item.set and item.set[id]
-      row.Cells[i]:SetText(not item.set and UNKNOWN or value and LevelText((R.Level(value))) or DASH)
+      row.Cells[i]:SetText(not item.set and UNKNOWN or value and CellText(value, colW >= COL_NAMED) or DASH)
     end
   end)
   box.List:Place(8, -60, -8, 8)

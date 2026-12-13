@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.2.1 (2026-12-13)
+
+- Ruf, Ansicht „Gilde“: Die Zellen zeigen jetzt Rufstand und Wert, z. B. „Freundlich (1.234 / 6.000)“, in der Farbe des Rufstands. Bei sehr vielen Spalten wird es zu eng, dann steht nur „(1.234 / 6.000)“ da. Der Tooltip nennt wie bisher alles genau.
+- Nur /reload nötig (von einer Version vor 1.61.0: Spiel neu starten).
+
 ## 2.2.0 (2026-12-12)
 
 - Events: „Löschen“ sehen nur noch der Ersteller des Events und Offiziere, auch wenn der Kalender es anderen Rängen erlauben würde.
