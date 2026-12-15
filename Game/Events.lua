@@ -449,6 +449,11 @@ function GE.Creating()
   return creating ~= nil
 end
 
+-- Gives up waiting for the event asked for (the form waited longer than the timeout)
+function GE.StopCreating()
+  creating = nil
+end
+
 -- The first count letters of a text (UTF-8)
 local function Letters(text, count)
   local n = 0
@@ -559,19 +564,36 @@ GE.CheckCreated = CheckCreated
 -- Runs inside the Erstellen click (AddEvent needs the key press). form = { title, kind, stamp, description,
 -- locked, announce }; announce: the line goes out on the next key press once the server lists the event. Returns true (the result comes as EVENTS "created" | "error"), or nil and
 -- "name" | "past" | "rights" | "trial" | "busy" | "api".
--- The title and type the calendar gets: raid and dungeon as "other" with the type in front while it fits
--- (WoW Forever offers no dungeon pictures; Blizzard's own picker is empty), cut to the calendar's length
+-- The picture of the calendar's list for a raid or dungeon whose name matches the title (either holds the
+-- other, case ignored); nil when none matches
+local function TextureFor(textures, title)
+  local want = title:lower()
+  for i, texture in ipairs(textures) do
+    local name = type(texture) == "table" and texture.title
+    if type(name) == "string" and name ~= "" and not ns.IsSecret(name) then
+      name = name:lower()
+      if name == want or want:find(name, 1, true) or name:find(want, 1, true) then return i end
+    end
+  end
+end
+
+-- The title, type and picture the calendar gets. A raid or dungeon needs one of the calendar's pictures:
+-- without it the server answers "Internal calendar error" (seen 2026-12-15 with Upper Blackrock Spire, once
+-- the client offered pictures). Without a matching picture (WoW Forever offered none at first) it goes as
+-- "other" with the type in front while it fits; cut to the calendar's length.
 local function CalendarTitle(C, kind, title)
+  local textureIndex
   if kind == "raid" or kind == "dungeon" then
     local textures = ns.Try(C.EventGetTextures, E.EnumOf(kind))
-    if type(textures) ~= "table" or #textures == 0 then
+    textureIndex = type(textures) == "table" and C.EventSetTextureID and TextureFor(textures, title) or nil
+    if not textureIndex then
       -- the type goes in front of the title instead
       local typed = E.TypedTitle(kind, title, GE.Labels())
       if Letters(typed, E.TITLE_MAX) == typed then title = typed end
       kind = "other"
     end
   end
-  return Letters(title, E.TITLE_MAX), kind
+  return Letters(title, E.TITLE_MAX), kind, textureIndex
 end
 
 -- Sets the event the client holds (new or opened) and sends it with send (AddEvent | UpdateEvent); the
@@ -581,11 +603,12 @@ local function Submit(C, form, first, send, old)
   local title = ns.Names.Trim(form.title or "")
   local ok, err = E.Validate(title, form.stamp, GE.Now())
   if not ok then return nil, err end
-  local kind
-  title, kind = CalendarTitle(C, form.kind, title)
+  local kind, textureIndex
+  title, kind, textureIndex = CalendarTitle(C, form.kind, title)
   local y, m, d, h, mi = E.Civil(form.stamp)
   local steps = {
     first, { C.EventSetTitle, title }, { C.EventSetType, E.EnumOf(kind) },
+    { textureIndex and C.EventSetTextureID or nil, textureIndex },
     { C.EventSetDate, m, d, y }, { C.EventSetTime, h, mi }, { C.EventSetDescription, form.description or "" },
   }
   if form.locked then
@@ -609,8 +632,9 @@ local function Submit(C, form, first, send, old)
   for second = 1, GE.CREATE_TIMEOUT do
     C_Timer.After(second, function()
       if creating ~= mine then return end
-      if second == 3 then GE.Load(true) end
-      CheckCreated()
+      -- (an error in loading or reading the list must not keep the form waiting: the end comes anyway)
+      if second == 3 then ns.SafeCall(GE.Load, true) end
+      ns.SafeCall(CheckCreated)
       if creating == mine and second == GE.CREATE_TIMEOUT then Fail(ns.L.EV_ERR_TIMEOUT) end
     end)
   end
@@ -925,6 +949,15 @@ function GE.Debug()
   local C = Cal()
   lines[#lines + 1] = ("calendar API %s, CanEditGuildEvent %s, Blizzard's calendar shown %s, now %s"):format(
     tostring(C ~= nil), tostring(ns.Try(rawget(_G, "CanEditGuildEvent"))), tostring(BlizzardShown()), tostring(GE.Now()))
+  -- the calendar's pictures for raids and dungeons (a raid or dungeon event needs one, CalendarTitle)
+  for _, kind in ipairs({ "raid", "dungeon" }) do
+    local textures = C and ns.Try(C.EventGetTextures, E.EnumOf(kind))
+    local names = {}
+    for i, t in ipairs(type(textures) == "table" and textures or {}) do
+      if i <= 8 and type(t) == "table" and type(t.title) == "string" and not ns.IsSecret(t.title) then names[#names + 1] = t.title end
+    end
+    lines[#lines + 1] = ("%s pictures: %d (%s)"):format(kind, type(textures) == "table" and #textures or 0, table.concat(names, ", "))
+  end
   for _, item in ipairs(GE.List()) do
     local sel = C and ns.Try(C.GetGuildEventSelectionInfo, item.index)
     local byId = C and item.id and ns.Try(C.GetEventIndexInfo, item.id)

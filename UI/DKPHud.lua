@@ -5,6 +5,7 @@
 --   officers:  boss kills and their DKP · who of the planned group is there · reminders of what was
 --              forgotten (click: do it, right click: away) · loot master, bonus, end of the raid (twice)
 -- Movable, lockable, folds to its title line (settings.dkpHudPoint, dkpHudLocked, dkpHudFolded);
+-- x closes it until the next raid;
 -- /dkp hud hides or shows it (settings.dkpHud = false).
 local _, ns = ...
 local W = ns.Widgets
@@ -68,7 +69,7 @@ local function Build()
   -- title line: raid, time, loot master; fold and lock
   hud.Title = W.Text(hud, "GameFontNormal")
   hud.Title:SetPoint("TOPLEFT", 10, -8)
-  hud.Title:SetPoint("RIGHT", -96, 0)
+  hud.Title:SetPoint("RIGHT", -118, 0)
   hud.Title:SetWordWrap(false)
   local function Small(text, onClick, tip)
     local button = ns.CreateFrame("Button", nil, hud)
@@ -80,11 +81,18 @@ local function Build()
     W.Tooltip(button, tip)
     return button
   end
+  -- closes the bar for this raid; the next raid (or /dkp hud) brings it back
+  hud.Close = Small("x", function()
+    HUD.closedFor = HUD.RaidId()
+    ns.Print(L.HUD_CLOSED)
+    HUD.Refresh()
+  end, L.HUD_CLOSE)
+  hud.Close:SetPoint("TOPRIGHT", -6, -6)
   hud.Fold = Small("–", function()
     ns.Settings().dkpHudFolded = not ns.Settings().dkpHudFolded or nil
     HUD.Refresh()
   end, L.HUD_FOLD)
-  hud.Fold:SetPoint("TOPRIGHT", -6, -6)
+  hud.Fold:SetPoint("RIGHT", hud.Close, "LEFT", -2, 0)
   hud.Lock = Small("", function()
     ns.Settings().dkpHudLocked = not ns.Settings().dkpHudLocked or nil
     HUD.Refresh()
@@ -226,8 +234,17 @@ end
 
 local seenReminders = {}
 
+-- The running raid (own or the loot master's), told apart by its start: the bar closed with x stays
+-- away for it only
+function HUD.RaidId()
+  local G = ns.GameDKP
+  local raid, info = G.Raid(), G.raidInfo
+  return (raid and raid.start) or (info and info.start) or 0
+end
+
 function HUD.Visible()
   local G = ns.GameDKP
+  if HUD.closedFor and HUD.closedFor == HUD.RaidId() then return false end
   return (G.Raid() ~= nil or G.raidInfo ~= nil) and ns.Settings().dkpHud ~= false
 end
 
@@ -398,6 +415,14 @@ end
 
 function HUD.Toggle()
   local settings = ns.Settings()
+  -- closed with x for this raid: back again, and no more
+  if HUD.closedFor and settings.dkpHud ~= false then
+    HUD.closedFor = nil
+    ns.Print(ns.L.HUD_ON)
+    HUD.Refresh()
+    return
+  end
+  HUD.closedFor = nil
   settings.dkpHud = (settings.dkpHud == false) and nil or false
   ns.Print(settings.dkpHud == false and ns.L.HUD_OFF or ns.L.HUD_ON)
   HUD.Refresh()

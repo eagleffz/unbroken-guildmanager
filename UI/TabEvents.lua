@@ -1230,9 +1230,20 @@ local function Build(panel)
     f.Error:SetText("")
     f.Create:SetEnabled(false)
     f.Create:SetText(f.editing and L.EV_FORM_SAVING or L.EV_FORM_CREATING)
+    -- the answer can get lost (the list redrawn in another tab, an error on the way): the form waits no
+    -- longer than the calendar's time, then the button is free again (stuck on "Creating …", 2026-12-15)
+    f.submitted = (f.submitted or 0) + 1
+    local mine = f.submitted
+    C_Timer.After(GE.CREATE_TIMEOUT + 2, function()
+      if f.submitted ~= mine or not f:IsShown() or f.Create:IsEnabled() then return end
+      GE.StopCreating()
+      self:FormError(L.EV_ERR_TIMEOUT)
+    end)
   end
 
   function view:OnShow()
+    -- the answer came while another tab was open: the button is free again
+    if f:IsShown() and not f.Create:IsEnabled() and not GE.Creating() then self:FormError(nil) end
     GE.Load(true)
     GE.Fill(true)
   end

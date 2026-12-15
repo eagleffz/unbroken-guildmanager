@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.3.4 (2026-12-15)
+
+- Events: Dungeon- und Raid-Events scheiterten mit „Internal calendar error“, weil das Bild aus dem Kalender fehlte. Jetzt wird das passende Bild gesetzt; gibt es keins, geht das Event wie früher als „Sonstiges“ mit dem Typ vor dem Namen. „/ugm events“ zeigt die Bilder, die der Kalender anbietet.
+- Events: Beim Anlegen blieb der Knopf auf „Erstellen …“ hängen. Das Formular wartet jetzt höchstens so lange wie der Kalender und gibt den Knopf danach mit einem Hinweis wieder frei, auch wenn die Antwort unterwegs verloren ging oder ein anderer Tab offen war.
+- Raid-Leiste (DKP-HUD): Neuer Knopf „x“ oben rechts schließt sie bis zum nächsten Raid; „/dkp hud“ holt sie vorher zurück.
+- Lootcouncil-Demo: Das Lootcouncil-Fenster warf einen Fehler („attempt to concatenate field 'link'“), weil die Demo ihre Drop-Liste unter demselben Namen ablegte wie die aufgestellten Items.
+
 ## 2.3.3 (2026-12-15)
 
 - Raidplaner: Bei „Loot: Lootcouncil“ steht das Roster direkt neben den Loot-Einstellungen; dort lässt sich auch gleich ein neues Roster aus dem Line-up anlegen (mit dessen Namen). Der DKP-Pool erscheint nur noch, wenn der Raid DKP nutzt. Das Roster lässt sich auch im Menü „Loot-Einstellungen …“ wählen.

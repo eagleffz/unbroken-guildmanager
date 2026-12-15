@@ -145,7 +145,7 @@ function Demo.Loot()
   local raid = GameDKP.Raid()
   local corpse = "demo" .. GetTime()
   -- (the loot council demo: items of its loot list, Seed below)
-  local pool = GameDKP.demo.lcItems or ITEMS
+  local pool = GameDKP.demo.lcDrops or ITEMS
   for i = 1, 3 do
     local item = pool[math.random(#pool)]
     local key = corpse .. ":" .. i .. ":" .. item[1]
@@ -344,7 +344,7 @@ local function SeedLists(demo)
     end
     demo.gwish[ns.Names.Key(name)] = { k = ns.Names.Key(name), ts = now - 86400, by = name, i = entries }
   end
-  demo.lcItems = LC_ITEMS
+  demo.lcDrops = LC_ITEMS -- (not lcItems: the items up, Game/LootCouncil.lua)
 end
 
 function Demo.LC()
