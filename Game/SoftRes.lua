@@ -707,6 +707,12 @@ function GameSR.Demo()
   if ns.UI.SoftRes then ns.UI.SoftRes.Show() end
 end
 
+-- whether the soft reserve demo runs
+function GameSR.DemoOn()
+  local s = Store()
+  return s ~= nil and s.demo ~= nil and s.demo ~= false
+end
+
 function GameSR.DemoOff()
   local s = Store()
   if s and s.demo then

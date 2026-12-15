@@ -569,6 +569,28 @@ local function Build(panel)
     row.Text:SetPoint("RIGHT", row.Remove, "LEFT", -6, 0)
     row.Text:SetJustifyH("LEFT")
     row.Text:SetWordWrap(true)
+    -- who read it (the popup, UI/BoardPopup.lua): the names in the tooltip
+    row:EnableMouse(true)
+    row:SetScript("OnEnter", function(self)
+      local msg = self.msg
+      if not msg then return end
+      local read, open = B.Readers(msg.id)
+      GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+      GameTooltip:SetText(L.BOARD_READ_TITLE)
+      local names = {}
+      for i, r in ipairs(read) do names[i] = Colored(r.name) end
+      GameTooltip:AddLine(L.BOARD_READ_BY:format(#read), 0.3, 0.9, 0.3)
+      if #names > 0 then GameTooltip:AddLine(table.concat(names, ", "), 1, 1, 1, true) end
+      local rest = {}
+      for i, m in ipairs(open) do
+        if i > 40 then rest[#rest + 1] = "..." break end
+        rest[#rest + 1] = W.ClassName(m.name, m.classFile)
+      end
+      GameTooltip:AddLine(L.BOARD_READ_OPEN:format(#open), 1, 0.6, 0.2)
+      if #rest > 0 then GameTooltip:AddLine(table.concat(rest, ", "), 1, 1, 1, true) end
+      GameTooltip:Show()
+    end)
+    row:SetScript("OnLeave", function() GameTooltip:Hide() end)
     row.Remove:SetScript("OnClick", function(self)
       local msg = self:GetParent().msg
       if not msg then return end
@@ -651,7 +673,7 @@ local function Build(panel)
       local msg = list[i]
       row.msg = msg
       if msg then
-        row.Text:SetText(Colored(msg.by) .. " |cff999999" .. date("%d.%m. %H:%M", msg.first) .. "|r\n" .. msg.text)
+        row.Text:SetText(Colored(msg.by) .. " |cff999999" .. date("%d.%m. %H:%M", msg.first) .. "|r  |cff4ce64c" .. L.BOARD_READ_N:format(#(B.Readers(msg.id))) .. "|r\n" .. msg.text)
         row:SetHeight(math.max(18, (row.Text:GetStringHeight() or 14) + 2))
         row.Remove:SetEnabled(may)
         row:Show()

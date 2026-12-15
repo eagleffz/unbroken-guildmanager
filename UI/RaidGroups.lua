@@ -66,7 +66,7 @@ local function BuildRaids()
     row.Remove:SetHeight(18)
   end, function(row, raid)
     row.raid = raid
-    row.Name:SetText(raid.name)
+    row.Name:SetText(ns.LootTables.IconText(raid.id) .. raid.name)
     row.Size:SetText(L.RG_PLAYERS:format(raid.size))
     row.Remove:SetShown(ns.GameDKP.CanEdit())
   end)
@@ -172,7 +172,7 @@ local function BuildCreate()
   cw.Raid = W.MenuButton(cw, L.RG_RAID, function()
     local items = { { text = L.RG_RAID, isTitle = true } }
     for _, raid in ipairs(RG.RaidsFor(G.Raids(), cw.size)) do
-      items[#items + 1] = { text = raid.name, checked = cw.raid == raid.id,
+      items[#items + 1] = { text = ns.LootTables.IconText(raid.id) .. raid.name, checked = cw.raid == raid.id,
         onClick = function() cw.raid = raid.id; RGW.RefreshCreate() end }
     end
     if #items == 1 then items[2] = { text = L.RG_NO_RAIDS, disabled = true } end
@@ -216,7 +216,7 @@ end
 function RGW.RefreshCreate()
   if not cw then return end
   local raid = cw.raid and ns.RaidGroups.RaidById(ns.GameRaidGroups.Raids(), cw.raid)
-  cw.Raid:SetText(raid and raid.name or ns.L.RG_RAID)
+  cw.Raid:SetText(raid and (ns.LootTables.IconText(raid.id) .. raid.name) or ns.L.RG_RAID)
   cw.Size:SetValue(cw.size)
   cw.Save:SetEnabled(ns.GameDKP.CanEdit())
 end

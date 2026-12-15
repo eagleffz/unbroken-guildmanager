@@ -743,23 +743,29 @@ local function Colored(text, color)
   return ("|cff%02x%02x%02x%s|r"):format(math.floor(color[1] * 255), math.floor(color[2] * 255), math.floor(color[3] * 255), text)
 end
 
-local function OpenGameMenu(anchor, items)
-  local opened = ns.Try(_G.MenuUtil.CreateContextMenu, anchor, function(_, root)
-    for _, item in ipairs(items) do
-      local text = item.text or ""
-      if item.isTitle then
-        root:CreateTitle(text)
-      else
-        local mark = (item.crossed and W.ICON_NO) or (item.checked and W.ICON_YES) or nil
-        if mark then text = "|T" .. mark .. ":14|t " .. text end
-        local color = (item.disabled or item.crossed) and { 0.5, 0.5, 0.5 } or item.color
-        local entry = root:CreateButton(Colored(text, color), function()
-          if item.onClick then item.onClick() end
-        end)
-        if entry and entry.SetEnabled and (item.disabled or item.action) then entry:SetEnabled(false) end
-      end
+-- (items with a submenu = { items } open it as a submenu of the game's menu)
+local function AddGameItems(root, items)
+  for _, item in ipairs(items) do
+    local text = item.text or ""
+    if item.isTitle then
+      root:CreateTitle(text)
+    elseif item.submenu then
+      local entry = root:CreateButton(Colored(text, item.color))
+      if entry then AddGameItems(entry, item.submenu) end
+    else
+      local mark = (item.crossed and W.ICON_NO) or (item.checked and W.ICON_YES) or nil
+      if mark then text = "|T" .. mark .. ":14|t " .. text end
+      local color = (item.disabled or item.crossed) and { 0.5, 0.5, 0.5 } or item.color
+      local entry = root:CreateButton(Colored(text, color), function()
+        if item.onClick then item.onClick() end
+      end)
+      if entry and entry.SetEnabled and (item.disabled or item.action) then entry:SetEnabled(false) end
     end
-  end)
+  end
+end
+
+local function OpenGameMenu(anchor, items)
+  local opened = ns.Try(_G.MenuUtil.CreateContextMenu, anchor, function(_, root) AddGameItems(root, items) end)
   if not opened then return false end
   -- a context menu opens at the mouse, which stays wherever it was: under the button instead
   if opened.ClearAllPoints and opened.SetPoint then
@@ -777,33 +783,50 @@ local function LabelWidth(label)
   return type(width) == "number" and width or 0
 end
 local MENU_MAX_WIDTH = 420
+local MENU_SUB_ARROW = "Interface\\ChatFrame\\ChatFrameExpandArrow"
 
-function W.OpenMenu(anchor, items, width, rebuild)
-  if ns.Pad.GameMenus() and OpenGameMenu(anchor, items) then return end
-  if not menu then BuildMenu() end
-  width = width or 220
+-- The submenu: a second box beside the menu's row it belongs to (item.submenu = { items }), opened on
+-- hover or click. A child of the menu, so it closes (and scales) with it.
+local sub
+local OpenSub
+
+local function MenuButton(frame, i)
+  local button = ns.CreateFrame("Button", nil, frame)
+  button:SetHeight(MENU_ROW)
+  button:SetPoint("TOPLEFT", 6, -6 - (i - 1) * MENU_ROW)
+  button:SetPoint("RIGHT", -6, 0)
+  button:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+  button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  button.Check = button:CreateTexture(nil, "ARTWORK")
+  button.Check:SetSize(14, 14)
+  button.Check:SetPoint("LEFT", 2, 0)
+  button.Check:SetTexture(W.ICON_YES)
+  button.Arrow = button:CreateTexture(nil, "ARTWORK")
+  button.Arrow:SetSize(12, 12)
+  button.Arrow:SetPoint("RIGHT", -2, 0)
+  button.Arrow:SetTexture(MENU_SUB_ARROW)
+  button.Label = W.Text(button, "GameFontHighlightSmall")
+  button.Label:SetPoint("LEFT", 20, 0)
+  button.Label:SetPoint("RIGHT", -16, 0)
+  button:HookScript("OnEnter", function(self)
+    -- items with an action (Blizzard guild buttons) get the secure overlay while hovered (UI/Commands.lua)
+    if self.action and self:IsEnabled() and ns.UI and ns.UI.ShowOverlay then ns.UI.ShowOverlay(self, self.action()) end
+    -- in the menu itself: its submenu opens, any other row closes an open one
+    if frame == menu then
+      if self.submenu then OpenSub(self, self.submenu) elseif sub then sub:Hide() end
+    end
+  end)
+  return button
+end
+
+-- fills a menu box with its rows and sizes it; rebuild: see W.OpenMenu (only the menu itself)
+local function FillMenu(frame, items, width, reopen)
   local widest = 0 -- (the menu grows to its longest label: a label that broke onto a second line ran out of its row)
   for i, item in ipairs(items) do
-    local button = menu.buttons[i]
+    local button = frame.buttons[i]
     if not button then
-      button = ns.CreateFrame("Button", nil, menu)
-      button:SetHeight(MENU_ROW)
-      button:SetPoint("TOPLEFT", 6, -6 - (i - 1) * MENU_ROW)
-      button:SetPoint("RIGHT", -6, 0)
-      button:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
-      button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-      button.Check = button:CreateTexture(nil, "ARTWORK")
-      button.Check:SetSize(14, 14)
-      button.Check:SetPoint("LEFT", 2, 0)
-      button.Check:SetTexture(W.ICON_YES)
-      button.Label = W.Text(button, "GameFontHighlightSmall")
-      button.Label:SetPoint("LEFT", 20, 0)
-      button.Label:SetPoint("RIGHT", -4, 0)
-      -- items with an action (Blizzard guild buttons) get the secure overlay while hovered (UI/Commands.lua)
-      button:HookScript("OnEnter", function(self)
-        if self.action and self:IsEnabled() and ns.UI and ns.UI.ShowOverlay then ns.UI.ShowOverlay(self, self.action()) end
-      end)
-      menu.buttons[i] = button
+      button = MenuButton(frame, i)
+      frame.buttons[i] = button
     end
     button.Label:SetText(item.text)
     widest = math.max(widest, LabelWidth(button.Label))
@@ -818,14 +841,20 @@ function W.OpenMenu(anchor, items, width, rebuild)
     end
     button.Check:SetTexture(item.crossed and W.ICON_NO or W.ICON_YES)
     button.Check:SetShown(item.checked == true or item.crossed == true)
+    button.Arrow:SetShown(item.submenu ~= nil)
     if item.crossed then button.Label:SetTextColor(0.5, 0.5, 0.5) end
     button:SetEnabled(not item.disabled and not item.isTitle)
     button.action = item.action
-    button:SetScript("OnClick", function(_, mouse)
+    button.submenu = item.submenu
+    button:SetScript("OnClick", function(self, mouse)
+      if item.submenu then
+        OpenSub(self, item.submenu)
+        return
+      end
       if mouse == "RightButton" then
         if item.onRightClick then
           item.onRightClick()
-          if rebuild and menu:IsShown() then W.OpenMenu(anchor, rebuild(), width, rebuild) end
+          if reopen and menu:IsShown() then reopen() end
         end
         return
       end
@@ -838,10 +867,44 @@ function W.OpenMenu(anchor, items, width, rebuild)
     end)
     button:Show()
   end
-  for i = #items + 1, #menu.buttons do menu.buttons[i]:Hide() end
-  -- 6 + 6 inside the menu, 20 for the check, 4 right of the label, a little air
-  width = math.max(width, math.min(MENU_MAX_WIDTH, math.ceil(widest) + 42))
-  menu:SetSize(width, #items * MENU_ROW + 12)
+  for i = #items + 1, #frame.buttons do frame.buttons[i]:Hide() end
+  -- 6 + 6 inside the menu, 20 for the check, 16 right of the label (the submenu's arrow), a little air
+  width = math.max(width, math.min(MENU_MAX_WIDTH, math.ceil(widest) + 54))
+  frame:SetSize(width, #items * MENU_ROW + 12)
+end
+
+OpenSub = function(row, items)
+  if not sub then
+    sub = W.Box(menu, 0.06, 0.94)
+    sub:SetFrameStrata("FULLSCREEN_DIALOG")
+    sub:SetFrameLevel(menu:GetFrameLevel() + 20)
+    sub:SetClampedToScreen(true)
+    sub:EnableMouse(true)
+    sub.buttons = {}
+  end
+  if sub:IsShown() and sub.row == row then return end
+  sub.row = row
+  FillMenu(sub, items, 140)
+  sub:ClearAllPoints()
+  -- right of the row; left of it when the screen ends there
+  local right, scale = row:GetRight(), row:GetEffectiveScale()
+  local screen = UIParent:GetRight() and UIParent:GetRight() * UIParent:GetEffectiveScale()
+  if right and screen and (right + sub:GetWidth() + 8) * scale > screen then
+    sub:SetPoint("TOPRIGHT", row, "TOPLEFT", -8, 6)
+  else
+    sub:SetPoint("TOPLEFT", row, "TOPRIGHT", 8, 6)
+  end
+  sub:Show()
+end
+
+-- items may have a submenu = { items }: such a row shows an arrow and opens them beside it (its own
+-- onClick is not used)
+function W.OpenMenu(anchor, items, width, rebuild)
+  if ns.Pad.GameMenus() and OpenGameMenu(anchor, items) then return end
+  if not menu then BuildMenu() end
+  if sub then sub:Hide() end
+  width = width or 220
+  FillMenu(menu, items, width, rebuild and function() W.OpenMenu(anchor, rebuild(), width, rebuild) end)
   -- as large as what it opens from (UnbrokenGM's window may have a size of its own, UI.SetScale)
   local own, base = anchor.GetEffectiveScale and anchor:GetEffectiveScale(), UIParent.GetEffectiveScale and UIParent:GetEffectiveScale()
   if menu.SetScale and type(own) == "number" and type(base) == "number" and own > 0 and base > 0 then menu:SetScale(own / base) end

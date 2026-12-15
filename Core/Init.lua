@@ -275,6 +275,10 @@ SlashCmdList.UNBROKENGM = function(msg)
     ns.TradeSkill.Probe(raw:sub(6))
   elseif msg == "sr" or msg == "softres" or msg == "reserve" then
     ns.UI.SoftRes.Toggle()
+  elseif msg == "demo" or msg == "demo panel" then
+    if ns.UI.DemoPanel then ns.UI.DemoPanel.Toggle() end
+  elseif msg == "demo off" or msg == "demo end" or msg == "demo stop" or msg == "nodemo" then
+    ns.GameDKPDemo.StopAll()
   elseif msg == "sr demo" or msg == "softres demo" then
     ns.GameSR.Demo()
   elseif msg == "market" or msg == "markt" then

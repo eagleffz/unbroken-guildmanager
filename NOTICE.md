@@ -178,3 +178,10 @@ Unbroken Guildmanager's own: only an event's creator and officers may delete it 
 ## 2026-12-13 · version 2.2.1
 
 Unbroken Guildmanager's own: the guild view of the reputation tab shows the standing as numbers (`UI/TabReputation.lua`).
+
+## 2026-12-15 · version 2.3.0
+
+Unbroken Guildmanager's own: loot lists for the loot council, with rosters, class priorities and players' wish lists, wired to the raid planner (`Core/LootTables.lua`, `Game/LootWish.lua`, `UI/LootWish.lua`; changes in `Game/LootCouncil.lua`, `UI/LootCouncil.lua`, `UI/DKPWindows.lua`, `UI/TabRoster.lua`). The loot tables hold item IDs and boss names from the public loot lists of thatsmybis.com. One button that ends every demo (`UI/DemoBar.lua`, `Game/DKPDemo.lua`). The officers' messages as a popup with read receipts (`UI/BoardPopup.lua`, `Game/OfficerBoard.lua`, `UI/TabManage.lua`). A change log and a lock for the loot lists. When Forever Leveling BiS is installed, its public API (`ForeverLevelingBiS_API`, which its author allows any addon to call) gives the gain columns; none of its code or data is copied.
+
+Also in this version: the loot council tab loses its own history and priority-notes pages (the loot given now shows in the loot lists' log, the notes are edited at the item); old loot-list data is cleaned up on its own; items in the lists can be linked and tried on.
+Also in this version: a general wish list for every member (`Game/WishList.lua`, `UI/WishList.lua`), shown on the officers' dashboard and in the loot council's windows; the loot lists get the raids' trash drops (item IDs from foreverchanges.pro and wowhead.com).

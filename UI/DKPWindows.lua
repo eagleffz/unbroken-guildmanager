@@ -605,6 +605,11 @@ function LM.Refresh()
         if #away > 0 then tag = tag .. "  |cff888888" .. L.RES_TAG_AWAY:format(table.concat(away, ", ")) .. "|r" end
         row.Link:SetText(item.link .. "  " .. tag)
       end
+      -- loot council: the roster's class priority and who of the group wishes for it (UI/LootWish.lua)
+      if lc and not done and UI.LootWish then
+        local tag = UI.LootWish.Tag(item.link, lm.InGroup)
+        if tag ~= "" then row.Link:SetText(item.link .. "  " .. tag) end
+      end
       row.Drop:SetShown(not done and item.key ~= nil)
       if done then
         row.Done:SetText((done.name and ((sr or lc) and L.RES_GIVEN_TO:format(Colored(done.name)) or L.DKP_GIVEN_TO:format(Colored(done.name), done.price or 0)))

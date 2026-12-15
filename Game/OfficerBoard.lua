@@ -196,3 +196,141 @@ ns.GameDKP.SYNC.DBRD = function(d)
     ns.Print(ns.L.BOARD_NEW_LINE:format(fresh.by, fresh.t))
   end
 end
+
+-- read receipts -----------------------------------------------------------------------------------------
+-- Every player marks a message as read (the popup, UI/BoardPopup.lua); the officers see who read it.
+--   guild.dkp.boardRead = { ["<message id>#<name key>"] = { k, by = the reader, ts } }
+--   DSUM mr = { t, n }; DBRR { r = { Read, ... } }. A receipt is taken for a message that exists, from its
+--   reader's own name in the key (any member may pass it on); receipts of messages gone are dropped.
+
+local function Reads(data)
+  if not data then return nil end
+  if type(data.boardRead) ~= "table" then data.boardRead = {} end
+  return data.boardRead
+end
+
+local function ValidRead(raw)
+  if type(raw) ~= "table" or type(raw.k) ~= "string" or #raw.k > 160 or type(raw.by) ~= "string" then return nil end
+  if type(raw.ts) ~= "number" or raw.ts <= 0 or raw.ts ~= math.floor(raw.ts) or raw.ts > ns.Now() + 86400 then return nil end
+  local id, key = raw.k:match("^(.+%-%d+)#(.+)$")
+  if not id or #raw.by > 60 or key ~= ns.Names.Key(raw.by) then return nil end
+  return { k = raw.k, by = raw.by, ts = raw.ts }, id
+end
+
+-- whether the player has read message id
+function Board.IsRead(id, name)
+  local all = Reads(ns.GameDKP.Data()) or {}
+  return all[id .. "#" .. ns.Names.Key(name or ns.PlayerName())] ~= nil
+end
+
+-- The messages the player has not marked as read yet, oldest first (not the own ones, not older than KEEP_GONE)
+function Board.Unread()
+  local out = {}
+  local me = ns.PlayerName()
+  for _, msg in ipairs(Board.List()) do
+    if not ns.Names.Same(msg.by, me) and not Board.IsRead(msg.id) and ns.Now() - msg.first < Board.KEEP_GONE then
+      table.insert(out, 1, msg)
+    end
+  end
+  return out
+end
+
+-- Marks message id as read by the player and tells the guild
+function Board.MarkRead(id)
+  local data = ns.GameDKP.RealData()
+  local all = Reads(data)
+  if not all or type(id) ~= "string" or not Store(data)[id] then return false end
+  local me = ns.PlayerName()
+  local rec = { k = id .. "#" .. ns.Names.Key(me), by = me, ts = ns.Now() }
+  all[rec.k] = rec
+  Board.MarkSeen()
+  ns.Fire("BOARD")
+  if not ns.GameDKP.demo then ns.GameDKP.Send("DBRR", { r = { rec } }, "GUILD") end
+  return true
+end
+
+-- Who read message id: { { name, ts }, ... } by time, and who of the guild's members has not (yet)
+function Board.Readers(id)
+  local read, seen = {}, {}
+  local prefix = id .. "#"
+  for k, rec in pairs(Reads(ns.GameDKP.Data()) or {}) do
+    if type(rec) == "table" and k:sub(1, #prefix) == prefix then
+      read[#read + 1] = { name = rec.by, ts = rec.ts }
+      seen[ns.Names.Key(rec.by)] = true
+    end
+  end
+  table.sort(read, function(a, b) return a.ts < b.ts end)
+  local open = {}
+  local msg = Store(ns.GameDKP.Data())[id]
+  for _, m in ipairs(ns.Roster.Members and ns.Roster.Members() or {}) do
+    if not seen[ns.Names.Key(m.name)] and not (msg and ns.Names.Same(m.name, msg.by)) then open[#open + 1] = m end
+  end
+  table.sort(open, function(a, b) return a.name < b.name end)
+  return read, open
+end
+
+local function DropGone(data)
+  local reads, board = Reads(data), Store(data)
+  for k in pairs(reads) do
+    local id = type(k) == "string" and k:match("^(.+%-%d+)#")
+    local msg = id and board[id]
+    if not msg or msg.t == "" then reads[k] = nil end
+  end
+end
+
+local lastReadOffer = -math.huge
+
+table.insert(ns.GameDKP.summaryParts, function(summary, data)
+  local t, n = Digest(Reads(data))
+  summary.mr = { t = t, n = n }
+end)
+
+table.insert(ns.GameDKP.summaryReaders, function(d, _, data)
+  local reads = Reads(data)
+  if not reads then return end
+  local mt, mn = Digest(reads)
+  local theirs = type(d.mr) == "table" and d.mr or {}
+  local tt, tn = tonumber(theirs.t) or 0, tonumber(theirs.n) or 0
+  if mt == tt and mn == tn then return end
+  if tt > mt or (tt == mt and tn > mn) then
+    C_Timer.After(math.random(2, 6), function() ns.GameDKP.SendSummary() end)
+    return
+  end
+  if GetTime() - lastReadOffer < 20 then return end
+  lastReadOffer = GetTime()
+  C_Timer.After(1 + math.random() * 4, function()
+    local now = Reads(ns.GameDKP.RealData())
+    if not now then return end
+    local batch = {}
+    for _, rec in pairs(now) do
+      if type(rec) == "table" and type(rec.ts) == "number" and (rec.ts > tt or mt == tt) then
+        batch[#batch + 1] = rec
+        if #batch == 10 then
+          ns.GameDKP.Send("DBRR", { r = batch }, "GUILD")
+          batch = {}
+        end
+      end
+    end
+    if #batch > 0 then ns.GameDKP.Send("DBRR", { r = batch }, "GUILD") end
+  end)
+end)
+
+ns.GameDKP.SYNC.DBRR = function(d)
+  local data = ns.GameDKP.RealData()
+  local reads, board = Reads(data), Store(data)
+  if not reads or type(d.r) ~= "table" then return end
+  local taken = false
+  for i, raw in ipairs(d.r) do
+    if i > 40 then break end
+    local rec, id = ValidRead(raw)
+    local msg = id and board[id]
+    if rec and msg and msg.t ~= "" and not reads[rec.k] then
+      reads[rec.k] = rec
+      taken = true
+    end
+  end
+  if taken then
+    DropGone(data)
+    if not ns.GameDKP.demo then ns.Fire("BOARD") end
+  end
+end

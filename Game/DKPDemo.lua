@@ -107,6 +107,27 @@ function Demo.Toggle()
   ns.Print(ns.L.DKP_DEMO_ON)
 end
 
+-- Every demo off at once: the DKP demo (with the loot council's) and the soft reserve demo; true when one ran
+function Demo.StopAll()
+  local any = false
+  if GameDKP.demo then
+    Demo.Toggle() -- (off; it ends the soft reserve demo as well)
+    any = true
+  end
+  if ns.GameSR and ns.GameSR.DemoOn() then
+    ns.GameSR.DemoOff()
+    any = true
+  end
+  ns.Print(any and ns.L.DEMO_ALL_OFF or ns.L.DEMO_NONE)
+  ns.Fire("DEMO")
+  return any
+end
+
+-- whether any demo runs
+function Demo.Any()
+  return GameDKP.demo ~= nil or (ns.GameSR ~= nil and ns.GameSR.DemoOn())
+end
+
 local function EnsureRaid()
   -- the demo's raid runs for its 20 group, so its DKP pool counts
   if GameDKP.Raid() then return end
@@ -123,8 +144,10 @@ function Demo.Loot()
   GameDKP.loot = {}
   local raid = GameDKP.Raid()
   local corpse = "demo" .. GetTime()
+  -- (the loot council demo: items of its loot list, Seed below)
+  local pool = GameDKP.demo.lcItems or ITEMS
   for i = 1, 3 do
-    local item = ITEMS[math.random(#ITEMS)]
+    local item = pool[math.random(#pool)]
     local key = corpse .. ":" .. i .. ":" .. item[1]
     local link = Link(item[1], item[2])
     GameDKP.loot[i] = { key = key, link = link, slot = nil }
@@ -261,6 +284,69 @@ end)
 
 local NOTES = { "", "", "", "2/8 T2", "BiS", "Main spec", "for my tank set", "upgrade over the blue one" }
 
+-- The loot lists of the demo (Game/LootWish.lua, Game/WishList.lua): a roster for everyone with the
+-- council's class priorities, wishes of the invented raiders and the player, a few log lines, a note, and
+-- general wish lists; the corpse drops items of Barrow Deeps then, so all of it shows in the windows.
+local LC_ITEMS = {
+  { 278934, "Dreadspun Legwraps" }, { 278933, "Riptide Pendant" }, { 278659, "Webwoven Sash" },
+  { 278938, "Venomclasp Gauntlets" }, { 278992, "Barrow Bastion" }, { 278961, "Earthshaker Sabatons" },
+}
+local PRIOS = {
+  [278934] = { { "MAGE", 0 }, { "WARLOCK", 0 }, { "PRIEST", 3 } },
+  [278933] = { { "ROGUE", 0 }, { "HUNTER", 0 }, { "WARRIOR", 2 } },
+  [278659] = { { "PRIEST", 1 }, { "MAGE", 0 } },
+  [278938] = { { "WARRIOR", 3 }, { "PALADIN", 2 } },
+  [278992] = { { "WARRIOR", 3 }, { "PALADIN", 2 } },
+  [278961] = { { "WARRIOR", 3 }, { "PALADIN", 1 } },
+}
+-- by PEOPLE index (0: the player): the roster's wishes, the general wish list (id, got)
+local WISHES = {
+  [9] = { 278934, 278659 }, [10] = { 278659, 278934 }, [11] = { 278934 }, [5] = { 278933 },
+  [1] = { 278938, 278992, 278961 }, [3] = { 278992 }, [6] = { 278659 }, [0] = { 278933 },
+}
+local GENERAL = {
+  [4] = { { 278933 }, { 17076 } }, [7] = { { 278934 }, { 278659, true } }, [2] = { { 278992 }, { 278961 } },
+  [14] = { { 278938 } }, [11] = { { 18814 }, { 278934 } }, [0] = { { 18814 }, { 278934 } },
+}
+
+local function SeedLists(demo)
+  local now = ns.Now()
+  local rk = "demo"
+  local c = demo.lcouncil
+  local function NameOf(i) return i == 0 and ns.PlayerName() or PEOPLE[i][1] end
+  c.rosters = { [rk] = { k = rk, ts = now - 86400 * 7, by = ns.PlayerName(), n = ns.L.DKP_DEMO_ROSTER, max = 5, m = {}, pl = {} } }
+  c.lprio, c.wishes, c.wlog = {}, {}, {}
+  for id, list in pairs(PRIOS) do
+    c.lprio[rk .. "#" .. id] = { k = rk .. "#" .. id, ts = now - 86400 * 5, by = PEOPLE[1][1], l = list }
+    c.wlog["demo-p-" .. id] = { k = "demo-p-" .. id, ts = now - 86400 * 5, by = PEOPLE[1][1], r = rk, a = "prio", i = id, l = list }
+  end
+  local n = 0
+  for i, ids in pairs(WISHES) do
+    local name = NameOf(i)
+    local k = rk .. "#bd#" .. ns.Names.Key(name)
+    c.wishes[k] = { k = k, ts = now - 86400 * 3, by = name, i = ids }
+    for place, id in ipairs(ids) do
+      n = n + 1
+      local ts = now - 86400 * (2 + (n % 9))
+      c.wlog["demo-w-" .. n] = { k = "demo-w-" .. n, ts = ts, by = name, r = rk, a = "add", i = id, p = place, d = "bd" }
+    end
+  end
+  -- the council's note on an item
+  c.prio[278992] = { id = 278992, ts = now - 86400 * 4, by = PEOPLE[1][1], t = ns.L.DKP_DEMO_NOTE }
+  -- the general wish lists
+  demo.gwish = {}
+  for i, list in pairs(GENERAL) do
+    local name = NameOf(i)
+    local entries = {}
+    for place, e in ipairs(list) do
+      entries[place] = { e[1], now - 86400 * (10 + place), e[2] and now - 86400 or 0,
+        place == 1 and i == 7 and ns.L.DKP_DEMO_WISHNOTE or "", place == 1 and 1 or (place == 2 and 2 or 3) }
+    end
+    demo.gwish[ns.Names.Key(name)] = { k = ns.Names.Key(name), ts = now - 86400, by = name, i = entries }
+  end
+  demo.lcItems = LC_ITEMS
+end
+
 function Demo.LC()
   if not GameDKP.demo then Demo.Toggle() end
   local demo = GameDKP.demo
@@ -269,6 +355,7 @@ function Demo.LC()
   -- the council: the player (an officer) and three invented raiders
   demo.lcouncil = { council = { ts = ns.Now(), by = "Demo", names = { PEOPLE[1][1], PEOPLE[6][1], PEOPLE[9][1] }, resp = {} },
     prio = {} }
+  SeedLists(demo)
   GameDKP.Changed()
   ns.Fire("LC")
   ns.Print(ns.L.DKP_DEMO_LC_ON)

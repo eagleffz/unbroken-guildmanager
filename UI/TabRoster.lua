@@ -111,7 +111,7 @@ local function Build(panel)
         view:Change(function(w) w.raid = nil end)
       end } }
     for _, raid in ipairs(ns.GameRaidGroups.Raids().list) do
-      items[#items + 1] = { text = raid.name .. Gray("  " .. L.ROS_SIZE_N:format(raid.size)),
+      items[#items + 1] = { text = ns.LootTables.IconText(raid.id) .. raid.name .. Gray("  " .. L.ROS_SIZE_N:format(raid.size)),
         checked = plan and plan.raid == raid.id,
         onClick = function()
           view:Change(function(w)
@@ -485,6 +485,26 @@ local function Build(panel)
     if before then button:SetPoint("LEFT", before, "RIGHT", 6, 0) else button:SetPoint("LEFT", 0, 0) end
     before = button
   end
+  -- the line-up's roster of the loot council (Game/LootWish.lua): its class priorities and wish lists count
+  -- in the raid started from it
+  view.LootRoster = W.MenuButton(row3, "", function()
+    local LW = ns.GameLW
+    local plan = view.id and RP.Get(view.id)
+    if not plan or not LW then return {} end
+    local now = LW.RosterOfPlan(plan.id)
+    local items = { { text = L.LW_PLAN_ROSTER, isTitle = true },
+      { text = L.LW_PLAN_ROSTER_NONE, checked = now == nil, onClick = function() Say(LW.SetPlanRoster(plan.id, nil)) end } }
+    for _, r in ipairs(LW.Rosters()) do
+      items[#items + 1] = { text = r.n, checked = now ~= nil and now.k == r.k,
+        onClick = function() Say(LW.SetPlanRoster(plan.id, r.k)) end }
+    end
+    items[#items + 1] = { text = Gray(L.LW_PLAN_ROSTER_EDIT), onClick = function() UI.SelectTab("lootcouncil") end }
+    return items
+  end, 120, 200)
+  view.LootRoster:SetPoint("RIGHT", 0, 0)
+  W.Tooltip(view.LootRoster, L.LW_PLAN_ROSTER, L.LW_PLAN_ROSTER_TIP)
+  view.LootRosterLabel = W.Text(row3, "GameFontNormalSmall", L.LW_PLAN_ROSTER)
+  view.LootRosterLabel:SetPoint("RIGHT", view.LootRoster, "LEFT", -6, 0)
   view.State = W.Text(row1, "GameFontNormalSmall")
   view.State:SetPoint("LEFT", 2, 0)
   local whenLabel = W.Text(row1, "GameFontNormalSmall", L.ROS_WHEN)
@@ -980,10 +1000,18 @@ local function Build(panel)
       self.OptsText:SetShown(perRaid)
       if perRaid then self.OptsText:SetText(self.OptsSummary(plan)) end
       self.Publish:SetShown(can and not plan.published)
+      local lw = ns.GameLW and ns.GameLC.Available()
+      self.LootRoster:SetShown(lw)
+      self.LootRosterLabel:SetShown(lw)
+      if lw then
+        local r = ns.GameLW.RosterOfPlan(plan.id)
+        self.LootRoster:SetText(r and r.n or Gray(L.LW_PLAN_ROSTER_NONE))
+        self.LootRoster:SetEnabled(can)
+      end
     end
     local raid = plan and self.RaidOf(plan.raid)
     self.Size:SetText(L.ROS_SIZE_N:format(self.size))
-    self.Target:SetText(raid and raid.name or L.ROS_TARGET_NONE)
+    self.Target:SetText(raid and (ns.LootTables.IconText(raid.id) .. raid.name) or L.ROS_TARGET_NONE)
     self.BuffBox:SetShown(plan ~= nil)
     self.BenchBox:SetShown(plan ~= nil)
     -- the officers' note: another line-up picked while typing keeps the text for the one it was typed for
@@ -1112,6 +1140,7 @@ local function Build(panel)
   ns.On("DKP_RAID", function() view:Refresh() end) -- (Refresh does nothing while the tab is hidden)
   ns.On("DKP", function() view:Refresh() end) -- (the published raids: raid groups)
   ns.On("RAIDLOG", function() view:Refresh() end) -- (the archive in the list)
+  ns.On("LC", function() view:Refresh() end) -- (the loot council's rosters, Game/LootWish.lua)
   return view
 end
 

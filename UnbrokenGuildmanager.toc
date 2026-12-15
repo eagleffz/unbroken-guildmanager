@@ -3,13 +3,13 @@
 ## Notes: Guild window for WoW Forever: chat, members, census, professions and recipes, DKP with loot master, raid groups and raid bar. A fork of Guildy (GPL-3.0).
 ## Notes-deDE: Gildenfenster für WoW Forever: Chat, Mitglieder, Übersicht, Berufe und Rezepte, DKP mit Lootmaster, Raidgruppen und Raid-Leiste. Ein Fork von Guildy (GPL-3.0).
 ## Author: Unbroken (fork of Guildy by Conoar)
-## Version: 2.2.1
+## Version: 2.3.0
 ## IconTexture: Interface\Icons\INV_Shirt_GuildTabard_01
 ## X-Website: https://github.com/eagleffz/unbroken-guildmanager
 ## X-License: GPL-3.0-or-later
 ## X-Original: Guildy by Conoar, https://github.com/svengabr/Guildy
 ## SavedVariables: UnbrokenGMDB
-## OptionalDeps: EllesmereUI
+## OptionalDeps: EllesmereUI, ForeverLevelingBiS
 
 Libs\LibDeflate\LibDeflate.lua
 Libs\json\json.lua
@@ -52,6 +52,7 @@ Core\Tenure.lua
 Core\Blacklist.lua
 Core\DKP.lua
 Core\RaidGroups.lua
+Core\LootTables.lua
 Core\Events.lua
 Core\GuildLog.lua
 Core\News.lua
@@ -87,6 +88,8 @@ Game\OfficerFeed.lua
 Game\SoftRes.lua
 Game\SoftResPre.lua
 Game\LootCouncil.lua
+Game\LootWish.lua
+Game\WishList.lua
 Game\Market.lua
 Game\Orders.lua
 Game\MarketItems.lua
@@ -139,7 +142,12 @@ UI\DKPWindows.lua
 UI\DKPRules.lua
 UI\CallToArms.lua
 UI\SoftResWindow.lua
+UI\LootWish.lua
 UI\LootCouncil.lua
+UI\WishList.lua
+UI\DemoBar.lua
+UI\DemoPanel.lua
+UI\BoardPopup.lua
 UI\DKPSounds.lua
 UI\DKPHud.lua
 UI\DKPTrade.lua

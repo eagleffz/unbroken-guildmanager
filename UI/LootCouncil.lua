@@ -3,7 +3,7 @@
 --     a note); opens by itself when the loot master puts an item up.
 --   UI.LootCouncil (Show/Toggle): the council's window: the items up, per item the answers with the item
 --     worn, the attendance and the loot of the last weeks, the line-up and the votes; the loot master gives.
---   The tab "lootcouncil" (with the guild on loot council): the loot history, the priority list, the council.
+--   The tab "lootcouncil" (with the guild on loot council): the loot lists (UI/LootWish.lua) with their log of wishes, priorities and the loot given, the council.
 -- /lc opens the council window for the council, the answer window for the others.
 local _, ns = ...
 
@@ -99,6 +99,7 @@ local function BuildRespond()
   area:SetSize(330, 34)
   area:EnableMouse(true)
   area:SetScript("OnEnter", function(self) local item = rwSid and LC.Get(rwSid); ItemTooltip(self, item and item.link) end)
+  area:SetScript("OnMouseUp", function() local item = rwSid and LC.Get(rwSid); if item then UI.LootWish.ItemClick(item.link) end end)
   area:SetScript("OnLeave", function() GameTooltip:Hide() end)
   rw.Time = W.Text(rw, "GameFontHighlightSmall")
   rw.Time:SetPoint("TOPRIGHT", -14, -44)
@@ -200,8 +201,7 @@ function RW.Refresh()
   local worn = {}
   for i, id in ipairs(LC.Worn(item.link)) do worn[i] = ns.GameSR.Link(id) end
   rw.Worn:SetText(#worn > 0 and (L.LC_WORN:format(table.concat(worn, ", "))) or "")
-  local prio = LC.Prio(item.id)
-  rw.Prio:SetText(prio and L.LC_PRIO_LINE:format(prio.t) or "")
+  rw.Prio:SetText(LCW.MyLine(item))
   for r, b in ipairs(rw.Buttons) do
     b:SetEnabled(true)
     b:SetText((item.mine == r and "» " or "") .. LC.Colored(r))
@@ -217,13 +217,62 @@ function RW.Show(sid)
   RW.Refresh()
 end
 
+-- The priority line of an item: the roster's class priority and who set it (Game/LootWish.lua), then the
+-- council's note of the old priority list
+function LCW.PrioLine(item)
+  local L = ns.L
+  local LW = ns.GameLW
+  local parts = {}
+  local r = LW and LW.ItemRoster(item)
+  local p = r and LW.SeesPrio() and LW.Prio(r.k, item.id)
+  if p then
+    parts[#parts + 1] = L.LW_PRIO_LINE:format(r.n, LW.PrioText(p)) .. Gray("  " .. L.LW_SET_BY:format(Colored(p.by), date("%d.%m.", p.ts)))
+  end
+  local note = ns.GameLC.Prio(item.id)
+  if note then parts[#parts + 1] = L.LC_PRIO_LINE:format(note.t) end
+  return table.concat(parts, "   ")
+end
+
+-- the player's own general wish list (Game/WishList.lua): "on your wish list, #n", nil when not
+local function GeneralWish(item)
+  local gw = ns.GameWishList and item and ns.GameWishList.Has(ns.PlayerName(), item.id)
+  if not gw or gw.got then return nil end
+  return "|cff7fbfff" .. ns.L.WL_YOU_ON_LIST:format(gw.rank) .. "|r"
+end
+
+-- The answer window's line: where the player stands, the class's place and the own wish
+function LCW.MyLine(item)
+  local L = ns.L
+  local LW = ns.GameLW
+  local r = LW and LW.ItemRoster(item)
+  if not r then
+    local gw = GeneralWish(item)
+    local prio = LCW.PrioLine(item)
+    if gw then return prio ~= "" and (gw .. " · " .. prio) or gw end
+    return prio
+  end
+  local parts = {}
+  local p = LW.SeesPrio() and LW.Prio(r.k, item.id)
+  local place = p and LW.PrioRank(p, ns.PlayerName())
+  if place then parts[#parts + 1] = "|cff4ce64c" .. L.LW_YOU_PRIO:format(place) .. "|r"
+  elseif p then parts[#parts + 1] = Gray(L.LW_YOU_NO_PRIO) end
+  local raidKey = ns.LootTables.Where(item.id)
+  for i, id in ipairs(raidKey and LW.Wish(r.k, raidKey, ns.PlayerName()) or {}) do
+    if id == item.id then parts[#parts + 1] = "|cffffd100" .. L.LW_YOU_WISH:format(i) .. "|r" end
+  end
+  local gw = GeneralWish(item)
+  if gw then parts[#parts + 1] = gw end
+  if #parts == 0 then return LCW.PrioLine(item) end
+  return table.concat(parts, " · ")
+end
+
 -- the council's window ---------------------------------------------------------------------------------
 
 local cw
 local cwSid -- the item picked
 local LEFT_W = 236
 
-local COLS = { name = 4, resp = 118, ilvl = 212, worn = 254, att = 366, loot = 420, kader = 458, votes = 518 }
+local COLS = { name = 4, resp = 118, ilvl = 212, worn = 254, att = 366, loot = 420, kader = 458, votes = 518, prio = 560, wish = 608 }
 
 -- The candidate's average item level as the member list shows it (the synced stats, Core/Stats.lua),
 -- as text ("61,4"), nil when not known (a player from outside the guild, no Guildmanager)
@@ -239,11 +288,27 @@ end
 local function BuildCouncil()
   local L = ns.L
   local LC = ns.GameLC
-  cw = Window("UnbrokenGMLootCouncil", 980, 510, "lcCouncilPoint", 0, 40)
+  cw = Window("UnbrokenGMLootCouncil", 1080, 510, "lcCouncilPoint", 0, 40)
   -- closed with items still up: how to get it back
   cw:HookScript("OnHide", function() if LC.List(true)[1] then ns.Print(L.LC_REOPEN_HINT) end end)
   cw.Title = W.Text(cw, "GameFontNormalLarge", L.LC_COUNCIL_TITLE)
   cw.Title:SetPoint("TOPLEFT", 12, -12)
+  -- the raid's roster of the loot lists (Game/LootWish.lua): its priorities and wishes; the loot master can
+  -- pick it when the raid planner does not say (a raid started without a line-up)
+  cw.Roster = W.MenuButton(cw, "", function()
+    local LW = ns.GameLW
+    local now = LW.RaidRoster()
+    local items = { { text = L.LW_RAID_ROSTER, isTitle = true } }
+    for _, r in ipairs(LW.Rosters()) do
+      items[#items + 1] = { text = r.n, checked = now == r.k, onClick = function() Say(LW.SetRaidRoster(r.k)) end }
+    end
+    if #items == 1 then items[2] = { text = Gray(L.LW_NO_ROSTER), disabled = true } end
+    return items
+  end, 120, 200)
+  cw.Roster:SetPoint("TOPRIGHT", -40, -10)
+  W.Tooltip(cw.Roster, L.LW_RAID_ROSTER, L.LW_RAID_ROSTER_TIP)
+  cw.RosterLabel = W.Text(cw, "GameFontNormalSmall", L.LW_ROSTER)
+  cw.RosterLabel:SetPoint("RIGHT", cw.Roster, "LEFT", -6, 0)
 
   -- left: the items up
   local itemsTitle = W.Text(cw, "GameFontNormal", L.LC_ITEMS)
@@ -264,6 +329,7 @@ local function BuildCouncil()
     row.Link:SetPoint("RIGHT", row.State, "LEFT", -6, 0)
     row.Link:SetWordWrap(false)
     row:SetScript("OnMouseUp", function(self)
+      if UI.LootWish.ItemClick(self.item.link) then return end
       cwSid = self.item.sid
       LCW.Refresh()
     end)
@@ -282,7 +348,7 @@ local function BuildCouncil()
       row.State:SetText(Gray(count .. "  " .. Clock(LC.Left(item))))
     end
   end)
-  cw.Items:Place(8, -60, -(980 - LEFT_W), 50)
+  cw.Items:Place(8, -60, -(1080 - LEFT_W), 50)
   cw.NoItems = W.Text(cw, "GameFontDisableSmall", L.LC_NOTHING_UP)
   cw.NoItems:SetPoint("TOPLEFT", 14, -64)
   cw.NoItems:SetWidth(LEFT_W - 20)
@@ -301,15 +367,49 @@ local function BuildCouncil()
   area:SetSize(400, 32)
   area:EnableMouse(true)
   area:SetScript("OnEnter", function(self) local item = cwSid and LC.Get(cwSid); ItemTooltip(self, item and item.link) end)
+  area:SetScript("OnMouseUp", function() local item = cwSid and LC.Get(cwSid); if item then UI.LootWish.ItemClick(item.link) end end)
   area:SetScript("OnLeave", function() GameTooltip:Hide() end)
   cw.State = W.Text(cw, "GameFontHighlightSmall")
   cw.State:SetPoint("TOPLEFT", x0 + 38, -56)
   cw.State:SetPoint("RIGHT", -14, 0)
   cw.State:SetWordWrap(false)
+  -- the council's note on the item (free text, every raid): edited in place of the priority line
+  cw.NoteButton = W.Button(cw, L.LW_NOTE_EDIT, function()
+    local item = cwSid and LC.Get(cwSid)
+    if not item then return end
+    local note = LC.Prio(item.id)
+    cw.NoteEdit:SetText(note and note.t or "")
+    cw.NoteEdit:Show()
+    cw.Prio:Hide()
+    cw.NoteEdit:SetFocus()
+  end, 70, { small = true })
+  cw.NoteButton:SetHeight(18)
+  cw.NoteButton:SetPoint("TOPRIGHT", -14, -72)
+  W.Tooltip(cw.NoteButton, L.LW_NOTE, L.LW_NOTE_TIP)
   cw.Prio = W.Text(cw, "GameFontNormalSmall")
   cw.Prio:SetPoint("TOPLEFT", x0, -76)
-  cw.Prio:SetPoint("RIGHT", -14, 0)
+  cw.Prio:SetPoint("RIGHT", cw.NoteButton, "LEFT", -8, 0)
   cw.Prio:SetWordWrap(false)
+  cw.NoteEdit = W.EditBox(cw, 300)
+  cw.NoteEdit:SetPoint("TOPLEFT", x0 + 4, -72)
+  cw.NoteEdit:SetPoint("RIGHT", cw.NoteButton, "LEFT", -8, 0)
+  cw.NoteEdit:SetMaxLetters(80)
+  cw.NoteEdit:Hide()
+  local function NoteDone()
+    cw.NoteEdit:Hide()
+    cw.Prio:Show()
+    LCW.Refresh()
+  end
+  cw.NoteEdit:SetScript("OnEnterPressed", function(self)
+    local item = cwSid and LC.Get(cwSid)
+    if item then Say(LC.SetPrio(item.id, self:GetText())) end
+    self:ClearFocus()
+    NoteDone()
+  end)
+  cw.NoteEdit:SetScript("OnEscapePressed", function(self)
+    self:ClearFocus()
+    NoteDone()
+  end)
   -- the council's own answer to the item picked (the council has no answer window of its own): five
   -- answers and a note, the answer given marked; it can be changed while the item is up
   cw.MyLabel = W.Text(cw, "GameFontNormalSmall", L.LC_MY_ANSWER_LINE)
@@ -341,7 +441,7 @@ local function BuildCouncil()
   -- the column heads
   cw.Heads = {}
   local heads = { name = L.LC_COL_NAME, resp = L.LC_COL_RESP, ilvl = L.COL_ILVL, worn = L.LC_COL_WORN, att = L.LC_COL_ATT,
-    loot = L.LC_COL_LOOT, kader = L.LC_COL_KADER, votes = L.LC_COL_VOTES }
+    loot = L.LC_COL_LOOT, kader = L.LC_COL_KADER, votes = L.LC_COL_VOTES, prio = L.LW_COL_PRIO, wish = L.LW_COL_WISH }
   for key, text in pairs(heads) do
     local h = W.Text(cw, "GameFontDisableSmall", text)
     h:SetPoint("TOPLEFT", x0 + COLS[key], -124)
@@ -364,6 +464,8 @@ local function BuildCouncil()
     row.Loot = Cell(row, "loot", 36)
     row.Kader = Cell(row, "kader", 56)
     row.Votes = Cell(row, "votes", 40)
+    row.PrioRank = Cell(row, "prio", 44)
+    row.WishRank = Cell(row, "wish", 44)
     row.Give = W.Button(row, L.LC_GIVE, function(self)
       local c = self:GetParent().cand
       if not c or not cwSid then return end
@@ -391,6 +493,19 @@ local function BuildCouncil()
       local ilvl = ItemLevelText(c.name)
       if ilvl then GameTooltip:AddLine(L.STAT_ILVL .. ": " .. ilvl, 0.7, 0.7, 0.7) end
       if c.t then GameTooltip:AddLine(c.t, 1, 1, 1, true) end
+      -- the wish and since when (the log, Game/LootWish.lua)
+      local LW = ns.GameLW
+      local item = cwSid and LC.Get(cwSid)
+      local roster = c.wr and LW and LW.SeesWishes() and LW.ItemRoster(item)
+      if roster then
+        local since = LW.WishedSince(roster.k, item.id, c.name)
+        GameTooltip:AddLine(L.LW_WISH_SINCE:format(c.wr, since and date("%d.%m.%y", since) or "?"), 1, 0.82, 0)
+      end
+      local gw = ns.GameWishList and item and ns.GameWishList.Has(c.name, item.id)
+      if gw and not gw.got then
+        GameTooltip:AddLine(L.WL_ON_LIST:format(gw.rank, date("%d.%m.%y", gw.added or 0))
+          .. (gw.level and ("  " .. ns.GameWishList.LevelText(gw.level)) or "") .. (gw.note and ("  " .. gw.note) or ""), 0.7, 0.85, 1, true)
+      end
       for _, id in ipairs(c.e) do GameTooltip:AddLine(L.LC_WORN:format(ns.GameSR.Link(id))) end
       if #c.votes > 0 then
         if ns.GameDKP.LootOpt("lcVotes") == "open" or LC.IsLM(LC.Get(cwSid)) then
@@ -429,6 +544,9 @@ local function BuildCouncil()
     row.Vote:SetShown(open and LC.CanVote() and c.r ~= LC.PASS)
     row.Vote:SetText(voted and ("» " .. L.LC_VOTE) or L.LC_VOTE)
     row.Give:SetShown(open and LC.IsLM(item))
+    row.PrioRank:SetText(c.pr and ns.GameLW.SeesPrio() and ("|cff4ce64c" .. c.pr .. ".|r") or Gray("-"))
+    -- the roster's wish (gold), else the general wish list (gray, in brackets)
+    row.WishRank:SetText(c.wr and ns.GameLW.SeesWishes() and ("|cffffd100#" .. c.wr .. "|r") or c.gl and Gray("(#" .. c.gl .. ")") or Gray("-"))
   end)
   cw.List:Place(x0 - 4, -140, -14, 74)
   cw.Empty = W.Text(cw, "GameFontDisableSmall", L.LC_NO_ANSWERS)
@@ -470,6 +588,12 @@ function LCW.Refresh()
   local LC = ns.GameLC
   local list = LC.List(false)
   cw.Title:SetText((ns.GameDKP.demo and ("|cffff9933" .. L.DKP_DEMO_BANNER .. "|r  ") or "") .. L.LC_COUNCIL_TITLE)
+  local raidRoster = ns.GameLW.Roster(ns.GameLW.RaidRoster())
+  local hasRaid = ns.GameDKP.Raid() ~= nil and #ns.GameLW.Rosters() > 0
+  cw.Roster:SetShown(hasRaid)
+  cw.RosterLabel:SetShown(hasRaid)
+  cw.Roster:SetText(raidRoster and raidRoster.n or Gray(L.LW_NO_ROSTER))
+  cw.Roster:SetEnabled(ns.GameDKP.CanEdit() and not ns.GameDKP.demo)
   local item = cwSid and LC.Get(cwSid)
   if not item then
     item = LC.List(true)[1] or list[#list]
@@ -496,6 +620,7 @@ function LCW.Refresh()
     cw.Link:SetText(Gray(L.LC_NOTHING_UP))
     cw.State:SetText("")
     cw.Prio:SetText("")
+    cw.NoteButton:Hide()
     cw.List:SetItems({})
     cw.Empty:Hide()
     cw.Missing:SetText("")
@@ -514,12 +639,40 @@ function LCW.Refresh()
     state = L.LC_STATE:format(Colored(item.lm), left > 0 and Clock(left) or ("|cffff9933" .. L.LC_TIME_UP .. "|r"), #cands - passed, passed)
   end
   cw.State:SetText(state)
-  local prio = LC.Prio(item.id)
-  cw.Prio:SetText(prio and L.LC_PRIO_LINE:format(prio.t) or "")
+  cw.Prio:SetText(LCW.PrioLine(item))
+  cw.NoteButton:SetShown(LC.CanVote() and not ns.GameDKP.demo)
   cw.List:SetItems(cands)
   cw.Empty:SetShown(#cands == 0)
   local missing = item.done and {} or LC.Missing(item)
-  for i, name in ipairs(missing) do missing[i] = Colored(name) end
+  -- who wishes for it but has not answered yet: first, with their wish
+  local wish = {}
+  local LW = ns.GameLW
+  local roster = LW.SeesWishes() and LW.ItemRoster(item)
+  for _, w in ipairs(roster and LW.Wishers(roster.k, item.id) or {}) do wish[ns.Names.Key(w.name)] = w.rank end
+  -- (else the general wish list: after them, 50 + its place)
+  local general, generalLevel = {}, {}
+  for _, name in ipairs(missing) do
+    local gw = ns.GameWishList and ns.GameWishList.Has(name, item.id)
+    if gw and not gw.got and not wish[ns.Names.Key(name)] then
+      general[ns.Names.Key(name)] = gw.rank
+      generalLevel[ns.Names.Key(name)] = gw.level
+    end
+  end
+  table.sort(missing, function(a, b)
+    local ka, kb = ns.Names.Key(a), ns.Names.Key(b)
+    local wa = wish[ka] or (general[ka] and 50 + general[ka]) or 999
+    local wb = wish[kb] or (general[kb] and 50 + general[kb]) or 999
+    if wa ~= wb then return wa < wb end
+    return a < b
+  end)
+  for i, name in ipairs(missing) do
+    local rank = wish[ns.Names.Key(name)]
+    local gl = general[ns.Names.Key(name)]
+    missing[i] = Colored(name) .. (rank and ("|cffffd100 (" .. L.LW_WISH_N:format(rank) .. ")|r")
+      or gl and ("|cff7fbfff (" .. L.WL_LIST_N:format(gl) .. "|r"
+        .. (generalLevel[ns.Names.Key(name)] and (", " .. ns.GameWishList.LevelText(generalLevel[ns.Names.Key(name)])) or "")
+        .. "|cff7fbfff)|r") or "")
+  end
   cw.Missing:SetText(#missing > 0 and L.LC_MISSING:format(#missing, table.concat(missing, ", ")) or "")
 end
 
@@ -565,27 +718,7 @@ SlashCmdList.UNBROKENGMLOOTCOUNCIL = function(msg)
   LCW.Open()
 end
 
--- the tab: history, priority list, council --------------------------------------------------------------
-
-local function Suggest(parent, box, enter)
-  local drop = UI.Market.Suggestions(parent, box, function(text) return ns.MarketItems.SuggestLoot(text, 8) end,
-    function(e)
-      box:SetText(ns.GameSR.Link(e.id))
-      box:SetFocus()
-    end)
-  box:HookScript("OnTextChanged", function(self, userInput)
-    if userInput then drop:Update(self:GetText() or "", true) else drop:Hide() end
-  end)
-  box:SetScript("OnEnterPressed", function()
-    if not drop:Take() then enter() end
-  end)
-  return drop
-end
-
-local function ItemOf(text)
-  text = text or ""
-  return text:match("|H(item:[%d:%-]+)|h") or ns.MarketItems.Resolve(text) or text
-end
+-- the tab: the loot lists (UI/LootWish.lua; its log has the loot given too), the council ---------------------
 
 local function Hinted(box, hint)
   box.Hint = W.Text(box, "GameFontDisableSmall", hint)
@@ -599,12 +732,13 @@ end
 local function BuildTab(panel)
   local L = ns.L
   local LC = ns.GameLC
-  local view = { show = "history" }
+  local view = { show = "wishes" }
   local page = W.Page(panel)
   local body = page.Body
 
   view.Show = page:Left(W.Segmented(page.Bar, {
-    { value = "history", text = L.LC_TAB_HISTORY }, { value = "prio", text = L.LC_TAB_PRIO },
+    { value = "wishes", text = L.LW_TAB_WISHES }, { value = "lists", text = L.LW_TAB_LISTS },
+    { value = "log", text = L.LW_TAB_LOG }, { value = "rosters", text = L.LW_TAB_ROSTERS },
     { value = "council", text = L.LC_TAB_COUNCIL },
   }, function(value)
     view.show = value
@@ -616,108 +750,10 @@ local function BuildTab(panel)
     if ns.GameDKP.demo then ns.GameDKPDemo.Toggle() else ns.GameDKPDemo.LC() end
   end, 110, { small = true }))
   W.Tooltip(view.Demo, L.LC_DEMO, L.LC_DEMO_TIP)
-  view.Search = page:Right(Hinted(W.EditBox(page.Bar, 160), L.LC_SEARCH))
-  view.Search:HookScript("OnTextChanged", function() view:Refresh() end)
   view.Info = page:Fill(W.Text(page.Bar, "GameFontDisableSmall"))
 
-  -- the history
-  local history = ns.CreateFrame("Frame", nil, body)
-  history:SetAllPoints()
-  view.History = W.ScrollList(history, 20, function(row)
-    row:EnableMouse(true)
-    row.Date = W.Text(row, "GameFontDisableSmall")
-    row.Date:SetPoint("LEFT", 6, 0)
-    row.Date:SetWidth(80)
-    row.Link = W.Text(row, "GameFontHighlightSmall")
-    row.Link:SetPoint("LEFT", 90, 0)
-    row.Link:SetWidth(240)
-    row.Link:SetWordWrap(false)
-    row.Name = W.Text(row, "GameFontHighlightSmall")
-    row.Name:SetPoint("LEFT", 340, 0)
-    row.Name:SetWidth(130)
-    row.Reason = W.Text(row, "GameFontHighlightSmall")
-    row.Reason:SetPoint("LEFT", 480, 0)
-    row.Reason:SetPoint("RIGHT", -6, 0)
-    row.Reason:SetWordWrap(false)
-    row:SetScript("OnEnter", function(self) ItemTooltip(self, self.entry and self.entry.link) end)
-    row:SetScript("OnLeave", function() GameTooltip:Hide() end)
-  end, function(row, e)
-    row.entry = e
-    row.Date:SetText(date("%d.%m.%y", e.ts))
-    row.Link:SetText(e.link or "?")
-    row.Name:SetText(Colored(e.name))
-    local how = (e.how == "de" and L.DKP_REASON_DE) or (e.how == "self" and L.DKP_REASON_SELF) or nil
-    row.Reason:SetText(Gray(how or e.reason or ""))
-  end)
-  view.History:Place(4, -4, -4, 4)
-  view.HistoryEmpty = W.Text(history, "GameFontDisableSmall", L.LC_HISTORY_NONE)
-  view.HistoryEmpty:SetPoint("TOPLEFT", 10, -10)
-
-  -- the priority list
-  local prio = ns.CreateFrame("Frame", nil, body)
-  prio:SetAllPoints()
-  view.PrioItem = Hinted(W.EditBox(prio, 240), L.RES_INPUT_HINT)
-  view.PrioItem:SetPoint("TOPLEFT", 10, -6)
-  view.PrioText = Hinted(W.EditBox(prio, 320), L.LC_PRIO_HINT)
-  view.PrioText:SetPoint("LEFT", view.PrioItem, "RIGHT", 10, 0)
-  view.PrioText:SetMaxLetters(80)
-  local function SetPrio()
-    local ok, why = LC.SetPrio(ItemOf(view.PrioItem:GetText()), view.PrioText:GetText())
-    if ok then
-      view.PrioItem:SetText("")
-      view.PrioText:SetText("")
-      view.PrioItem:ClearFocus()
-      view.PrioText:ClearFocus()
-    end
-    Say(ok, why)
-  end
-  view.PrioSet = W.Button(prio, L.LC_PRIO_SET, SetPrio, 80, { small = true })
-  view.PrioSet:SetPoint("LEFT", view.PrioText, "RIGHT", 8, 0)
-  W.Tooltip(view.PrioSet, L.LC_PRIO_SET, L.LC_PRIO_TIP)
-  Suggest(prio, view.PrioItem, function() view.PrioText:SetFocus() end)
-  view.PrioText:SetScript("OnEnterPressed", SetPrio)
-  if rawget(_G, "ChatEdit_InsertLink") then
-    hooksecurefunc("ChatEdit_InsertLink", function(link)
-      if prio:IsVisible() and view.PrioItem:HasFocus() and type(link) == "string" and link:find("item:", 1, true) then
-        view.PrioItem:SetText(link)
-      end
-    end)
-  end
-  view.Prio = W.ScrollList(prio, 22, function(row)
-    row:EnableMouse(true)
-    row.Link = W.Text(row, "GameFontHighlightSmall")
-    row.Link:SetPoint("LEFT", 6, 0)
-    row.Link:SetWidth(260)
-    row.Link:SetWordWrap(false)
-    row.Text = W.Text(row, "GameFontHighlightSmall")
-    row.Text:SetPoint("LEFT", 276, 0)
-    row.Text:SetPoint("RIGHT", -170, 0)
-    row.Text:SetWordWrap(false)
-    row.By = W.Text(row, "GameFontDisableSmall")
-    row.By:SetPoint("RIGHT", -60, 0)
-    row.Edit = W.Button(row, "...", function(self)
-      local p = self:GetParent().prio
-      view.PrioItem:SetText(p.link)
-      view.PrioText:SetText(p.t)
-      view.PrioText:SetFocus()
-    end, 24, { small = true, pad = 8 })
-    row.Edit:SetHeight(18)
-    row.Edit:SetPoint("RIGHT", -30, 0)
-    row.Remove = W.Button(row, "|cffff5a4aX|r", function(self) Say(LC.SetPrio(self:GetParent().prio.id, nil)) end, 24,
-      { small = true, pad = 8 })
-    row.Remove:SetHeight(18)
-    row.Remove:SetPoint("RIGHT", -2, 0)
-    row:SetScript("OnEnter", function(self) ItemTooltip(self, self.prio and self.prio.link) end)
-    row:SetScript("OnLeave", function() GameTooltip:Hide() end)
-  end, function(row, p)
-    row.prio = p
-    row.Link:SetText(p.link)
-    row.Text:SetText("|cffffd100" .. p.t .. "|r")
-    row.By:SetText(Colored(p.by) .. Gray("  " .. date("%d.%m.", p.ts)))
-    row.Edit:SetShown(LC.CanVote())
-    row.Remove:SetShown(LC.CanVote())
-  end)
-  view.PrioEmpty = W.Text(prio, "GameFontDisableSmall", L.LC_PRIO_NONE)
+  -- the loot lists (UI/LootWish.lua): my wishes, the lists with the council's priorities, the rosters
+  local lists = UI.LootWish.Build(body, view)
 
   -- the council: its names (officers always), the answers' words
   local council = ns.CreateFrame("Frame", nil, body)
@@ -792,33 +828,14 @@ local function BuildTab(panel)
   function view:Refresh()
     if not panel:IsVisible() then return end
     self.Show:SetValue(self.show)
-    history:SetShown(self.show == "history")
-    prio:SetShown(self.show == "prio")
     council:SetShown(self.show == "council")
-    self.Search:SetShown(self.show == "history")
-    local can, vote = ns.GameDKP.CanEdit(), LC.CanVote()
+    for key, part in pairs(lists) do part.frame:SetShown(self.show == key) end
+    local can = ns.GameDKP.CanEdit()
     self.Demo:SetShown(ns.GameDKPDemo.Allowed() or ns.GameDKP.demo ~= nil)
     self.Demo:SetText(ns.GameDKP.demo and L.LC_DEMO_OFF or L.LC_DEMO)
-    if self.show == "history" then
-      local filter = (self.Search:GetText() or ""):lower()
-      local list = {}
-      for _, e in ipairs(LC.History(120)) do
-        local text = ((e.link or ""):match("%[(.-)%]") or ""):lower() .. " " .. tostring(e.name):lower()
-        if filter == "" or text:find(filter, 1, true) then list[#list + 1] = e end
-      end
-      self.History:SetItems(list)
-      self.HistoryEmpty:SetShown(#list == 0)
-      self.Info:SetText(Gray(L.LC_HISTORY_INFO:format(#list)))
-    elseif self.show == "prio" then
-      for _, control in ipairs({ self.PrioItem, self.PrioText, self.PrioSet }) do control:SetShown(vote) end
-      local top = vote and -34 or -4
-      self.Prio:Place(4, top, -4, 4)
-      local list = LC.PrioList()
-      self.Prio:SetItems(list)
-      self.PrioEmpty:ClearAllPoints()
-      self.PrioEmpty:SetPoint("TOPLEFT", 10, top - 6)
-      self.PrioEmpty:SetShown(#list == 0)
-      self.Info:SetText(Gray(vote and L.LC_PRIO_INFO_COUNCIL or L.LC_PRIO_INFO))
+    if lists[self.show] then
+      lists[self.show]:Refresh()
+      self.Info:SetText("")
     else
       LayoutRight()
       local names = {}
@@ -834,7 +851,7 @@ local function BuildTab(panel)
       for r, box in ipairs(self.Resp) do
         if not box:HasFocus() then box:SetText(c and c.resp[r] or "") end
         box:SetEnabled(can)
-        box.Label:SetText(L["LC_RESP_" .. r] .. Gray("  →"))
+        box.Label:SetText(L["LC_RESP_" .. r] .. Gray(":"))
       end
       self.RespSave:SetShown(can)
       self.Info:SetText(Gray(L.LC_COUNCIL_BAR:format(ns.GameDKP.LootOpt("lcTime"),
@@ -845,6 +862,8 @@ local function BuildTab(panel)
   panel:HookScript("OnShow", function() view:Refresh() end)
   ns.On("LC", function() view:Refresh() end)
   ns.On("DKP", function() view:Refresh() end)
+  ns.On("SOFTRES", function() view:Refresh() end) -- (item names that came in)
+  ns.On("ROSTERPLAN", function() view:Refresh() end)
   return view
 end
 

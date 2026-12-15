@@ -18,7 +18,7 @@ local PAD, GAP = 12, 8
 local MAX_LINES = 16
 local ICON_ALERT = "|TInterface\\DialogFrame\\UI-Dialog-Icon-AlertNew:14:14|t "
 local TILES = { "TileMembers", "TileJoins", "TileLeaves", "TileTasks", "TileInactive", "TileProbation" }
-local SECTIONS = { "MainLeft", "Tasks", "Feed", "Changes", "Newcomers", "Returners", "Probation", "Inactive", "Recruit" }
+local SECTIONS = { "MainLeft", "Tasks", "Feed", "Changes", "Newcomers", "Returners", "Probation", "Inactive", "Recruit", "Wishes" }
 
 local view, lines
 
@@ -341,6 +341,29 @@ local function FillRecruit()
   view.Recruit.Note:SetText("")
 end
 
+-- the general wish lists (Game/WishList.lua): the most wanted items not got yet; a click opens them in the tab
+local function FillWishes()
+  local L, GW = ns.L, ns.GameWishList
+  local rows = {}
+  for _, it in ipairs(GW and GW.Items() or {}) do
+    if it.n > 0 then
+      local names = {}
+      for _, w in ipairs(GW.Wishers(it.id)) do
+        if not w.got then
+          names[#names + 1] = ColoredMember(w.name) .. Gray(" #" .. w.rank)
+            .. (w.level and (" " .. GW.LevelText(w.level)) or "")
+        end
+      end
+      rows[#rows + 1] = { ns.GameSR.Link(it.id), (it.bis > 0 and (GW.LevelText(1) .. " " .. it.bis .. "  ") or "") .. "|cffffd100" .. it.n .. "|r",
+        tip = { ns.GameSR.Link(it.id), table.concat(names, ", "), L.OFD_WISH_HINT },
+        onClick = function() UI.WishList.ShowItem(it.id) end }
+    end
+  end
+  if #rows == 0 then rows[1] = { Gray(L.OFD_NO_WISHES), tip = { L.OFD_WISHES, L.OFD_WISHES_ABOUT } } end
+  view.Wishes:Fill(Cap(rows, L.OFD_WISHES))
+  view.Wishes.Note:SetText(Gray(L.OFD_WISHES_NOTE:format(GW and #GW.Players() or 0)))
+end
+
 -- DKP: negative balances, wipe requests waiting for this officer, officers on an old Guildmanager
 local function DKPTasks(tasks)
   local L, F, G = ns.L, ns.GameOfficerFeed, ns.GameDKP
@@ -493,7 +516,7 @@ function O.Refresh()
   end)
   if not ok and ns.Debug then ns.Debug("officer dashboard: " .. tostring(err)) end
   -- each box on its own: one that fails leaves the others standing
-  for _, fill in ipairs({ FillChanges, FillNewcomers, FillReturners, FillProbation, FillInactive, FillRecruit }) do
+  for _, fill in ipairs({ FillChanges, FillNewcomers, FillReturners, FillProbation, FillInactive, FillRecruit, FillWishes }) do
     local fine, why = pcall(fill)
     if not fine and ns.Debug then ns.Debug("officer dashboard: " .. tostring(why)) end
   end
@@ -514,11 +537,14 @@ local function Layout(v)
     tile:SetSize(tw, 58)
   end
   local top = ty - 58 - GAP
-  local sw = math.floor((inner - 2 * GAP) / 3)
-  local sh = math.floor((h + top - PAD - 2 * GAP) / 3)
+  -- (ten boxes: four columns; the last row has two)
+  local cols = #SECTIONS > 9 and 4 or 3
+  local rowsN = math.ceil(#SECTIONS / cols)
+  local sw = math.floor((inner - (cols - 1) * GAP) / cols)
+  local sh = math.floor((h + top - PAD - (rowsN - 1) * GAP) / rowsN)
   for i, key in ipairs(SECTIONS) do
     local box = v[key]
-    local col, row = (i - 1) % 3, math.floor((i - 1) / 3)
+    local col, row = (i - 1) % cols, math.floor((i - 1) / cols)
     box:ClearAllPoints()
     box:SetPoint("TOPLEFT", PAD + col * (sw + GAP), top - row * (sh + GAP))
     box:SetSize(sw, sh)
@@ -530,6 +556,7 @@ local function Build(panel)
   local L = ns.L
   local D = UI.Dashboard
   local v = ns.CreateFrame("Frame", nil, panel)
+  ns.On("WISHLIST", function() O.Refresh() end)
   v:SetPoint("TOPLEFT", 0, -2)
   v:SetPoint("BOTTOMRIGHT", 0, 0)
   view = v
@@ -545,10 +572,14 @@ local function Build(panel)
   v.Seen = W.Button(v, L.OFD_MARK_SEEN, function() ns.GameOfficerFeed.MarkSeen() end, 120, { small = true, maxWidth = 160 })
   v.Seen:SetPoint("TOPRIGHT", -PAD, -18)
   W.Tooltip(v.Seen, L.OFD_MARK_SEEN, L.OFD_MARK_SEEN_TIP)
+  -- every demo in one small window (UI/DemoPanel.lua)
+  v.Demo = W.Button(v, L.OFD_DEMO, function() UI.DemoPanel.Toggle() end, 110, { small = true })
+  v.Demo:SetPoint("RIGHT", v.Seen, "LEFT", -8, 0)
+  W.Tooltip(v.Demo, L.OFD_DEMO, L.OFD_DEMO_TIP)
   local tileLabels = { L.OFD_TILE_MEMBERS, L.OFD_TILE_JOINS, L.OFD_TILE_LEAVES, L.OFD_TILE_TASKS, L.OFD_INACTIVE, L.OFD_PROBATION }
   for i, key in ipairs(TILES) do v[key] = D.Tile(v, 0, 0, 10, 58, tileLabels[i]) end
   local titles = { L.OFD_MAIN_LEFT, L.OFD_TASKS, L.OFD_FEED, L.OFD_CHANGES, L.OFD_NEWCOMERS, L.OFD_RETURNERS,
-    L.OFD_PROBATION, L.OFD_INACTIVE, L.OFD_RECRUIT }
+    L.OFD_PROBATION, L.OFD_INACTIVE, L.OFD_RECRUIT, L.OFD_WISHES }
   for i, key in ipairs(SECTIONS) do v[key] = D.Section(v, titles[i], 0, 0, 10, 10, MAX_LINES) end
   v.lines = 4
   v:SetScript("OnSizeChanged", function(self)

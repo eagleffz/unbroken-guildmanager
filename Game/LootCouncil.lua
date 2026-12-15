@@ -313,6 +313,7 @@ ns.GameDKP.SYNC.DLCP = function(d)
     local p = LC.ValidatePrio(raw)
     local have = p and c.prio[p.id]
     if p and (ns.Roster.IsOfficer(p.by) or InNames(p.by)) and not Cut(p.ts)
+      and not (p.deleted and ns.Now() - p.ts > 30 * 86400) -- (taken down long ago: cleaned up, Game/LootWish.lua)
       and not (type(have) == "table" and IsInt(have.ts) and have.ts >= p.ts) then
       c.prio[p.id] = p
       taken = true
@@ -476,11 +477,25 @@ end
 function LC.Candidates(item)
   local votes = LC.Votes(item)
   local out = {}
+  -- the roster's class priority and the wish lists (Game/LootWish.lua): pr, the place of the class (nil: not
+  -- on it), wr, the place on the wish list (nil: not wished for); after the answer, before the votes
+  local LW = ns.GameLW
+  local roster = LW and LW.ItemRoster(item)
+  local prio = roster and item and LW.Prio(roster.k, item.id)
+  local wished = {}
+  for _, w in ipairs(roster and item and LW.Wishers(roster.k, item.id) or {}) do wished[ns.Names.Key(w.name)] = w.rank end
   for key, rec in pairs(item and item.resp or {}) do
-    out[#out + 1] = { key = key, name = rec.name, r = rec.r, t = rec.t, e = rec.e or {}, votes = votes[key] or {} }
+    out[#out + 1] = { key = key, name = rec.name, r = rec.r, t = rec.t, e = rec.e or {}, votes = votes[key] or {},
+      pr = prio and LW.PrioRank(prio, rec.name) or nil, wr = wished[key] }
+    -- the general wish list (Game/WishList.lua): gl, its place there while not got yet
+    local gw = ns.GameWishList and item and ns.GameWishList.Has(rec.name, item.id)
+    out[#out].gl = gw and not gw.got and gw.rank or nil
   end
   table.sort(out, function(a, b)
     if a.r ~= b.r then return a.r < b.r end
+    if (a.pr or 99) ~= (b.pr or 99) then return (a.pr or 99) < (b.pr or 99) end
+    if (a.wr or 99) ~= (b.wr or 99) then return (a.wr or 99) < (b.wr or 99) end
+    if (a.gl or 99) ~= (b.gl or 99) then return (a.gl or 99) < (b.gl or 99) end
     if #a.votes ~= #b.votes then return #a.votes > #b.votes end
     return a.key < b.key
   end)
@@ -500,7 +515,7 @@ local function Pack(item)
   local r, v = {}, {}
   for _, rec in pairs(item.resp) do r[#r + 1] = { rec.name, rec.r, rec.t or "", rec.e or {} } end
   for _, vote in pairs(item.votes) do v[#v + 1] = { vote.voter, vote.cand } end
-  return { i = item.sid, l = item.link, e = LC.Left(item), n = item.n, pl = item.plan, r = r, v = v,
+  return { i = item.sid, l = item.link, e = LC.Left(item), n = item.n, pl = item.plan, ro = item.ro, r = r, v = v,
     w = item.done and item.done.name or nil, x = item.done and item.done.none or nil }
 end
 
@@ -532,6 +547,7 @@ local function Upsert(d, sender)
   end
   item.n = tonumber(d.n) or item.n or 0
   item.plan = type(d.pl) == "string" and d.pl:sub(1, 60) or item.plan
+  item.ro = type(d.ro) == "string" and d.ro:sub(1, 40) or item.ro
   item.ends = ns.Now() + math.min(600, math.max(0, tonumber(d.e) or 0))
   item.created = item.created or ns.Now()
   return item, new
@@ -556,9 +572,9 @@ function LC.Start(link, key, slot)
   local raid = ns.GameDKP.Raid()
   local item = { sid = ("%x%x"):format(math.random(0, 65535), ns.Now() % 65536) .. math.random(10, 99), link = link,
     id = ns.GameSR.ItemID(link), n = NextNumber(), key = key, slot = slot, lm = ns.PlayerName(), ends = ns.Now() + seconds,
-    plan = raid and raid.plan or nil, resp = {}, votes = {}, created = ns.Now() }
+    plan = raid and raid.plan or nil, ro = ns.GameLW and ns.GameLW.RaidRoster() or nil, resp = {}, votes = {}, created = ns.Now() }
   Items()[item.sid] = item
-  Send("LCO", { i = item.sid, l = link, e = seconds, n = item.n, pl = item.plan }, "GROUP")
+  Send("LCO", { i = item.sid, l = link, e = seconds, n = item.n, pl = item.plan, ro = item.ro }, "GROUP")
   Announce(L().LC_SAY:format(item.n, link, item.n))
   Changed()
   -- (the demo: its invented raiders answer, its invented council votes)
@@ -583,7 +599,7 @@ function LC.Extend(sid, seconds)
   local item = LC.Get(sid)
   if not item or item.done or not LC.IsLM(item) then return false end
   item.ends = math.max(item.ends or 0, ns.Now()) + (seconds or 30)
-  Send("LCO", { i = item.sid, l = item.link, e = LC.Left(item), n = item.n, pl = item.plan }, "GROUP")
+  Send("LCO", { i = item.sid, l = item.link, e = LC.Left(item), n = item.n, pl = item.plan, ro = item.ro }, "GROUP")
   Changed()
   return true
 end
@@ -727,6 +743,17 @@ function GROUP.LCE(d, sender)
   local item = LC.Get(d.i)
   if not item or not ns.Names.Same(item.lm, sender) then return end
   item.done = type(d.w) == "string" and { name = d.w } or { none = true }
+  Changed()
+end
+
+-- the loot master picked the raid's roster later (Game/LootWish.lua): the open items without one take it
+function LC.SetOpenRoster(k)
+  for _, item in pairs(Items()) do
+    if LC.IsLM(item) and not item.done and item.ro ~= k then
+      item.ro = k
+      Send("LCS", Pack(item), "GROUP")
+    end
+  end
   Changed()
 end
 
