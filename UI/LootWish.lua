@@ -1479,7 +1479,10 @@ local function BuildLog(body, view)
         or L.LW_LOG_PRIO:format(LW.ClassText(first[1], first[2], false) .. (#e.l > 1 and (" +" .. (#e.l - 1)) or ""))) .. "|r"
     end
     row.What:SetText(what)
-    row.Item:SetText(e.link or ns.GameSR.Link(e.i))
+    -- (with "all raids" its raid's icon in front)
+    local allRaids = v.Head.PickedRaid().key == "all"
+    row.Item:SetText((allRaids and ns.LootTables.IconText(e.d or ns.LootTables.Where(e.i) or "", 14) or "")
+      .. (e.link or ns.GameSR.Link(e.i)))
   end)
   v.List:Place(4, -46, -4, 4)
   v.Empty = W.Text(pane, "GameFontDisableSmall", L.LW_LOG_EMPTY)

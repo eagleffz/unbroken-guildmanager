@@ -185,3 +185,7 @@ Unbroken Guildmanager's own: loot lists for the loot council, with rosters, clas
 
 Also in this version: the loot council tab loses its own history and priority-notes pages (the loot given now shows in the loot lists' log, the notes are edited at the item); old loot-list data is cleaned up on its own; items in the lists can be linked and tried on.
 Also in this version: a general wish list for every member (`Game/WishList.lua`, `UI/WishList.lua`), shown on the officers' dashboard and in the loot council's windows; the loot lists get the raids' trash drops (item IDs from foreverchanges.pro and wowhead.com).
+
+## 2026-12-15 · version 2.3.1
+
+The general wish list grouped by raid in the guild view (`UI/WishList.lua`); raid icons in the officers' dashboard and the loot log (`UI/OfficerDashboard.lua`, `UI/LootWish.lua`).

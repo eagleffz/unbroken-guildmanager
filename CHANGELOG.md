@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.3.1 (2026-12-15)
+
+- Wunschliste, Gilde: „Nach Item“ ist nach Raid gruppiert (mit Icon, die Plätze bleiben die der ganzen Liste), ebenso die Liste eines Spielers bei „Nach Spieler“.
+- O-Dashboard „Wunschlisten“ und Log mit „Alle Raids“: das Raid-Icon steht vor jedem Item.
+
 ## 2.3.0 (2026-12-15)
 
 - Lootcouncil, neu: Lootlisten für Onyxias Hort, Barrow Deeps und Hyjal-Gipfel (Item-IDs und Bosse von thatsmybis.com). Bei Barrow Deeps fehlen dort noch die letzten drei Bosse.

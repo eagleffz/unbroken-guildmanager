@@ -305,6 +305,31 @@ local function Grouped(list)
   return out
 end
 
+-- a raid's head in a grouped list (Grouped): AddHead on creating the row, ShowHead on filling it (true
+-- when the row is a head)
+local function AddHead(row)
+  row.Head = W.Text(row, "GameFontNormal")
+  row.Head:SetPoint("BOTTOMLEFT", 6, 4)
+  row.Head:SetPoint("RIGHT", -8, 0)
+  row.Head:SetJustifyH("LEFT")
+  row.HeadLine = row:CreateTexture(nil, "ARTWORK")
+  row.HeadLine:SetColorTexture(1, 0.82, 0, 0.25)
+  row.HeadLine:SetHeight(1)
+  row.HeadLine:SetPoint("BOTTOMLEFT", 4, 1)
+  row.HeadLine:SetPoint("BOTTOMRIGHT", -4, 1)
+end
+local function ShowHead(row, e)
+  local head = e.head ~= nil
+  row.Head:SetShown(head)
+  row.HeadLine:SetShown(head)
+  for _, part in ipairs({ row.Rank, row.Icon.Border, row.Link, row.Sub, row.Count }) do part:SetShown(not head) end
+  if not head then return false end
+  row.Sel:Hide()
+  local raid = ns.LootTables.Raid(e.head)
+  row.Head:SetText((raid and (ns.LootTables.IconText(e.head) .. raid.name) or ns.L.WL_OTHER_ITEMS) .. Gray("  (" .. e.n .. ")"))
+  return true
+end
+
 local function BuildMine(body, view)
   local L = ns.L
   local h = H()
@@ -599,27 +624,34 @@ local function BuildGuild(body, view)
     ItemRow(row, false)
     row.Count = W.Text(row, "GameFontNormal")
     row.Count:SetPoint("RIGHT", -10, 0)
+    AddHead(row)
     row.Link:SetPoint("RIGHT", -50, 0)
     row.Sub:SetPoint("RIGHT", -50, 0)
     row:SetScript("OnEnter", function(self)
       if self.id then h.ItemTip(self, self.id) end
     end)
     row:SetScript("OnMouseUp", function(self)
+      if not self.key then return end
       if self.id and UI.LootWish.ItemClick(self.id) then return end
       v.sel = self.key
       view:Refresh()
     end)
   end, function(row, e, index)
+    if ShowHead(row, e) then
+      row.key, row.id = nil, nil
+      return
+    end
     row.key = e.key
     row.Sel:SetShown(v.sel == e.key)
     if e.id then
       row.id = e.id
-      row.Rank:SetText(index .. ".")
+      row.Rank:SetText((e.place or index) .. ".")
       row.Icon.Border:Show()
       row.Icon:SetDesaturated(false)
       row.Icon:SetTexture(h.Icon(e.id))
       row.Link:SetText(ns.GameSR.Link(e.id))
-      row.Sub:SetText((e.bis > 0 and (Level(1) .. " " .. e.bis .. "  ·  ") or "") .. Where(e.id))
+      local _, boss = ns.LootTables.Where(e.id)
+      row.Sub:SetText((e.bis > 0 and (Level(1) .. " " .. e.bis .. (boss and "  ·  " or "")) or "") .. (boss or ""))
       row.Count:SetText(e.n .. (e.got > 0 and Gray(" +" .. e.got) or ""))
     else
       row.id = nil
@@ -641,6 +673,7 @@ local function BuildGuild(body, view)
   v.Title:SetWordWrap(false)
   v.Detail = W.ScrollList(right, 32, function(row)
     ItemRow(row, false)
+    AddHead(row)
     row:SetScript("OnEnter", function(self)
       local lines = {}
       if self.w and self.w.note then lines[1] = "|cffffd100" .. self.w.note .. "|r" end
@@ -650,6 +683,10 @@ local function BuildGuild(body, view)
       if self.id then UI.LootWish.ItemClick(self.id) end
     end)
   end, function(row, w)
+    if ShowHead(row, w) then
+      row.w, row.id = nil, nil
+      return
+    end
     row.w = w
     row.Sel:Hide()
     if v.by == "items" then
@@ -668,8 +705,8 @@ local function BuildGuild(body, view)
       local sub = {}
       if w.level then sub[#sub + 1] = Level(w.level) end
       if w.note then sub[#sub + 1] = "|cffffd100" .. w.note .. "|r" end
-      local where = Where(w.id)
-      if where ~= "" then sub[#sub + 1] = where end
+      local _, boss = ns.LootTables.Where(w.id)
+      if boss then sub[#sub + 1] = boss end
       row.Sub:SetText(table.concat(sub, "  ·  "))
     end
   end)
@@ -680,8 +717,8 @@ local function BuildGuild(body, view)
     local filter = (self.Search:GetText() or ""):lower()
     local list = {}
     if self.by == "items" then
-      for _, it in ipairs(GW().Items()) do
-        it.key = it.id
+      for i, it in ipairs(GW().Items()) do
+        it.key, it.place = it.id, i
         local text = h.Name(it.id):lower()
         if filter == "" or text:find(filter, 1, true) then list[#list + 1] = it end
       end
@@ -694,7 +731,8 @@ local function BuildGuild(body, view)
     local found = false
     for _, e in ipairs(list) do if e.key == self.sel then found = true end end
     if not found then self.sel = list[1] and list[1].key or nil end
-    self.List:SetItems(list)
+    -- the items by raid (the places stay those of the whole list: most wanted first)
+    self.List:SetItems(self.by == "items" and Grouped(list) or list)
     self.Empty:SetShown(#list == 0)
     if not self.sel then
       self.Title:SetText("")
@@ -704,7 +742,7 @@ local function BuildGuild(body, view)
       self.Detail:SetItems(GW().Wishers(self.sel))
     else
       self.Title:SetText(L.WL_LIST_OF:format(h.Colored(self.sel)))
-      self.Detail:SetItems(GW().List(self.sel))
+      self.Detail:SetItems(Grouped(GW().List(self.sel)))
     end
     view.Info:SetText(Gray(L.WL_GUILD_INFO:format(#GW().Players(), #GW().Items())))
   end

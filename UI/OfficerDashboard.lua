@@ -354,7 +354,7 @@ local function FillWishes()
             .. (w.level and (" " .. GW.LevelText(w.level)) or "")
         end
       end
-      rows[#rows + 1] = { ns.GameSR.Link(it.id), (it.bis > 0 and (GW.LevelText(1) .. " " .. it.bis .. "  ") or "") .. "|cffffd100" .. it.n .. "|r",
+      rows[#rows + 1] = { ns.LootTables.IconText(ns.LootTables.Where(it.id) or "", 14) .. ns.GameSR.Link(it.id), (it.bis > 0 and (GW.LevelText(1) .. " " .. it.bis .. "  ") or "") .. "|cffffd100" .. it.n .. "|r",
         tip = { ns.GameSR.Link(it.id), table.concat(names, ", "), L.OFD_WISH_HINT },
         onClick = function() UI.WishList.ShowItem(it.id) end }
     end
