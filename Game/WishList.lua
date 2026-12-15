@@ -57,12 +57,28 @@ end
 
 -- reading -----------------------------------------------------------------------------------------------
 
--- name's list (a copy): { { id, added, got, note, rank }, ... }
+-- The places count per raid: an item's rank is its place among the items of its raid on the list (the
+-- loot lists' raid, Core/LootTables.lua; items of no raid count together). pos: its place in the whole list
+-- (for moving and adding).
+local function Places(items)
+  local seen, out = {}, {}
+  for i, e in ipairs(items) do
+    local key = ns.LootTables.Where(e[1]) or "other"
+    seen[key] = (seen[key] or 0) + 1
+    out[i] = seen[key]
+  end
+  return out
+end
+GW.Places = Places
+local function ItemsOf(rec) return type(rec) == "table" and type(rec.i) == "table" and rec.i or {} end
+
+-- name's list (a copy): { { id, added, got, note, level, rank (in its raid), pos (in the list) }, ... }
 function GW.List(name)
-  local rec = name and All()[ns.Names.Key(name)]
+  local items = ItemsOf(name and All()[ns.Names.Key(name)])
+  local places = Places(items)
   local out = {}
-  for i, e in ipairs(type(rec) == "table" and type(rec.i) == "table" and rec.i or {}) do
-    out[#out + 1] = { id = e[1], added = e[2], got = (e[3] or 0) > 0 and e[3] or nil, note = (e[4] ~= "" and e[4]) or nil, level = e[5], rank = i }
+  for i, e in ipairs(items) do
+    out[#out + 1] = { id = e[1], added = e[2], got = (e[3] or 0) > 0 and e[3] or nil, note = (e[4] ~= "" and e[4]) or nil, level = e[5], rank = places[i], pos = i }
   end
   return out
 end
@@ -70,9 +86,13 @@ end
 -- whether name has the item on the list: its entry (with rank), else nil
 function GW.Has(name, id)
   if not name or not id then return nil end
-  local rec = All()[ns.Names.Key(name)]
-  for i, e in ipairs(type(rec) == "table" and type(rec.i) == "table" and rec.i or {}) do
-    if e[1] == id then return { id = id, added = e[2], got = (e[3] or 0) > 0 and e[3] or nil, note = (e[4] ~= "" and e[4]) or nil, level = e[5], rank = i } end
+  local items = ItemsOf(All()[ns.Names.Key(name)])
+  local places
+  for i, e in ipairs(items) do
+    if e[1] == id then
+      places = Places(items)
+      return { id = id, added = e[2], got = (e[3] or 0) > 0 and e[3] or nil, note = (e[4] ~= "" and e[4]) or nil, level = e[5], rank = places[i], pos = i }
+    end
   end
   return nil
 end
@@ -85,7 +105,7 @@ function GW.Wishers(id)
     if type(rec) == "table" and type(rec.i) == "table" then
       for i, e in ipairs(rec.i) do
         if e[1] == id then
-          out[#out + 1] = { name = rec.by, rank = i, got = (e[3] or 0) > 0 and e[3] or nil, note = (e[4] ~= "" and e[4]) or nil, added = e[2], level = e[5] }
+          out[#out + 1] = { name = rec.by, rank = Places(rec.i)[i], got = (e[3] or 0) > 0 and e[3] or nil, note = (e[4] ~= "" and e[4]) or nil, added = e[2], level = e[5] }
           break
         end
       end
@@ -119,17 +139,19 @@ function GW.Items()
   local byId = {}
   for _, rec in pairs(All()) do
     if type(rec) == "table" and type(rec.i) == "table" then
+      local places = Places(rec.i)
       for i, e in ipairs(rec.i) do
+        local place = places[i]
         local it = byId[e[1]]
         if not it then
-          it = { id = e[1], n = 0, got = 0, best = i, bis = 0 }
+          it = { id = e[1], n = 0, got = 0, best = place, bis = 0 }
           byId[e[1]] = it
         end
         if (e[3] or 0) > 0 then it.got = it.got + 1 else
           it.n = it.n + 1
           if e[5] == 1 then it.bis = it.bis + 1 end
         end
-        if i < it.best then it.best = i end
+        if place < it.best then it.best = place end
       end
     end
   end

@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.3.2 (2026-12-15)
+
+- Wunschliste: Die Plätze zählen pro Raid (Barrow Deeps #1, #2 …, Hyjal-Gipfel #1 …), in der eigenen Liste, in der Gilden-Übersicht, im O-Dashboard, im Lootcouncil-Fenster („Liste #n“, Tooltip, „Fehlt noch“) und beim Übernehmen. Die Reihenfolge innerhalb eines Raids bleibt, wie sie war.
+
 ## 2.3.1 (2026-12-15)
 
 - Wunschliste, Gilde: „Nach Item“ ist nach Raid gruppiert (mit Icon, die Plätze bleiben die der ganzen Liste), ebenso die Liste eines Spielers bei „Nach Spieler“.

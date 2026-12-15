@@ -189,3 +189,7 @@ Also in this version: a general wish list for every member (`Game/WishList.lua`,
 ## 2026-12-15 · version 2.3.1
 
 The general wish list grouped by raid in the guild view (`UI/WishList.lua`); raid icons in the officers' dashboard and the loot log (`UI/OfficerDashboard.lua`, `UI/LootWish.lua`).
+
+## 2026-12-15 · version 2.3.2
+
+The places on the general wish list count per raid (`Game/WishList.lua`, `UI/WishList.lua`).

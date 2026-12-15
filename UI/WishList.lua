@@ -199,7 +199,7 @@ local function BuildDrops(v, frame, view)
       local to = h.RowUnderMouse(v.List)
       local have = GW().Has(ns.PlayerName(), id)
       if have then
-        if to and to ~= have.rank then Say(GW().Move(have.rank, to)) end
+        if to and to ~= have.pos then Say(GW().Move(have.pos, to)) end
       else
         Say(GW().Add(id, nil, to))
       end
@@ -280,7 +280,7 @@ end
 -- my list --------------------------------------------------------------------------------------------------
 
 -- the own list grouped by raid (in the loot lists' order, the items of no raid last): a head per raid,
--- each entry with the places of its neighbours in the same raid (prev, next)
+-- each entry with the list places (pos) of its neighbours in the same raid (prev, next)
 local function Grouped(list)
   local groups, order = {}, {}
   for _, raid in ipairs(ns.LootTables.RAIDS) do order[#order + 1] = raid.key end
@@ -296,8 +296,8 @@ local function Grouped(list)
     if g then
       out[#out + 1] = { head = key, n = #g }
       for i, e in ipairs(g) do
-        e.prev = g[i - 1] and g[i - 1].rank or nil
-        e.next = g[i + 1] and g[i + 1].rank or nil
+        e.prev = g[i - 1] and g[i - 1].pos or nil
+        e.next = g[i + 1] and g[i + 1].pos or nil
         out[#out + 1] = e
       end
     end
@@ -380,7 +380,7 @@ local function BuildMine(body, view)
 
   v.List = W.ScrollList(left, 32, function(row)
     ItemRow(row, true)
-    -- a raid's head (the list is grouped by raid; the places stay those of the whole list)
+    -- a raid's head (the list is grouped by raid; the places count in the raid)
     row.Head = W.Text(row, "GameFontNormal")
     row.Head:SetPoint("BOTTOMLEFT", 6, 4)
     row.Head:SetPoint("RIGHT", -8, 0)
@@ -439,10 +439,10 @@ local function BuildMine(body, view)
       row.Head:SetText((raid and (ns.LootTables.IconText(e.head) .. raid.name) or L.WL_OTHER_ITEMS) .. Gray("  (" .. e.n .. ")"))
       return
     end
-    local index = e.rank
-    row.index, row.id, row.e = index, e.id, e
+    -- (index: the place in the whole list, for moving; the number shown counts in the raid)
+    row.index, row.id, row.e = e.pos, e.id, e
     row.Sel:SetShown(v.sel == e.id)
-    row.Rank:SetText(index .. ".")
+    row.Rank:SetText(e.rank .. ".")
     row.Icon:SetTexture(h.Icon(e.id))
     row.Icon:SetDesaturated(e.got ~= nil)
     row.Link:SetText(ns.GameSR.Link(e.id) .. (e.got and ("  " .. GotText(e.got)) or ""))
@@ -717,8 +717,11 @@ local function BuildGuild(body, view)
     local filter = (self.Search:GetText() or ""):lower()
     local list = {}
     if self.by == "items" then
-      for i, it in ipairs(GW().Items()) do
-        it.key, it.place = it.id, i
+      local seen = {}
+      for _, it in ipairs(GW().Items()) do
+        local raidKey = ns.LootTables.Where(it.id) or "other"
+        seen[raidKey] = (seen[raidKey] or 0) + 1
+        it.key, it.place = it.id, seen[raidKey]
         local text = h.Name(it.id):lower()
         if filter == "" or text:find(filter, 1, true) then list[#list + 1] = it end
       end
@@ -731,7 +734,7 @@ local function BuildGuild(body, view)
     local found = false
     for _, e in ipairs(list) do if e.key == self.sel then found = true end end
     if not found then self.sel = list[1] and list[1].key or nil end
-    -- the items by raid (the places stay those of the whole list: most wanted first)
+    -- the items by raid (most wanted first, the places count in the raid)
     self.List:SetItems(self.by == "items" and Grouped(list) or list)
     self.Empty:SetShown(#list == 0)
     if not self.sel then
