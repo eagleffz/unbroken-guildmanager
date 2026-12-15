@@ -433,9 +433,17 @@ local function TellHidden()
   if ns.Chat then ns.Chat.Focus(false) end
 end
 
--- The version text in the window's title bar; a newer release in the guild is said in the chat once
--- per session (and again when a still newer one shows up)
-local announced
+-- The version text in the window's title bar; a newer release in the guild is said in the chat only at
+-- the login: the one remembered from earlier sessions, or one seen in the first minute (members answer
+-- the login then). Later in the session it only shows in the title bar, the chat is not interrupted.
+local LOGIN_WINDOW = 60
+local announced, loginAt
+function UI.VersionOnLogin()
+  loginAt, announced = GetTime(), nil
+  -- a moment later: the chat frame is ready and the first answers of the guild are in
+  C_Timer.After(10, function() ns.SafeCall(UI.UpdateVersion) end)
+end
+
 function UI.UpdateVersion()
   local L = ns.L
   local newer = ns.Sync and ns.Sync.NewerVersion()
@@ -446,7 +454,7 @@ function UI.UpdateVersion()
     -- only as wide as its text: the rest of the title bar stays free for dragging the window
     frame.Version:SetWidth(math.max(40, (frame.Version.Text:GetStringWidth() or 0) + 4))
   end
-  if newer and announced ~= newer then
+  if newer and not announced and loginAt and GetTime() - loginAt <= LOGIN_WINDOW then
     announced = newer
     ns.Print(L.UPDATE_CHAT:format(newer, ns.Version()))
   end

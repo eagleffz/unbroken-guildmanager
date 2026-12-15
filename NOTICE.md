@@ -193,3 +193,7 @@ The general wish list grouped by raid in the guild view (`UI/WishList.lua`); rai
 ## 2026-12-15 · version 2.3.2
 
 The places on the general wish list count per raid (`Game/WishList.lua`, `UI/WishList.lua`).
+
+## 2026-12-15 · version 2.3.3
+
+In the raid planner a loot-council line-up picks or creates its loot roster directly, and the DKP pool shows only when the raid uses DKP (`UI/TabRoster.lua`, `Game/LootWish.lua`); icons in the menus (`UI/Widgets.lua`, `UI/LootWish.lua`, `UI/TabRoster.lua`); the update notice in the chat comes at the login only (`UI/Main.lua`, `Core/Init.lua`).

@@ -270,6 +270,27 @@ local SLOT_GROUP = { INVTYPE_ROBE = "INVTYPE_CHEST", INVTYPE_WEAPONMAINHAND = "I
   INVTYPE_WEAPONOFFHAND = "INVTYPE_WEAPON", INVTYPE_RANGEDRIGHT = "INVTYPE_RANGED", INVTYPE_THROWN = "INVTYPE_RANGED" }
 local WEAPON, ARMOR = 2, 4
 
+-- icons for the type menu: the character sheet's empty slots, an item of each weapon and armor type
+local PAPERDOLL = "Interface\\PaperDoll\\UI-PaperDoll-Slot-"
+local SLOT_ICON = { INVTYPE_HEAD = "Head", INVTYPE_NECK = "Neck", INVTYPE_SHOULDER = "Shoulder", INVTYPE_CLOAK = "Chest",
+  INVTYPE_CHEST = "Chest", INVTYPE_WRIST = "Wrists", INVTYPE_HAND = "Hands", INVTYPE_WAIST = "Waist", INVTYPE_LEGS = "Legs",
+  INVTYPE_FEET = "Feet", INVTYPE_FINGER = "Finger", INVTYPE_TRINKET = "Trinket", INVTYPE_WEAPON = "MainHand",
+  INVTYPE_2HWEAPON = "MainHand", INVTYPE_SHIELD = "SecondaryHand", INVTYPE_HOLDABLE = "SecondaryHand",
+  INVTYPE_RANGED = "Ranged", INVTYPE_RELIC = "Relic" }
+local ICONS = "Interface\\Icons\\"
+local SUB_ICON = {
+  [WEAPON] = { [0] = "INV_Axe_01", "INV_Axe_09", "INV_Weapon_Bow_01", "INV_Weapon_Rifle_01", "INV_Mace_01", "INV_Hammer_04",
+    "INV_Spear_04", "INV_Sword_04", "INV_Sword_06", nil, "INV_Staff_08", nil, nil, "INV_Gauntlets_04", nil, "INV_Weapon_ShortBlade_01",
+    "INV_ThrowingAxe_01", nil, "INV_Weapon_Crossbow_01", "INV_Wand_01", "INV_Fishingpole_02" },
+  [ARMOR] = { "INV_Chest_Cloth_21", "INV_Chest_Leather_09", "INV_Chest_Chain_05", "INV_Chest_Plate01", nil, "INV_Shield_04",
+    "INV_Misc_Book_11", "INV_Misc_Herb_07", "Spell_Nature_StoneSkinTotem" },
+}
+local GROUP_ICON = { slot = ICONS .. "INV_Chest_Chain_05", [WEAPON] = ICONS .. "INV_Sword_04", [ARMOR] = ICONS .. "INV_Shield_04" }
+local function SubIcon(classID, subID)
+  local name = SUB_ICON[classID] and SUB_ICON[classID][subID]
+  return name and W.IconText(ICONS .. name) or ""
+end
+
 -- slot (a key of SLOTS), class (2 weapon, 4 armor, else nil) and subclass of an item; nil when the game does not
 -- know it (yet)
 local function TypeOf(id)
@@ -332,9 +353,9 @@ local function TypeMenu(raid, onPick)
   local now = sel.type
   local slotList = {}
   for _, slot in ipairs(SLOTS) do
-    if slots[slot] then slotList[#slotList + 1] = Item(rawget(_G, slot) or slot, { kind = "slot", v = slot }) end
+    if slots[slot] then slotList[#slotList + 1] = Item(W.IconText(PAPERDOLL .. SLOT_ICON[slot]) .. (rawget(_G, slot) or slot), { kind = "slot", v = slot }) end
   end
-  Group(L.LW_TYPE_SLOT, slotList, now and now.kind == "slot" or false)
+  Group(W.IconText(GROUP_ICON.slot) .. L.LW_TYPE_SLOT, slotList, now and now.kind == "slot" or false)
   local function Kinds(set, classID, title)
     local list = {}
     for subID in pairs(set) do list[#list + 1] = { id = subID, name = SubName(classID, subID) } end
@@ -345,8 +366,8 @@ local function TypeMenu(raid, onPick)
       return a.name < b.name
     end)
     local out = {}
-    for _, e in ipairs(list) do out[#out + 1] = Item(e.name, { kind = "sub", class = classID, v = e.id }) end
-    Group(title, out, now and now.kind == "sub" and now.class == classID or false)
+    for _, e in ipairs(list) do out[#out + 1] = Item(SubIcon(classID, e.id) .. e.name, { kind = "sub", class = classID, v = e.id }) end
+    Group(W.IconText(GROUP_ICON[classID]) .. title, out, now and now.kind == "sub" and now.class == classID or false)
   end
   Kinds(weapons, WEAPON, L.LW_TYPE_WEAPON)
   -- the armor types always (cloth, leather, mail, plate), shields when there are some

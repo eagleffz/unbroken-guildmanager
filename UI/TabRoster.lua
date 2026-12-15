@@ -487,20 +487,29 @@ local function Build(panel)
   end
   -- the line-up's roster of the loot council (Game/LootWish.lua): its class priorities and wish lists count
   -- in the raid started from it
-  view.LootRoster = W.MenuButton(row3, "", function()
+  local ROSTER_ICON = "Interface\\Icons\\INV_Misc_Note_02"
+  -- (picked or made right here: a new roster takes the line-up's name, its players count as members)
+  function view.RosterItems(withTitle)
     local LW = ns.GameLW
     local plan = view.id and RP.Get(view.id)
     if not plan or not LW then return {} end
     local now = LW.RosterOfPlan(plan.id)
-    local items = { { text = L.LW_PLAN_ROSTER, isTitle = true },
-      { text = L.LW_PLAN_ROSTER_NONE, checked = now == nil, onClick = function() Say(LW.SetPlanRoster(plan.id, nil)) end } }
+    local items = {}
+    if withTitle then items[1] = { text = L.LW_PLAN_ROSTER, isTitle = true } end
+    items[#items + 1] = { text = Gray(L.LW_PLAN_ROSTER_NONE), checked = now == nil, onClick = function() Say(LW.SetPlanRoster(plan.id, nil)) end }
     for _, r in ipairs(LW.Rosters()) do
-      items[#items + 1] = { text = r.n, checked = now ~= nil and now.k == r.k,
+      items[#items + 1] = { text = W.IconText(ROSTER_ICON) .. r.n, checked = now ~= nil and now.k == r.k,
         onClick = function() Say(LW.SetPlanRoster(plan.id, r.k)) end }
     end
+    items[#items + 1] = { text = "|cff4ce64c+ " .. L.LW_PLAN_ROSTER_NEW .. "|r", onClick = function()
+      local ok, why, k = LW.NewRoster(plan.name)
+      if not ok then Say(ok, why) return end
+      Say(LW.SetPlanRoster(plan.id, k))
+    end }
     items[#items + 1] = { text = Gray(L.LW_PLAN_ROSTER_EDIT), onClick = function() UI.SelectTab("lootcouncil") end }
     return items
-  end, 120, 200)
+  end
+  view.LootRoster = W.MenuButton(row3, "", function() return view.RosterItems(true) end, 110, 200)
   view.LootRoster:SetPoint("RIGHT", 0, 0)
   W.Tooltip(view.LootRoster, L.LW_PLAN_ROSTER, L.LW_PLAN_ROSTER_TIP)
   view.LootRosterLabel = W.Text(row3, "GameFontNormalSmall", L.LW_PLAN_ROSTER)
@@ -539,13 +548,13 @@ local function Build(panel)
     if not plan then return {} end
     local own = not plan.pool or plan.pool == plan.id
     local items = { { text = L.ROS_POOL, isTitle = true },
-      { text = L.ROS_POOL_OWN .. (plan.published and "" or Gray("  " .. L.ROS_POOL_OWN_LATER)), checked = own,
+      { text = ns.LootTables.IconText(plan.raid or "") .. L.ROS_POOL_OWN .. (plan.published and "" or Gray("  " .. L.ROS_POOL_OWN_LATER)), checked = own,
         onClick = function() view:Change(function(w) w.pool = nil end) end },
-      { text = L.ROS_POOL_GENERAL, checked = plan.pool == "~",
+      { text = W.IconText("Interface\\Icons\\INV_Misc_Coin_02") .. L.ROS_POOL_GENERAL, checked = plan.pool == "~",
         onClick = function() view:Change(function(w) w.pool = "~" end) end } }
     for _, group in ipairs(ns.GameRaidGroups.Pools()) do
       if group.id ~= plan.id then
-        items[#items + 1] = { text = L.ROS_POOL_OF:format(group.name), checked = plan.pool == group.id,
+        items[#items + 1] = { text = ns.LootTables.IconText(group.raid or "") .. L.ROS_POOL_OF:format(group.name), checked = plan.pool == group.id,
           onClick = function() view:Change(function(w) w.pool = group.id end) end }
       end
     end
@@ -554,7 +563,10 @@ local function Build(panel)
   view.PoolButton:SetPoint("LEFT", poolLabel, "RIGHT", 6, 0)
   W.Tooltip(view.PoolButton, L.ROS_POOL, L.ROS_POOL_PICK_TIP)
   -- how the raid's loot goes (the loot system "both": picked per raid; else the guild's loot system)
-  local LOOT_TEXT = { dkp = L.LOOT_PICK_DKP, sr = L.LOOT_PICK_SR, lc = L.LOOT_PICK_LC }
+  local LOOT_ICON = { dkp = "Interface\\Icons\\INV_Misc_Coin_02", sr = "Interface\\Icons\\INV_Scroll_03",
+    lc = "Interface\\Icons\\INV_Misc_Book_09" }
+  local LOOT_TEXT = { dkp = W.IconText(LOOT_ICON.dkp) .. L.LOOT_PICK_DKP, sr = W.IconText(LOOT_ICON.sr) .. L.LOOT_PICK_SR,
+    lc = W.IconText(LOOT_ICON.lc) .. L.LOOT_PICK_LC }
   local lootLabel = W.Text(row2, "GameFontNormalSmall", L.ROS_LOOT)
   lootLabel:SetPoint("LEFT", 2, 0)
   view.LootButton = W.MenuButton(row2, "", function()
@@ -562,7 +574,7 @@ local function Build(panel)
     if not plan then return {} end
     -- step 1: the loot type; soft reserves and the loot council go on with their settings (step 2)
     local items = { { text = L.ROS_STEP_TYPE, isTitle = true },
-      { text = L.ROS_LOOT_ASK, checked = not plan.loot, onClick = function() view:Change(function(w) w.loot = nil end) end } }
+      { text = W.IconText("Interface\\Icons\\INV_Misc_QuestionMark") .. L.ROS_LOOT_ASK, checked = not plan.loot, onClick = function() view:Change(function(w) w.loot = nil end) end } }
     for _, key in ipairs({ "dkp", "sr", "lc" }) do
       items[#items + 1] = { text = LOOT_TEXT[key] .. ((key == "sr" or key == "lc") and Gray("  " .. L.ROS_STEP_MORE) or ""),
         checked = plan.loot == key,
@@ -658,6 +670,12 @@ local function Build(panel)
         end
       end
     end
+    -- the loot council: its roster too (submenu: pick one or make one from the line-up)
+    if wanted.lcTime and ns.GameLW and ns.GameLC.Available() then
+      local r = ns.GameLW.RosterOfPlan(plan.id)
+      items[#items + 1] = { text = "   " .. L.LW_PLAN_ROSTER .. ":  " .. (r and ("|cffffd100" .. r.n .. "|r") or Gray(L.LW_PLAN_ROSTER_NONE)),
+        submenu = view.RosterItems(false) }
+    end
     if anyOwn then
       items[#items + 1] = { text = " ", disabled = true }
       items[#items + 1] = { text = L.ROS_OPTS_RESET, onClick = function() view:Change(function(w) w.opts = nil end) end }
@@ -676,6 +694,10 @@ local function Build(panel)
   view.OptsText:SetPoint("RIGHT", -2, 0)
   view.OptsText:SetJustifyH("LEFT")
   view.OptsText:SetWordWrap(false)
+  -- the loot council's roster right beside the loot settings (only for a raid with the loot council)
+  view.LootRoster:SetParent(row2)
+  view.LootRosterLabel:SetParent(row2)
+  view.PoolLabel = poolLabel
   -- in a line: the settings that count for the raid (its own white, the guild's grey)
   function view.OptsSummary(plan)
     local config = ns.GameDKP.Config()
@@ -1000,9 +1022,22 @@ local function Build(panel)
       self.OptsText:SetShown(perRaid)
       if perRaid then self.OptsText:SetText(self.OptsSummary(plan)) end
       self.Publish:SetShown(can and not plan.published)
-      local lw = ns.GameLW and ns.GameLC.Available()
+      -- the roster only where the loot council gives the loot; the DKP pool only where DKP count
+      local system = ns.GameDKP.Config().system
+      local loot = system == "both" and plan.loot or system
+      local lw = ns.GameLW and ns.GameLC.Available() and loot == "lc"
       self.LootRoster:SetShown(lw)
       self.LootRosterLabel:SetShown(lw)
+      self.LootRosterLabel:ClearAllPoints()
+      self.LootRosterLabel:SetPoint("LEFT", perRaid and self.OptsButton or self.LootButton, "RIGHT", 12, 0)
+      self.LootRoster:ClearAllPoints()
+      self.LootRoster:SetPoint("LEFT", self.LootRosterLabel, "RIGHT", 6, 0)
+      self.OptsText:ClearAllPoints()
+      self.OptsText:SetPoint("LEFT", lw and self.LootRoster or self.OptsButton, "RIGHT", 10, 0)
+      self.OptsText:SetPoint("RIGHT", -2, 0)
+      local dkp = loot == nil or loot == "dkp" or (loot == "lc" and system == "lc" and ns.GameDKP.Points())
+      self.PoolButton:SetShown(dkp)
+      self.PoolLabel:SetShown(dkp)
       if lw then
         local r = ns.GameLW.RosterOfPlan(plan.id)
         self.LootRoster:SetText(r and r.n or Gray(L.LW_PLAN_ROSTER_NONE))

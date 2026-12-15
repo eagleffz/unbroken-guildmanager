@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.3.3 (2026-12-15)
+
+- Raidplaner: Bei „Loot: Lootcouncil“ steht das Roster direkt neben den Loot-Einstellungen; dort lässt sich auch gleich ein neues Roster aus dem Line-up anlegen (mit dessen Namen). Der DKP-Pool erscheint nur noch, wenn der Raid DKP nutzt. Das Roster lässt sich auch im Menü „Loot-Einstellungen …“ wählen.
+- Icons in den Dropdowns: Loot-Art (DKP, Soft Reserve, Loot Council, beim Start fragen), DKP-Pool (Raid-Icon der Gruppe), Roster sowie im Itemtyp-Menü (Slots, Waffen- und Rüstungsarten).
+- Update-Hinweis: Eine neuere Version in der Gilde wird nur noch beim Login im Chat gemeldet (die bekannte aus früheren Sitzungen oder eine in der ersten Minute gesehene). Danach steht sie nur noch in der Titelleiste des Fensters.
+
 ## 2.3.2 (2026-12-15)
 
 - Wunschliste: Die Plätze zählen pro Raid (Barrow Deeps #1, #2 …, Hyjal-Gipfel #1 …), in der eigenen Liste, in der Gilden-Übersicht, im O-Dashboard, im Lootcouncil-Fenster („Liste #n“, Tooltip, „Fehlt noch“) und beim Übernehmen. Die Reihenfolge innerhalb eines Raids bleibt, wie sie war.

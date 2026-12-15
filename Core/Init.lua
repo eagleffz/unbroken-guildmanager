@@ -55,6 +55,7 @@ local HANDLERS = {
     C_Timer.After(12, function() ns.SafeCall(ns.TradeSkill.RememberNames) end)
     C_Timer.After(15, function() ns.SafeCall(ns.TradeSkill.SearchNames) end)
     ns.Sync.Start()
+    ns.UI.VersionOnLogin() -- a newer release is said in the chat at the login only (UI/Main.lua)
     ns.GameStats.Start()
     ns.GameDing.Start()
     ns.GameEvents.Start()

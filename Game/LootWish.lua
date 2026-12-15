@@ -422,17 +422,23 @@ local function Copy(r)
   return { k = r.k, n = r.n, max = r.max, m = m, pl = pl, lk = r.lk }
 end
 
--- a new roster, named after the next letter (Roster A, Roster B ...)
-function LW.NewRoster()
+-- a new roster, named name (when free) or after the next letter (Roster A, Roster B ...); ok, why, its key
+function LW.NewRoster(wanted)
   local used = {}
   for _, r in ipairs(LW.Rosters()) do used[r.n] = true end
   local name = "Roster"
-  for i = 0, 25 do
-    local n = "Roster " .. string.char(65 + i)
-    if not used[n] then name = n break end
+  wanted = type(wanted) == "string" and wanted:sub(1, 24) or ""
+  if wanted ~= "" and not used[wanted] then
+    name = wanted
+  else
+    for i = 0, 25 do
+      local n = "Roster " .. string.char(65 + i)
+      if not used[n] then name = n break end
+    end
   end
   local k = ("r%x%d"):format(ns.Now(), math.random(10, 99))
-  return SaveRoster({ k = k, n = name, max = LW.MAX_DEFAULT, m = {}, pl = {} })
+  local ok, why = SaveRoster({ k = k, n = name, max = LW.MAX_DEFAULT, m = {}, pl = {} })
+  return ok, why, k
 end
 
 -- change(copy) on a copy of a roster, then saved

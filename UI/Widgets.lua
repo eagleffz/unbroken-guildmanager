@@ -1242,3 +1242,10 @@ function W.SkillBar(parent, width)
   bar:SetBarWidth(width)
   return bar
 end
+
+-- an icon as text for labels and menus ("|T...|t "), "" without a path
+function W.IconText(path, size)
+  if not path then return "" end
+  size = size or 16
+  return ("|T%s:%d:%d:0:0:64:64:5:59:5:59|t "):format(path, size, size)
+end
