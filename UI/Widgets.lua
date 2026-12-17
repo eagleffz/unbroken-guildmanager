@@ -322,6 +322,12 @@ function W.Icon(parent, size)
   icon:SetPoint("CENTER", border)
   icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
   icon.Border = border
+  -- the icon goes and comes with its border: the lists hide the border on their head rows (a boss, a raid),
+  -- and the icon a row showed before stayed over the head's text (seen 2026-12-17 in the loot lists)
+  local show, hide = border.Show, border.Hide
+  function border:Show() show(self); icon:Show() end
+  function border:Hide() hide(self); icon:Hide() end
+  function border:SetShown(shown) if shown then self:Show() else self:Hide() end end
   return icon
 end
 
@@ -1248,4 +1254,90 @@ function W.IconText(path, size)
   if not path then return "" end
   size = size or 16
   return ("|T%s:%d:%d:0:0:64:64:5:59:5:59|t "):format(path, size, size)
+end
+
+-- An input field for a guild member's name, completed while typing: the rest of the first match is marked
+-- (deleting a letter completes nothing anew), the matches stand in a list below (name, level, offline); a
+-- click there fills the name in. Enter or box.Submit() (a button next to it: the whole name typed, else
+-- the first match) calls onPick(member); the field empties then. opts: first = function(m) -> true for
+-- members to put first (e.g. in a level range), skip = function(m) -> true for members to leave out (the player is always left out).
+function W.MemberBox(parent, width, onPick, opts)
+  opts = opts or {}
+  local box = W.EditBox(parent, width or 150)
+  local function Base(name) return (name or ""):match("^[^%-]+") or name or "" end
+  function box.Matches(text)
+    local want, out = (text or ""):lower(), {}
+    if want == "" then return out end
+    for _, m in ipairs(ns.Roster.Members() or {}) do
+      if Base(m.name):lower():sub(1, #want) == want and not ns.Names.Same(m.name, ns.PlayerName())
+        and not (opts.skip and opts.skip(m)) then
+        out[#out + 1] = m
+      end
+    end
+    local function First(m) return opts.first and opts.first(m) and true or false end
+    table.sort(out, function(a, b)
+      if First(a) ~= First(b) then return First(a) end
+      if (not a.online) ~= (not b.online) then return a.online and true or false end
+      return Base(a.name) < Base(b.name)
+    end)
+    return out
+  end
+  local function Pick(m)
+    W.CloseMenu()
+    box:SetText("")
+    box.typed = 0
+    if m then onPick(m) end
+    box:SetFocus()
+  end
+  local function ShowMatches(list)
+    if #list == 0 then W.CloseMenu() return end
+    -- one match, its whole name in the field: no list (it would catch the click on the button next to it)
+    if #list == 1 and Base(list[1].name):lower() == (box:GetText() or ""):lower() then W.CloseMenu() return end
+    local items = {}
+    for i = 1, math.min(10, #list) do
+      local m = list[i]
+      local text = ("%s %d"):format(W.ClassName(m.name, m.classFile), m.level or 0)
+      if not m.online then text = text .. "  |cff777777" .. ns.L.MEMBER_OFFLINE .. "|r" end
+      -- a click in the list only fills in the name: Enter or the button next to the field adds it
+      items[#items + 1] = { text = text, onClick = function()
+        W.CloseMenu()
+        box:SetText(Base(m.name))
+        box.typed = #Base(m.name)
+        box.chosen = m
+        box:SetFocus()
+        box:SetCursorPosition(#Base(m.name))
+      end }
+    end
+    W.OpenMenu(box, items, math.max(200, box:GetWidth() or 0))
+  end
+  box.typed = 0
+  box:SetScript("OnTextChanged", function(self, userInput)
+    if not userInput then return end
+    local text = self:GetText() or ""
+    local list = box.Matches(text)
+    local first = list[1] and Base(list[1].name)
+    if first and #text > self.typed and #first > #text then
+      self:SetText(text .. first:sub(#text + 1))
+      self:HighlightText(#text, -1)
+      self:SetCursorPosition(#text)
+    end
+    self.typed = #text
+    ShowMatches(list)
+  end)
+  -- what Enter does, also for a button next to the field: the whole name typed wins, else the first match
+  function box.Submit()
+    local text = box:GetText() or ""
+    local list = box.Matches(text)
+    local pick = list[1]
+    for _, m in ipairs(list) do if Base(m.name):lower() == text:lower() then pick = m break end end
+    -- the one picked in the list while its name still stands in the field
+    if box.chosen and Base(box.chosen.name):lower() == text:lower() then pick = box.chosen end
+    box.chosen = nil
+    Pick(pick)
+    -- the field stays in focus, empty: the next name can be typed right away
+    box:SetFocus()
+  end
+  box:SetScript("OnEnterPressed", function() box.Submit() end)
+  box:HookScript("OnEscapePressed", function() W.CloseMenu() end)
+  return box
 end

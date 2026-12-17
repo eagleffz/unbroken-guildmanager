@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.3.5 (2026-12-17)
+
+- Wunschliste und Loot-Listen: Über den Boss- und Raid-Überschriften stand manchmal noch das Icon eines Items aus der Zeile davor.
+- Loot-Tabellen aktualisiert (Stand 17.12.): Barrow Deeps mit der Beute der drei Bosse hinter der Brosche der Wächter (Sonya, Del'lynar, Ravus & Darlissa; welcher Boss was droppt, ist noch nicht bekannt, deshalb als eine Gruppe) und drei Rezepten beim Trash; Hyjal-Gipfel mit zwei weiteren Trash-Items; Onyxia mit „Tome of Frost Ward V“ und „Grimoire of Shadow Ward IV“.
+- Events: Wer ein Event bearbeiten darf (Ersteller, Offiziere), kann unten über „Char hinzufügen“ weitere Gildenmitglieder per Name einladen. Der Name wird beim Tippen vervollständigt, darunter stehen die passenden Mitglieder (online zuerst, schon Eingeladene nicht); ein Klick dort trägt den Namen ein, „Add“ oder Enter lädt ein, danach ist das Feld frei für den nächsten. Die Eingeladenen stehen dann in der Liste und antworten selbst.
+
 ## 2.3.4 (2026-12-15)
 
 - Events: Dungeon- und Raid-Events scheiterten mit „Internal calendar error“, weil das Bild aus dem Kalender fehlte. Jetzt wird das passende Bild gesetzt; gibt es keins, geht das Event wie früher als „Sonstiges“ mit dem Typ vor dem Namen. „/ugm events“ zeigt die Bilder, die der Kalender anbietet.

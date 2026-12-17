@@ -1,8 +1,10 @@
 -- The raids' loot lists for the loot council's wish lists and class priorities (Game/LootWish.lua):
--- item IDs by raid and boss, from the public loot lists of thatsmybis.com (as of 2026-12-15; item IDs and
--- boss names only); the trash groups from foreverchanges.pro and wowhead.com (item IDs only). Left out: the Barrow Deeps shards, the Heads of Onyxia and Draconic for Dummies (quest
--- items, no one wishes for them). The Barrow Deeps list has the first five bosses only: the three behind
--- the Brooch of the Wardens were not on it yet. Item names and icons come from the game (GameSR.Link).
+-- item IDs by raid and boss, from the public loot lists of thatsmybis.com (as of 2026-12-17; item IDs and
+-- boss names only); the trash groups and the Barrow Deeps bosses behind the Brooch of the Wardens from
+-- foreverchanges.pro and wowhead.com (item IDs only; as of 2026-12-17 still one group for the three, which
+-- drops what was not known yet). Left out: the Barrow Deeps shards, the Heads of Onyxia, the sacks of gems
+-- and Draconic for Dummies (quest items and junk, no one wishes for them). Item names and icons come from
+-- the game (GameSR.Link).
 local _, ns = ...
 
 local LT = {}
@@ -11,7 +13,8 @@ ns.LootTables = LT
 LT.RAIDS = {
   { key = "ony", name = "Onyxia's Lair", icon = "Interface\\Icons\\INV_Misc_Head_Dragon_Black", bosses = {
     { name = "Onyxia", items = { 17067, 279047, 278549, 279033, 279032, 279031, 17068, 228162, 228165, 18205, 278552, 228166,
-      278551, 18705, 17966, 278553, 278550, 18813, 17078, 278548, 17064, 17075, } },
+      278551, 18705, 17966, 278553, 278550, 18813, 17078, 278548, 17064, 17075,
+      22890, 22891, } },
   } },
   { key = "bd", name = "Barrow Deeps", icon = "Interface\\Icons\\INV_Misc_Bone_ElfSkull_01", bosses = {
     { name = "Chillhowl", items = { 278607, 279493, 278615, 278666, 278555, 278657, 18204, 278611, 278656, 278616, } },
@@ -19,7 +22,11 @@ LT.RAIDS = {
     { name = "Khalith the Dreadspinner", items = { 279496, 278934, 278664, 278942, 278936, 278935, 278939, 278660, 278938, 278659, } },
     { name = "Well of Sorrow", items = { 278931, 278661, 279495, 278928, 278929, 278927, 278933, 278667, 278930, 278932, } },
     { name = "Amethrax", items = { 278663, 278914, 278658, 278662, 278918, 278919, 278921, 278614, 278920, 279494, } },
-    { name = "Trash", items = { 278992, 279511, 279512, 279302, 279304, 279321, } },
+    -- the three bosses behind the Brooch of the Wardens: which of them drops what is not known yet
+    { name = "Sonya, Del'lynar, Ravus & Darlissa", items = { 269027, 278981, 278941, 278665, 278670, 278671, 278678, 278924, 278925,
+      278937, 278943, 278945, 278951, 278957, 278966, 278969, 278970, 278971, 278975, 278978, 278980, 278985, 279498,
+      279499, 279503, } },
+    { name = "Trash", items = { 278992, 279511, 279512, 279302, 279304, 279321, 279297, 279300, 279318, } },
   } },
   { key = "hs", name = "Hyjal Summit", icon = "Interface\\Icons\\Spell_Nature_ProtectionformNature", bosses = {
     { name = "Bandalar", items = { 278209, 278513, 278215, 278206, 278202, 18202, 278211, 278207, 278205, 278212, 278210, 278203,
@@ -43,7 +50,7 @@ LT.RAIDS = {
     { name = "Council of Thorns", items = { 278409, 278454, 278408, 278455, 278407, 278443, 279488, 278506, 278456, 278447, 278457, 279490, } },
     { name = "Nythus the Dreambound", items = { 278395, 278405, 278394, 278507, 278429, 278464, 278475, 278461, 278473, 266151, } },
     { name = "The Wild King", items = { 280207, 279026, 279025, 279024, 280213, 278481, 279482, 278477, 278488, 291869, 278487, 278427, } },
-    { name = "Trash", items = { 279513, 279518, 279515, 279517, 279514, 279516, 279519, } },
+    { name = "Trash", items = { 279513, 279518, 279515, 279517, 279514, 279516, 279519, 278392, 278522, } },
   } },
 }
 

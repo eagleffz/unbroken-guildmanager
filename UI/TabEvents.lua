@@ -308,6 +308,29 @@ local function BuildDetail(view, box)
     view:RenderDetail()
   end, 170, { small = true })
   W.Tooltip(d.Invite, L.EV_INVITE_ALL, L.EV_INVITE_RAID_TIP)
+  -- the creator (or who may edit) invites more characters to the event: a guild member's name, completed
+  -- while typing (W.MemberBox); they stand in the list as invited and can answer themselves
+  d.AddLabel = W.Text(d, "GameFontHighlightSmall", L.EV_ADD_CHAR)
+  d.AddChar = W.MemberBox(d, 140, function(m)
+    local item = view:PickedItem()
+    if not item then return end
+    local ok, why = GE.InviteChar(item, m.name)
+    local short = (m.name or ""):match("^[^%-]+") or m.name
+    if ok then
+      ns.Print(L.EV_ADD_DONE:format(short))
+    else
+      ns.Print((why == "already" and L.EV_ADD_ALREADY or why == "notopen" and L.EV_ADD_NOTOPEN or L.EV_ADD_FAILED):format(short))
+    end
+  end, { skip = function(m)
+    local item = view:PickedItem()
+    local detail = item and GE.Detail(item.key)
+    for _, invite in ipairs(detail and detail.invites or {}) do
+      if invite.name and ns.Names.Same(invite.name, m.name) then return true end
+    end
+  end })
+  W.Tooltip(d.AddChar, L.EV_ADD_CHAR, L.EV_ADD_CHAR_TIP)
+  d.AddButton = W.Button(d, L.EV_ADD_BUTTON, function() d.AddChar.Submit() end, 70, { small = true })
+  d.AddButton:SetPoint("LEFT", d.AddChar, "RIGHT", 6, 0)
   -- greyed out for a while after a post (GE.REPOST_WAIT): the tooltip names the wait, so it must work disabled
   if d.Announce.SetMotionScriptsWhileDisabled then d.Announce:SetMotionScriptsWhileDisabled(true) end
   W.Tooltip(d.Announce, L.EV_ANNOUNCE_BUTTON, function()
@@ -1030,6 +1053,18 @@ local function Build(panel)
         button:SetPoint("LEFT", last, "RIGHT", 8, 0)
         last = button
       end
+    end
+    -- inviting by name: for who may edit the event, after the buttons
+    d.AddLabel:SetShown(canEdit and true or false)
+    d.AddChar:SetShown(canEdit and true or false)
+    d.AddButton:SetShown(canEdit and true or false)
+    if canEdit then
+      d.AddLabel:ClearAllPoints()
+      d.AddLabel:SetPoint("LEFT", last, "RIGHT", 16, 0)
+      d.AddChar:ClearAllPoints()
+      d.AddChar:SetPoint("LEFT", d.AddLabel, "RIGHT", 8, 0)
+    elseif d.AddChar:HasFocus() then
+      d.AddChar:ClearFocus()
     end
     d.Delete:SetShown(GE.CanRemove(item))
     -- the announce button waits after a post: enabled again on its own (one timer for the picked event)

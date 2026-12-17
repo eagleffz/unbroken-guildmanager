@@ -210,6 +210,28 @@ function GE.Open(item)
   return ok and result ~= false
 end
 
+-- Invites a character to an event of the list by name (its creator or who may edit it: Blizzard's
+-- calendar offers the same). The event must be open in the client: else it is opened and "notopen" comes
+-- back (the tab opens the picked event anyway). The invite list comes anew from the client
+-- (CALENDAR_UPDATE_INVITE_LIST); a refusal as CALENDAR_UPDATE_ERROR. Returns true, or nil and
+-- "notopen" | "already" | "api".
+function GE.InviteChar(item, name)
+  local C = Cal()
+  if not (C and item and C.EventInvite and type(name) == "string" and name ~= "") then return nil, "api" end
+  if opened ~= item.key then
+    GE.Open(item)
+    return nil, "notopen"
+  end
+  local detail = cache[item.key]
+  for _, invite in ipairs(detail and detail.invites or {}) do
+    if invite.name and ns.Names.Same(invite.name, name) then return nil, "already" end
+  end
+  local ok = Call(C.EventInvite, ns.Names.ToServer(name))
+  Trace("invite %s to %s -> %s", name, item.key, tostring(ok))
+  if not ok then return nil, "api" end
+  return true
+end
+
 -- Whether the player may edit and delete the event (Blizzard's rule: its creator and ranks with the right)
 function GE.CanEdit(item)
   local C = Cal()

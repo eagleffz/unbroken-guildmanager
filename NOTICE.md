@@ -201,3 +201,7 @@ In the raid planner a loot-council line-up picks or creates its loot roster dire
 ## 2026-12-15 · version 2.3.4
 
 A close button on the raid bar (`UI/DKPHud.lua`, `Locales/DKP.lua`); raid and dungeon events get the calendar's picture, and the event form no longer stays waiting (`Game/Events.lua`, `UI/TabEvents.lua`); the loot council demo keeps its drops apart from the items up (`Game/DKPDemo.lua`).
+
+## 2026-12-17 · version 2.3.5
+
+Inviting characters to an event by name, completed while typing (`UI/TabEvents.lua`, `Game/Events.lua`, `UI/Widgets.lua`, `Locales/DKP.lua`); the loot tables brought up to date, the Barrow Deeps bosses behind the Brooch of the Wardens included (`Core/LootTables.lua`; item IDs and boss names from thatsmybis.com, foreverchanges.pro and wowhead.com); icons no longer stay over the head rows of the lists (`UI/Widgets.lua`).
