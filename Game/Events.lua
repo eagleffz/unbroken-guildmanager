@@ -18,6 +18,8 @@ GE.RUNNING = 120        -- minutes an event stays in the list after its start
 GE.DETAIL_AGE = 300     -- seconds the answers of an event count as fresh in the background
 GE.LINK = "addon:UnbrokenGM:events"
 GE.CLAIM_WAIT = 2       -- seconds a claim waits for a claim from a smaller name key
+GE.SCAN_AGE = 10        -- seconds a look through the days for private events counts
+GE.PRIVATE_DAYS = 92    -- days ahead private events are looked for
 
 local cache = {}        -- key -> { creator, description, inviteType, locked, invites, counts, at }
 local opened            -- key of the event the client holds open
@@ -35,6 +37,8 @@ local lastLoad = -math.huge
 local ticker
 local opening           -- true while GE.Open runs: the calendar answers it with list events at once
 local trace = {}        -- the last calendar steps, for /ugm events
+local scan              -- { at, list }: the private events of the days ahead (ScanPrivate)
+local private = {}      -- key -> true: a private event (this session)
 
 local function Trace(text, ...)
   trace[#trace + 1] = ("%.1f "):format(GetTime and GetTime() or 0) .. text:format(...)
@@ -111,12 +115,79 @@ end
 
 -- Reading the list ----------------------------------------------------------------------------------------
 
--- The guild's events from just started (GE.RUNNING) on, by start:
+-- Private events: calendar events of the player (calendarType PLAYER, C_Calendar.CreatePlayerEvent), own ones
+-- and those they are invited to. The server shows them to the invited only, they are in no guild list: the
+-- days ahead are looked through. Nothing of them goes to the guild (no chat line, claim, role or dungeon).
+
+local function MonthOffset(C, y, m)
+  local shown = ns.Try(C.GetMonthInfo, 0)
+  if type(shown) ~= "table" or ns.AnySecret(shown.year, shown.month) or not (shown.year and shown.month) then return nil end
+  return (y * 12 + m) - (shown.year * 12 + shown.month)
+end
+
+-- fn(info, stamp, index) for each private event that starts on a day (offset from the shown month)
+local function EachPrivate(C, offset, day, fn)
+  local count = ns.Try(C.GetNumDayEvents, offset, day)
+  if type(count) ~= "number" or ns.IsSecret(count) then return end
+  for i = 1, count do
+    local info = ns.Try(C.GetDayEvent, offset, day, i)
+    local t = type(info) == "table" and info.startTime
+    if type(t) == "table" and not ns.AnySecret(info.title, info.calendarType, info.sequenceType, t.year, t.hour)
+      and info.calendarType == "PLAYER" and type(info.title) == "string" and t.year and t.month and t.monthDay
+      and info.sequenceType ~= "ONGOING" and info.sequenceType ~= "END" then
+      fn(info, E.Stamp(t.year, t.month, t.monthDay, t.hour or 0, t.minute or 0), i)
+    end
+  end
+end
+
+local function ScanPrivate()
+  if scan and Clock() - scan.at < GE.SCAN_AGE then return scan.list end
+  local C = Cal()
+  if not (C and C.GetNumDayEvents and C.GetDayEvent and C.GetMonthInfo) then return {} end
+  local list = {}
+  local today = math.floor(GE.Now() / 1440)
+  for day = today - 1, today + GE.PRIVATE_DAYS do
+    local y, m, d = E.Civil(day * 1440)
+    local offset = MonthOffset(C, y, m)
+    if not offset then return {} end
+    EachPrivate(C, offset, d, function(info, stamp)
+      list[#list + 1] = { title = info.title, stamp = stamp, id = info.eventID, eventType = info.eventType,
+        status = info.inviteStatus }
+    end)
+  end
+  scan = { at = Clock(), list = list }
+  return list
+end
+
+function GE.IsPrivate(key)
+  return key ~= nil and private[key] == true
+end
+
+-- What this client keeps of a private event, never shared as a whole: UnbrokenGMDB.privateEvents[key] =
+-- { dungeon = catalog key, roles = { [name key] = role }, want = { names still to be invited } }; gone 3 days
+-- after the event. make: created when there is none.
+function GE.PrivateStore(key, make)
+  local db = ns.DB()
+  if not db or type(key) ~= "string" then return nil end
+  if type(db.privateEvents) ~= "table" then db.privateEvents = {} end
+  local all = db.privateEvents
+  if not all[key] and make then
+    for other in pairs(all) do
+      local stamp = tonumber(tostring(other):match("@(%d+)$"))
+      if not stamp or stamp + 3 * 1440 < GE.Now() then all[other] = nil end
+    end
+    all[key] = {}
+  end
+  return all[key]
+end
+
+-- The guild's events and the player's private ones from just started (GE.RUNNING) on, by start
+-- (private: no index, private = true):
 -- { index, id, key, title, name, kind, stamp, calendarType, answerable, answer, started }
 function GE.List()
   local C = Cal()
   if not (C and C.GetNumGuildEvents and C.GetGuildEventInfo) then return {} end
-  local now, items = GE.Now(), {}
+  local now, items, taken = GE.Now(), {}, {}
   for i = 1, tonumber(ns.Try(C.GetNumGuildEvents)) or 0 do
     local info = ns.Try(C.GetGuildEventInfo, i)
     if type(info) == "table" and type(info.title) == "string" and not ns.AnySecret(info.title, info.year)
@@ -124,6 +195,7 @@ function GE.List()
       local stamp = E.Stamp(info.year, info.month, info.monthDay, info.hour or 0, info.minute or 0)
       if stamp + GE.RUNNING > now then
         local typed, name = ParseAny(info.title)
+        taken[E.Key(info.title, stamp)] = true
         items[#items + 1] = {
           index = i, id = info.eventID, key = E.Key(info.title, stamp), title = info.title, name = name,
           kind = typed or E.TypeOf(info.eventType), typed = typed ~= nil, stamp = stamp,
@@ -131,6 +203,16 @@ function GE.List()
           answer = E.Answer(info.inviteStatus), status = info.inviteStatus, started = stamp <= now,
         }
       end
+    end
+  end
+  for _, e in ipairs(ScanPrivate()) do
+    local key = E.Key(e.title, e.stamp)
+    if e.stamp + GE.RUNNING > now and not taken[key] then
+      taken[key], private[key] = true, true
+      local typed, name = ParseAny(e.title)
+      items[#items + 1] = { id = e.id, key = key, title = e.title, name = name, kind = typed or E.TypeOf(e.eventType),
+        typed = typed ~= nil, stamp = e.stamp, calendarType = "PLAYER", private = true, answerable = true,
+        answer = E.Answer(e.status), status = e.status, started = e.stamp <= now }
     end
   end
   table.sort(items, function(a, b)
@@ -182,6 +264,17 @@ local function Place(item)
   opening = true
   local shown = ns.Try(C.GetMonthInfo, 0)
   if type(shown) ~= "table" or shown.month ~= t.month or shown.year ~= t.year then Call(C.SetAbsMonth, t.month, t.year) end
+  if item.private then
+    opening = nil
+    local y, m, d = E.Civil(item.stamp)
+    local offset, at = MonthOffset(C, y, m), nil
+    if not offset then return nil end
+    EachPrivate(C, offset, d, function(info, stamp, index)
+      if not at and E.Key(info.title, stamp) == item.key then at = index end
+    end)
+    if not at then return nil end
+    return offset, d, at
+  end
   -- by its ID, else by its place in the guild's list
   local sel = item.id and ns.Try(C.GetEventIndexInfo, item.id)
   if type(sel) ~= "table" or not sel.monthDay then sel = ns.Try(C.GetGuildEventSelectionInfo, item.index) end
@@ -251,7 +344,8 @@ end
 -- Since 2.2.0 Guildmanager offers it to the event's creator and the guild's officers only, also where the
 -- calendar would let other ranks delete. Who created it is known once the event was opened (GE.Detail).
 local function MayRemove(item)
-  return GE.IsCreator(item.key) or ns.Roster.IsOfficer(ns.PlayerName()) == true
+  -- (a private event is its creator's alone)
+  return GE.IsCreator(item.key) or (not item.private and ns.Roster.IsOfficer(ns.PlayerName()) == true)
 end
 
 function GE.CanRemove(item)
@@ -356,6 +450,7 @@ end
 
 -- CALENDAR_UPDATE_INVITE_LIST, CALENDAR_UPDATE_EVENT: the opened event changed
 function GE.OnEventChanged()
+  scan = nil
   if not opened then return end
   local key = ReadOpened()
   if key then
@@ -425,6 +520,7 @@ function GE.Answer(item, answer)
   end
   Trace("answer %s %s -> %s", item.key, tostring(answer), tostring(ok))
   if ok then
+    scan = nil
     item.answer = type(answer) == "number" and E.Answer(answer) or answer == "remove" and "open" or answer
     ns.Fire("EVENTS", "answer", item.key)
   end
@@ -560,6 +656,7 @@ end
 -- The new event is in the list: done
 local function CheckCreated()
   if not creating then return end
+  if creating.private then scan = nil end
   local item = GE.Find(creating.key)
   if not item then return end
   local done = creating
@@ -568,7 +665,14 @@ local function CheckCreated()
     -- an edit: what this client knew of the old one goes to the new key
     if created[done.old] then created[done.key] = true end
     if announced[done.old] then announced[done.key] = announced[done.old] end
-    if done.old ~= done.key then cache[done.old] = nil end
+    if done.old ~= done.key then
+      cache[done.old] = nil
+      local kept = done.private and GE.PrivateStore(done.old)
+      if kept then
+        GE.PrivateStore(done.key, true)
+        ns.DB().privateEvents[done.key], ns.DB().privateEvents[done.old] = kept, nil
+      end
+    end
     Trace("saved %s", done.key)
     ns.Fire("EVENTS", "saved", done.key)
     return
@@ -580,6 +684,11 @@ local function CheckCreated()
     GE.QueueGuild("new:" .. done.key, CreatedLine(done.title, done.stamp))
   end
   ns.Fire("EVENTS", "created", done.key)
+  if done.private and #done.invites > 0 then
+    local kept = GE.PrivateStore(done.key, true)
+    if kept then kept.want = done.invites end
+    ns.Print(ns.L.EV_INVITES_LEFT:format(#done.invites))
+  end
 end
 GE.CheckCreated = CheckCreated
 
@@ -641,8 +750,8 @@ local function Submit(C, form, first, send, old)
   for _, step in ipairs(steps) do
     if step[1] ~= nil and not Call(unpack(step)) then return nil, "api" end
   end
-  local mine = { title = title, stamp = form.stamp, key = E.Key(title, form.stamp), old = old, announce = form.announce,
-    at = Clock() }
+  local mine = { title = title, stamp = form.stamp, key = E.Key(title, form.stamp), old = old,
+    announce = form.announce and not form.private, private = form.private, invites = form.invites or {}, at = Clock() }
   creating = mine
   if not Call(send) then
     creating = nil
@@ -667,14 +776,49 @@ end
 -- locked }. Returns true, or nil and "name" | "past" | "trial" | "busy" | "api".
 function GE.Create(form)
   local C = Cal()
-  if not (C and C.CreateGuildSignUpEvent and C.AddEvent) then return nil, "api" end
+  local new = C and (form.private and C.CreatePlayerEvent or not form.private and C.CreateGuildSignUpEvent)
+  if not (new and C.AddEvent) then return nil, "api" end
   -- no check of CanEditGuildEvent here: it said no on WoW Forever for a rank that may create (found in
   -- game 2026-11-22); the server refuses a rank without the right (CALENDAR_UPDATE_ERROR, shown in the form)
   local trial, veteran = ns.Try(rawget(_G, "IsTrialAccount")), ns.Try(rawget(_G, "IsVeteranTrialAccount"))
   if (trial and trial ~= 0) or (veteran and veteran ~= 0) then
     return nil, "trial"
   end
-  return Submit(C, form, { C.CreateGuildSignUpEvent }, C.AddEvent)
+  return Submit(C, form, { new }, C.AddEvent)
+end
+
+-- Inviting the names picked in the form: the calendar takes them once the event exists, one a click. They
+-- wait in the event's store (want) until they stand in its invite list (the button of the Events tab).
+
+-- The names of an event still to be invited; those in the invite list now are taken off
+function GE.InvitesLeft(key)
+  local kept = GE.PrivateStore(key)
+  if not kept or type(kept.want) ~= "table" then return {} end
+  local detail, left = cache[key], {}
+  for _, name in ipairs(kept.want) do
+    local there = false
+    for _, invite in ipairs(detail and detail.invites or {}) do
+      if ns.Names.Same(invite.name, name) then there = true break end
+    end
+    if not there then left[#left + 1] = name end
+  end
+  kept.want = #left > 0 and left or nil
+  return left
+end
+
+-- Invites the next waiting name of an event (inside the click: WoW Forever takes an invitation from no timer,
+-- seen in game 2026-12-19), one a click. It goes to the end of the line, so a name the calendar refuses does
+-- not hold up the others; once it stands in the invite list it is taken off (InvitesLeft). Returns the name,
+-- or nil and "none" | "notopen" | "api".
+function GE.InviteRest(item)
+  local left = item and GE.InvitesLeft(item.key) or {}
+  local name = left[1]
+  if not name then return nil, "none" end
+  local ok, why = GE.InviteChar(item, name)
+  if not ok then return nil, why end
+  table.remove(left, 1)
+  left[#left + 1] = name
+  return name
 end
 
 -- Saves changes to an event of the list (inside the Speichern click). The event must be open in the
@@ -717,7 +861,7 @@ GE.REPOST_WAIT = 300
 
 -- (the start is checked against the clock: the Events tab keeps its list, and nothing refreshes it at the start)
 function GE.CanAnnounce(item)
-  return item ~= nil and not item.started and type(item.stamp) == "number" and item.stamp > GE.Now()
+  return item ~= nil and not item.private and not item.started and type(item.stamp) == "number" and item.stamp > GE.Now()
     and (GE.IsCreator(item.key) or GE.CanEdit(item))
 end
 
@@ -814,6 +958,7 @@ end
 
 -- CALENDAR_UPDATE_GUILD_EVENTS, CALENDAR_UPDATE_EVENT_LIST
 function GE.OnGuildEvents()
+  scan = nil
   if opening then return end -- (answered by our own GE.Open: nothing new in the list)
   local live = {}
   for _, item in ipairs(GE.List()) do live[item.key] = true end
@@ -833,7 +978,7 @@ end
 FillNext = function()
   if not filling or fillTimer then return end
   local wait = 2.5
-  if not (BlizzardShown() or InCombat() or (pendingOpen and Clock() - pendingOpen.at < 3)) then
+  if not ((opened and #GE.InvitesLeft(opened) > 0) or BlizzardShown() or InCombat() or (pendingOpen and Clock() - pendingOpen.at < 3)) then
     local next
     for _, item in ipairs(GE.List()) do
       local detail = cache[item.key]
@@ -926,7 +1071,7 @@ function GE.Tick()
     if left and not marks[item.key] then
       marks[item.key] = item.stamp
       if settings.eventRemind ~= false and item.answer ~= "no" then Remind(item, left) end
-      if settings.eventPost ~= false and left >= E.POST_ROOM then TakePart(item) end
+      if not item.private and settings.eventPost ~= false and left >= E.POST_ROOM then TakePart(item) end
     end
   end
 end
@@ -981,14 +1126,14 @@ function GE.Debug()
     lines[#lines + 1] = ("%s pictures: %d (%s)"):format(kind, type(textures) == "table" and #textures or 0, table.concat(names, ", "))
   end
   for _, item in ipairs(GE.List()) do
-    local sel = C and ns.Try(C.GetGuildEventSelectionInfo, item.index)
+    local sel = C and item.index and ns.Try(C.GetGuildEventSelectionInfo, item.index)
     local byId = C and item.id and ns.Try(C.GetEventIndexInfo, item.id)
     local function Where(t)
       if type(t) ~= "table" then return tostring(t) end
       return ("%s/%s/%s"):format(tostring(t.offsetMonths or t.offsetMonth), tostring(t.monthDay), tostring(t.eventIndex))
     end
     local detail = cache[item.key]
-    lines[#lines + 1] = ("%d %s id %s %s answer %s place %s byId %s detail %s"):format(item.index, item.key,
+    lines[#lines + 1] = ("%d %s id %s %s answer %s place %s byId %s detail %s"):format(item.index or 0, item.key,
       tostring(item.id), tostring(item.calendarType), item.answer, Where(sel), Where(byId),
       detail and (#detail.invites .. " answers") or "none")
   end
@@ -1002,4 +1147,5 @@ function GE.Reset()
   cache, opened, pendingOpen, pendingAnswer = {}, nil, nil, nil
   posted, created, creating, announced, running, claims, chatQueue = {}, {}, nil, {}, {}, E.NewClaims(), {}
   filling, fillTimer, lastLoad = nil, nil, -math.huge
+  scan, private = nil, {}
 end

@@ -29,6 +29,10 @@ local function KeyOk(v) return type(v) == "string" and #v <= 30 and v:match("^[%
 
 -- The catalog key picked for the event, nil when none
 function ED.Get(eventKey)
+  if ns.GameEvents.IsPrivate(eventKey) then
+    local kept = ns.GameEvents.PrivateStore(eventKey)
+    return kept and KeyOk(kept.dungeon) and kept.dungeon ~= "" and kept.dungeon or nil
+  end
   local rec = eventKey and All()[eventKey]
   return rec and rec.v ~= "" and rec.v or nil
 end
@@ -44,6 +48,14 @@ end
 
 -- Sets the pick of an event ("" or nil: none). old: the event's key before an edit (its pick goes away).
 function ED.Set(eventKey, dungeonKey, old)
+  -- a private event: the pick stays in this client (Game/Events.lua PrivateStore), the guild hears nothing
+  if ns.GameEvents.IsPrivate(eventKey) then
+    local kept = KeyOk(dungeonKey or "") and ns.GameEvents.PrivateStore(eventKey, true)
+    if not kept then return false end
+    kept.dungeon = dungeonKey or ""
+    ns.Fire("EVENTS", "dungeon", eventKey)
+    return true
+  end
   local all = Store(ns.GameDKP.Data())
   if not all or not StampOf(eventKey) or #eventKey > 160 then return false end
   dungeonKey = dungeonKey or ""

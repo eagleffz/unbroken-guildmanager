@@ -152,11 +152,22 @@ end
 -- median gap; { p1, p2, p3 } left to right, nil unless there are exactly two such gaps, or when a node has
 -- no readable posX
 local X_GAP = 2
-local function TabsByX(nodes)
+-- A node's x position; Forever has a talent ten times too far right (posX 102800 for 10280, Lightning
+-- Reflexes as AltsForever found), every real one lies below X_MAX
+local X_MAX = 20000
+local function PosX(node)
+  local x = Field(node, "posX")
+  if type(x) ~= "number" or ns.IsSecret(x) then return nil end
+  if x > X_MAX then x = x / 10 end
+  return x
+end
+
+-- The two x positions that part the three tabs, nil unless there are exactly two such gaps
+local function Cuts(nodes)
   local seen, xs = {}, {}
   for _, node in ipairs(nodes) do
-    local x = Field(node, "posX")
-    if type(x) ~= "number" or ns.IsSecret(x) then return nil end
+    local x = PosX(node)
+    if not x then return nil end
     if not seen[x] then
       seen[x] = true
       xs[#xs + 1] = x
@@ -177,9 +188,15 @@ local function TabsByX(nodes)
     if gap > X_GAP * median then cuts[#cuts + 1] = (xs[i] + xs[i + 1]) / 2 end
   end
   if #cuts ~= 2 then return nil end
+  return cuts
+end
+
+local function TabsByX(nodes)
+  local cuts = Cuts(nodes)
+  if not cuts then return nil end
   local points = { 0, 0, 0 }
   for _, node in ipairs(nodes) do
-    local x = node.posX
+    local x = PosX(node)
     local tab = x < cuts[1] and 1 or x < cuts[2] and 2 or 3
     points[tab] = points[tab] + (NodeRanks(node))
   end
@@ -215,6 +232,171 @@ local function TraitTabs(inspect)
   end
   if type(configID) ~= "number" or ns.IsSecret(configID) then return nil end
   return (TabsOf(configID, ReadConfig(configID)))
+end
+
+-- The single talents (the talent view, UI/TalentView.lua; record and layout format in Core/Talents.lua) ------
+-- Forever's dual spec: C_SpecializationInfo.GetActiveSpecGroup() names the group in use, GetNumSpecGroups()
+-- how many there are, and C_SpecializationInfo.GetCombatConfigIDForSpecGroup(group) each group's config (the
+-- way the game's own talent window finds it). Without them: the active config as the one group.
+
+local function NodeID(node)
+  local id = Field(node, "ID")
+  return type(id) == "number" and not ns.IsSecret(id) and id or nil
+end
+
+local function Round(v) return math.floor(v + 0.5) end
+
+-- The grid's step: the smallest gap above 50 between two values, 600 (Forever's) when there is none
+local function Step(values)
+  table.sort(values)
+  local step
+  for i = 2, #values do
+    local d = values[i] - values[i - 1]
+    if d > 50 and (not step or d < step) then step = d end
+  end
+  return step or 600
+end
+
+-- tabOf(node) of a config read: by subtree, by tree, or by x position; nil when none gives three tabs
+local function TabFinder(configID, read)
+  if #read.subOrder == 3 then
+    local index = {}
+    for i, sub in ipairs(read.subOrder) do index[sub] = i end
+    return function(node) local sub = SubTreeOf(configID, node) return sub and index[sub] end
+  end
+  if #read.trees == 3 then
+    local index = {}
+    for i, tree in ipairs(read.trees) do
+      for _, node in ipairs(tree.nodes) do index[node] = i end
+    end
+    return function(node) return index[node] end
+  end
+  if #read.trees == 1 and #read.subOrder == 0 then
+    local cuts = Cuts(read.trees[1].nodes)
+    if cuts then
+      return function(node)
+        local x = PosX(node)
+        return x and (x < cuts[1] and 1 or x < cuts[2] and 2 or 3)
+      end
+    end
+  end
+  return nil
+end
+
+-- The ranks string (Core/Talents.lua) of a config read
+local function RanksOf(read)
+  local ranks = {}
+  for _, tree in ipairs(read.trees) do
+    for _, node in ipairs(tree.nodes) do
+      local id, r = NodeID(node), NodeRanks(node)
+      if id and type(r) == "number" and r > 0 then ranks[id] = r end
+    end
+  end
+  return Tal.RanksString(ranks)
+end
+
+-- A talent's spell and icon: its entry's definition (0 where the game gives none)
+local function SpellOf(configID, node)
+  local entry = EntryOf(node)
+  local entryInfo, defInfo = Api("C_Traits", "GetEntryInfo"), Api("C_Traits", "GetDefinitionInfo")
+  if not (entry and entryInfo and defInfo) then return 0, 0 end
+  local def = Field(ns.Try(entryInfo, configID, entry), "definitionID")
+  if type(def) ~= "number" or ns.IsSecret(def) then return 0, 0 end
+  local info = ns.Try(defInfo, def)
+  local spell, icon = Field(info, "spellID"), Field(info, "overrideIcon")
+  if type(spell) ~= "number" or ns.IsSecret(spell) then spell = 0 end
+  if type(icon) ~= "number" or ns.IsSecret(icon) then icon = 0 end
+  if icon == 0 and spell > 0 then
+    local tex = ns.Try(Api("C_Spell", "GetSpellTexture"), spell)
+    if tex == nil then tex = ns.Try(rawget(_G, "GetSpellTexture"), spell) end
+    if type(tex) == "number" and not ns.IsSecret(tex) then icon = tex end
+  end
+  return spell, icon
+end
+
+-- The layout string (Core/Talents.lua) of a config read: columns count from each tab's leftmost talent,
+-- rows from the tree's top one; nil when the tabs cannot be told apart or no node has a position
+local function LayoutOf(configID, read)
+  local tabOf = TabFinder(configID, read)
+  if not tabOf then return nil end
+  local list, left, xs, ys, minY = {}, {}, { {}, {}, {} }, {}, nil
+  for _, tree in ipairs(read.trees) do
+    for _, node in ipairs(tree.nodes) do
+      local id, x, y, t = NodeID(node), PosX(node), Field(node, "posY"), tabOf(node)
+      if Field(node, "isVisible") ~= false and id and x and t and type(y) == "number" and not ns.IsSecret(y) then
+        list[#list + 1] = { node = node, id = id, x = x, y = y, t = t }
+        left[t] = math.min(left[t] or x, x)
+        xs[t][#xs[t] + 1] = x
+        ys[#ys + 1] = y
+        minY = math.min(minY or y, y)
+      end
+    end
+  end
+  if #list == 0 then return nil end
+  local stepX, stepY = math.min(Step(xs[1]), Step(xs[2]), Step(xs[3])), Step(ys)
+  local parts = {}
+  for _, e in ipairs(list) do
+    local col = math.max(0, math.min(9, Round((e.x - left[e.t]) / stepX)))
+    local row = math.max(0, math.min(15, Round((e.y - minY) / stepY)))
+    local most = Field(e.node, "maxRanks")
+    if type(most) ~= "number" or ns.IsSecret(most) or most < 1 then most = 1 end
+    local spell, icon = SpellOf(configID, e.node)
+    local to = {}
+    local edges = Field(e.node, "visibleEdges")
+    if type(edges) == "table" and not ns.IsSecret(edges) then
+      for _, edge in ipairs(edges) do
+        local target = Field(edge, "targetNode")
+        if type(target) == "number" and not ns.IsSecret(target) then to[#to + 1] = target end
+      end
+    end
+    parts[#parts + 1] = table.concat({ e.id, e.t, col, row, most, spell, icon, table.concat(to, "/") }, ",")
+  end
+  return table.concat(parts, ";")
+end
+
+-- The configs of the spec groups { [group] = configID } and the group in use, nil without the group API
+local function GroupConfigs()
+  local byGroup = Api("C_SpecializationInfo", "GetCombatConfigIDForSpecGroup")
+  local active = ns.Try(Api("C_SpecializationInfo", "GetActiveSpecGroup"))
+  if not byGroup or type(active) ~= "number" or ns.IsSecret(active) then return nil end
+  local count = ns.Try(rawget(_G, "GetNumSpecGroups"))
+  if count == nil then count = ns.Try(Api("C_SpecializationInfo", "GetNumSpecGroups")) end
+  if type(count) ~= "number" or ns.IsSecret(count) then count = active end
+  count = math.min(Tal.GROUPS, math.max(1, active, count))
+  local configs = {}
+  for group = 1, count do
+    local id = ns.Try(byGroup, group)
+    if type(id) == "number" and not ns.IsSecret(id) then configs[group] = id end
+  end
+  if not configs[active] then return nil end
+  return configs, active
+end
+
+-- The own single talents { ranks = { s1, s2? }, group }, the class's layout kept on the way; nil on a client
+-- with the old talent API (points only there) or when nothing could be read
+local function OwnSingle(classFile)
+  if rawget(_G, "GetTalentTabInfo") then return nil end
+  local configs, active = GroupConfigs()
+  if not configs then
+    local id = ns.Try(Api("C_ClassTalents", "GetActiveConfigID"))
+    if type(id) ~= "number" or ns.IsSecret(id) then return nil end
+    configs, active = { id }, 1
+  end
+  local ranks = {}
+  for group = 1, Tal.GROUPS do
+    local id = configs[group]
+    local read = id and ReadConfig(id)
+    if read then
+      ranks[group] = RanksOf(read)
+      if group == active and classFile then
+        local layout = LayoutOf(id, read)
+        if layout and Tal.KeepLayout(classFile, layout, true) then ns.Fire("TALENTS") end
+      end
+    end
+  end
+  if not ranks[active] then return nil end
+  if not ranks[1] then return { ranks = { ranks[active] }, group = 1 } end
+  return { ranks = ranks, group = active }
 end
 
 -- The three talent tabs of the player (inspect false) or of the inspected unit (inspect true): { { name?,
@@ -297,11 +479,17 @@ function GameTalents.ReadOwn(force)
   local trees = Tal.FromTabs(tabs)
   if not trees then return end
   local _, classFile, classID = ns.Try(rawget(_G, "UnitClass"), "player")
-  if not ns.AnySecret(classFile, classID) then RememberNames(classFile, NamesOf(tabs, classID)) end
+  if ns.AnySecret(classFile, classID) then
+    classFile, classID = nil, nil
+  else
+    RememberNames(classFile, NamesOf(tabs, classID))
+  end
   local key = ns.Names.Key(ns.PlayerName())
   local book = Book(guild)
   local have = book[key]
   local rec = { src = "self", trees = trees }
+  local single = OwnSingle(classFile)
+  if single then rec.ranks, rec.group = single.ranks, single.group end
   if not force and type(have) == "table" and have.src == "self" and Tal.Same(have, rec) and type(have.ts) == "number"
     and ns.Now() - have.ts < REFRESH then return end
   rec.ts = math.max(ns.Now(), type(have) == "table" and type(have.ts) == "number" and have.ts + 1 or 0)
@@ -331,7 +519,18 @@ function GameTalents.ReadInspect(unit, guid)
   local _, classFile, classID = ns.Try(rawget(_G, "UnitClass"), unit)
   if ns.AnySecret(classFile, classID) then classFile, classID = nil, nil end
   if classFile then RememberNames(classFile, NamesOf(tabs, classID)) end
-  return { trees = trees, classFile = classFile }
+  -- the single talents of the group the member uses (an inspect shows only that one), the layout on the way
+  local ranks
+  if not rawget(_G, "GetTalentTabInfo") then
+    local id = InspectConfigID()
+    local read = ReadConfig(id)
+    if read then
+      ranks = RanksOf(read)
+      local layout = classFile and LayoutOf(id, read)
+      if layout and Tal.KeepLayout(classFile, layout, true) then ns.Fire("TALENTS") end
+    end
+  end
+  return { trees = trees, classFile = classFile, ranks = ranks }
 end
 
 -- /ugm talentprobe: what the trait system of this client looks like, for the own active config and,
@@ -460,7 +659,21 @@ function GameTalents.StoreInspect(request, read)
   if ns.Anon.on or type(read) ~= "table" then return false end
   local guild = ns.GuildData()
   if not guild then return false end
-  if Tal.Merge(Book(guild), request.key, { ts = ns.Now(), src = "seen", trees = read.trees }) then
+  local rec = { ts = ns.Now(), src = "seen", trees = read.trees }
+  if type(read.ranks) == "string" then
+    -- an inspect sees the group in use only: the other one of what was known stays
+    local have = Book(guild)[request.key]
+    local known = type(have) == "table" and type(have.ranks) == "table" and have.ranks or nil
+    if known and known[1] and known[2] then
+      local group = known[2] == read.ranks and 2 or known[1] == read.ranks and 1 or (have.group == 2 and 2 or 1)
+      rec.ranks = { known[1], known[2] }
+      rec.ranks[group] = read.ranks
+      rec.group = group
+    else
+      rec.ranks, rec.group = { read.ranks }, 1
+    end
+  end
+  if Tal.Merge(Book(guild), request.key, rec) then
     ns.Fire("TALENTS", request.key)
     return true
   end

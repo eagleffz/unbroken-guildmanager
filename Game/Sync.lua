@@ -30,6 +30,9 @@
 --   member's talent points per tree ride with the gear (no message of their own); a GEAR may carry k
 --   without g, which older UnbrokenGM versions drop as a GEAR without items. Offered on a summary that names
 --   older talents (k), never to a UnbrokenGM that sends no k. Own talents only with settings.share.
+--   Since 2.4.0 k also carries n = {"nodeID:rank,...", ...} and a = group (the single talents per spec group),
+--   and a GEAR with the sender's own talents l = {c = classFile, s = layout} (Core/Talents.lua); older
+--   versions ignore both.
 --   SUM may carry r = {i, n} (since 1.9.2, Core/Protocol.lua SliceOf): too long for one message (a few
 --   hundred members on), the summary goes out in n slices, each naming only the members of slice i; b and
 --   j ride in every slice and count with the first. A UnbrokenGM before it reads a slice as a whole summary
@@ -644,8 +647,15 @@ local function SendGear(key, still)
   local name = (member and member.name) or (m and ns.Names.Normalize(m.fullName)) or key
   -- the own character's best item per slot rides along, so every client reaches the same item level
   local claim = IsOwnKey(key) and type(guild.gearBest) == "table" and guild.gearBest[key] or nil
+  -- with the own single talents goes the own class's tree layout (Core/Talents.lua), so everyone can draw them
+  local layout
+  if IsOwnKey(key) and tal and tal.ranks then
+    local _, classFile = ns.Try(rawget(_G, "UnitClass"), "player")
+    local s = not ns.IsSecret(classFile) and ns.Talents.LayoutString(classFile)
+    if s then layout = { c = classFile, s = s } end
+  end
   Send("GEAR", { m = name, g = rec and ns.Gear.Wire(rec, claim) or nil, k = tal and ns.Talents.Wire(tal) or nil,
-    v = cs and ns.CharStats.Wire(cs) or nil },
+    v = cs and ns.CharStats.Wire(cs) or nil, l = layout },
     { still = still, sent = function(at)
       if rec then Saw(seenGear, key, rec.ts, at) end
       if tal then Saw(seenTalents, key, tal.ts, at) end
@@ -988,6 +998,10 @@ local function OnGear(data, sender)
       if type(guild.charStats) ~= "table" then guild.charStats = {} end
       if ns.CharStats.Merge(guild.charStats, key, cs) then ns.Fire("CHARSTATS", key) end
     end
+  end
+  -- a class's tree layout beside the sender's own talents (optional)
+  if type(data.l) == "table" and ns.Names.Same(sender, data.m) and ns.Talents.KeepLayout(data.l.c, data.l.s, false) then
+    ns.Fire("TALENTS")
   end
   -- the talents beside the gear (optional, validated on their own)
   local tal = data.k ~= nil and ns.Talents.Validate(data.k, ns.Now())

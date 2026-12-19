@@ -3,7 +3,7 @@
 ## Notes: Guild window for WoW Forever: chat, members, census, professions and recipes, DKP with loot master, raid groups and raid bar. A fork of Guildy (GPL-3.0).
 ## Notes-deDE: Gildenfenster für WoW Forever: Chat, Mitglieder, Übersicht, Berufe und Rezepte, DKP mit Lootmaster, Raidgruppen und Raid-Leiste. Ein Fork von Guildy (GPL-3.0).
 ## Author: Unbroken (fork of Guildy by Conoar)
-## Version: 2.3.5
+## Version: 2.4.0
 ## IconTexture: Interface\Icons\INV_Shirt_GuildTabard_01
 ## X-Website: https://github.com/eagleffz/unbroken-guildmanager
 ## X-License: GPL-3.0-or-later
@@ -22,6 +22,8 @@ Locales\ukUA.lua
 Locales\ptBR.lua
 Locales\koKR.lua
 Locales\DKP.lua
+Locales\RaidCheck.lua
+Locales\Talents.lua
 Locales\Recipes.lua
 Locales\Locales.lua
 Core\Perf.lua
@@ -52,6 +54,8 @@ Core\Tenure.lua
 Core\Blacklist.lua
 Core\DKP.lua
 Core\RaidGroups.lua
+Core\RaidCheck.lua
+Core\RaidCooldowns.lua
 Core\LootTables.lua
 Core\Events.lua
 Core\GuildLog.lua
@@ -96,6 +100,8 @@ Game\MarketItems.lua
 Game\EventRoles.lua
 Game\EventDungeons.lua
 Game\RaidLog.lua
+Game\RaidCheck.lua
+Game\RaidCooldowns.lua
 Game\DKPDemo.lua
 Game\Bank.lua
 Game\Prices.lua
@@ -123,6 +129,7 @@ UI\Away.lua
 UI\Export.lua
 UI\ScorePanel.lua
 UI\CharacterPage.lua
+UI\TalentView.lua
 UI\Commands.lua
 UI\Notes.lua
 UI\ChatTimeline.lua
@@ -150,6 +157,8 @@ UI\DemoPanel.lua
 UI\BoardPopup.lua
 UI\DKPSounds.lua
 UI\DKPHud.lua
+UI\RaidCheck.lua
+UI\RaidCooldowns.lua
 UI\DKPTrade.lua
 UI\RaidGroups.lua
 UI\TabManage.lua

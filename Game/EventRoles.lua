@@ -5,6 +5,8 @@
 --     event key: Core/Events.lua Events.Key (title@stamp, stamp in calendar minutes); gone 3 days after it
 --   Shared on the DKP channel (Game/DKP.lua): DSUM carries er = { t, n }; DROL { l = { {k, v, ts, by}, ... } }
 --   Who may set it: the character's player (its family or account), officers.
+--   A private event (Game/Events.lua): nothing goes to the guild. The role stays in the event's own store and is
+--   whispered to its creator and moderators only: EVPR { k = event key, v = role }.
 local _, ns = ...
 
 local Roles = {}
@@ -41,6 +43,11 @@ end
 -- The role name signed up with for the event, nil when none was chosen
 function Roles.Get(eventKey, name)
   if not eventKey or not name then return nil end
+  if ns.GameEvents.IsPrivate(eventKey) then
+    local kept = ns.GameEvents.PrivateStore(eventKey)
+    local v = kept and type(kept.roles) == "table" and kept.roles[ns.Names.Key(name)]
+    return OK[v] and v ~= "" and v or nil
+  end
   local rec = All()[Id(eventKey, name)]
   return rec and rec.v ~= "" and rec.v or nil
 end
@@ -54,8 +61,53 @@ local function Prune(all)
   end
 end
 
+local told = {} -- "event key#leader key" -> the role told this session
+
+-- Tells the own role for a private event to its creator and moderators who are online
+local function TellPrivate(eventKey)
+  local kept = ns.GameEvents.PrivateStore(eventKey)
+  local detail = ns.GameEvents.Detail(eventKey)
+  local v = kept and type(kept.roles) == "table" and kept.roles[ns.Names.Key(ns.PlayerName())]
+  if not OK[v] or not detail or #eventKey > 160 then return end
+  for _, invite in ipairs(detail.invites or {}) do
+    local leads = invite.mod == "CREATOR" or invite.mod == "MODERATOR"
+      or (detail.creator and ns.Names.Same(invite.name, detail.creator))
+    local m = leads and not ns.Names.Same(invite.name, ns.PlayerName()) and ns.Roster.Find(invite.name)
+    local id = Id(eventKey, invite.name)
+    if m and m.online and told[id] ~= v then
+      told[id] = v
+      ns.GameDKP.Send("EVPR", { k = eventKey, v = v }, "WHISPER", m.name)
+    end
+  end
+end
+
+-- the event was opened again: a creator who was offline before learns the role now
+ns.On("EVENTS", function(kind, key)
+  if kind == "detail" and ns.GameEvents.IsPrivate(key) then TellPrivate(key) end
+end)
+
+ns.GameDKP.GROUP.EVPR = function(d, sender)
+  if type(d) ~= "table" or type(d.k) ~= "string" or #d.k > 160 or type(d.v) ~= "string" or not OK[d.v] then return end
+  if ns.Names.Same(sender, ns.PlayerName()) or not ns.GameEvents.Find(d.k) or not ns.GameEvents.IsPrivate(d.k) then return end
+  local kept = ns.GameEvents.PrivateStore(d.k, true)
+  if not kept then return end
+  if type(kept.roles) ~= "table" then kept.roles = {} end
+  kept.roles[ns.Names.Key(sender)] = d.v
+  ns.Fire("EVENTS", "role", d.k)
+end
+
 -- Sets the player's role for an event ("" clears it). Returns true, or false and why.
 function Roles.Set(eventKey, role, forName)
+  if ns.GameEvents.IsPrivate(eventKey) then
+    if not OK[role or ""] then return false, "role" end
+    local kept = ns.GameEvents.PrivateStore(eventKey, true)
+    if not kept then return false, "member" end
+    if type(kept.roles) ~= "table" then kept.roles = {} end
+    kept.roles[ns.Names.Key(forName or ns.PlayerName())] = role or ""
+    ns.Fire("EVENTS", "role", eventKey)
+    TellPrivate(eventKey)
+    return true
+  end
   local all = Store(ns.GameDKP.Data())
   if not all then return false, "member" end
   if not OK[role or ""] then return false, "role" end

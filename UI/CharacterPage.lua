@@ -572,6 +572,10 @@ local function Build()
   page.Prev = shell:Left(NavButton(shell.Bar, "LEFT", L.CHAR_PREV, function() page:Browse(-1) end), 12)
   page.Next = shell:Left(NavButton(shell.Bar, "RIGHT", L.CHAR_NEXT, function() page:Browse(1) end), 4)
   page.NavText = shell:Left(W.Text(shell.Bar, "GameFontDisableSmall"), 10)
+  page.Talents = shell:Right(W.Button(shell.Bar, L.TV_BUTTON, function()
+    if page.member then UI.TalentView.Open(ns.Roster.Find(page.member.key) or page.member) end
+  end, 90, { small = true }))
+  W.Tooltip(page.Talents, L.TV_BUTTON, L.TV_BUTTON_TIP)
 
   -- hero card --------------------------------------------------------------------------------------
   local hero = W.Box(pageBody)

@@ -63,26 +63,35 @@ RG.ROLE_ORDER = { "tank", "heal", "melee", "ranged" }
 
 -- The raid buffs and what brings them: a class in the group (spell: its name in the client's language,
 -- icon: when the spell is not known to the client). key: the text when neither is there.
+-- The raid check (Core/RaidCheck.lua) looks for the buffs with `needs`: "all", or the classes that want
+-- it (a start, the guild may change it: RC-03 of the raid check's requirements). alt: the group versions
+-- (Prayer of Fortitude, Greater Blessings, ...), they count too. Auras, totems, Healthstone, Trueshot,
+-- Thorns and Blood Pact are left out: they show only near their giver or are no buff on the player.
+local MANA = { PRIEST = true, MAGE = true, WARLOCK = true, DRUID = true, PALADIN = true, SHAMAN = true, HUNTER = true }
+local CASTER = { PRIEST = true, MAGE = true, WARLOCK = true, DRUID = true, PALADIN = true, SHAMAN = true }
+local PHYSICAL = { WARRIOR = true, ROGUE = true, HUNTER = true }
+local NOT_TANK = { PRIEST = true, MAGE = true, WARLOCK = true, DRUID = true, PALADIN = true, SHAMAN = true, HUNTER = true,
+  ROGUE = true }
 RG.BUFFS = {
-  { key = "FORT", class = "PRIEST", spell = 1243, icon = "Spell_Holy_WordFortitude" },
-  { key = "SHADOWPROT", class = "PRIEST", spell = 976, icon = "Spell_Shadow_AntiShadow" },
-  { key = "INTELLECT", class = "MAGE", spell = 1459, icon = "Spell_Holy_MagicalSentry" },
-  { key = "WILD", class = "DRUID", spell = 1126, icon = "Spell_Nature_Regeneration" },
-  { key = "KINGS", class = "PALADIN", spell = 20217, icon = "Spell_Magic_MageArmor" },
-  { key = "MIGHT", class = "PALADIN", spell = 19740, icon = "Spell_Holy_FistOfJustice" },
+  { key = "FORT", class = "PRIEST", spell = 1243, icon = "Spell_Holy_WordFortitude", alt = { 21562 }, needs = "all" },
+  { key = "SHADOWPROT", class = "PRIEST", spell = 976, icon = "Spell_Shadow_AntiShadow", alt = { 27683 }, needs = "all" },
+  { key = "INTELLECT", class = "MAGE", spell = 1459, icon = "Spell_Holy_MagicalSentry", alt = { 23028 }, needs = MANA },
+  { key = "WILD", class = "DRUID", spell = 1126, icon = "Spell_Nature_Regeneration", alt = { 21849 }, needs = "all" },
+  { key = "KINGS", class = "PALADIN", spell = 20217, icon = "Spell_Magic_MageArmor", alt = { 25898 }, needs = "all" },
+  { key = "MIGHT", class = "PALADIN", spell = 19740, icon = "Spell_Holy_FistOfJustice", alt = { 25782 }, needs = PHYSICAL },
   { key = "WINDFURY", class = "SHAMAN", spell = 8512, icon = "Spell_Nature_Windfury" },
-  { key = "SHOUT", class = "WARRIOR", spell = 6673, icon = "Ability_Warrior_BattleShout" },
+  { key = "SHOUT", class = "WARRIOR", spell = 6673, icon = "Ability_Warrior_BattleShout", needs = PHYSICAL },
   { key = "HEALTHSTONE", class = "WARLOCK", spell = 6201, icon = "INV_Stone_04" },
   { key = "TRUESHOT", class = "HUNTER", spell = 19506, icon = "Ability_TrueShot", talent = true },
-  { key = "WISDOM", class = "PALADIN", spell = 19742, icon = "Spell_Holy_SealOfWisdom" },
-  { key = "SALVATION", class = "PALADIN", spell = 1038, icon = "Spell_Holy_SealOfSalvation" },
+  { key = "WISDOM", class = "PALADIN", spell = 19742, icon = "Spell_Holy_SealOfWisdom", alt = { 25894 }, needs = CASTER },
+  { key = "SALVATION", class = "PALADIN", spell = 1038, icon = "Spell_Holy_SealOfSalvation", alt = { 25895 }, needs = NOT_TANK },
   { key = "DEVOTION", class = "PALADIN", spell = 465, icon = "Spell_Holy_DevotionAura" },
   { key = "STRENGTH_EARTH", class = "SHAMAN", spell = 8075, icon = "Spell_Nature_EarthBindTotem" },
   { key = "GRACE_AIR", class = "SHAMAN", spell = 8835, icon = "Spell_Nature_InvisibilityTotem" },
   { key = "MANA_SPRING", class = "SHAMAN", spell = 5675, icon = "Spell_Nature_ManaRegenTotem" },
   { key = "THORNS", class = "DRUID", spell = 467, icon = "Spell_Nature_Thorns" },
   { key = "BLOOD_PACT", class = "WARLOCK", spell = 6307, icon = "Spell_Shadow_BloodBoil" },
-  { key = "DIVINE_SPIRIT", class = "PRIEST", spell = 14752, icon = "Spell_Holy_DivineSpirit", talent = true },
+  { key = "DIVINE_SPIRIT", class = "PRIEST", spell = 14752, icon = "Spell_Holy_DivineSpirit", talent = true, alt = { 27681 }, needs = CASTER },
 }
 
 -- The game's role icons (the group finder's), as text: "|T...|t"

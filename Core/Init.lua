@@ -93,6 +93,8 @@ local HANDLERS = {
   CHARACTER_POINTS_CHANGED = function() ns.GameTalents.OnPointsChanged() end,
   TRAIT_CONFIG_UPDATED = function() ns.GameTalents.OnPointsChanged() end, -- WoW Forever's trait talents
   TRAIT_CONFIG_LIST_UPDATED = function() ns.GameTalents.OnPointsChanged() end, -- the config is ready
+  ACTIVE_TALENT_GROUP_CHANGED = function() ns.GameTalents.OnPointsChanged() end, -- a switch of the spec group
+  PLAYER_SPECIALIZATION_CHANGED = function() ns.GameTalents.OnPointsChanged() end,
   UPDATE_MOUSEOVER_UNIT = function()
     ns.GameStats.TryUnit("mouseover")
     ns.GameBlacklist.OnUnit("mouseover", "seen")
@@ -368,6 +370,19 @@ SlashCmdList.UNBROKENGM = function(msg)
     for _, line in ipairs(ns.GameBank.Debug()) do ns.Print(line) end
   elseif msg == "events glow" then
     ns.GameEvents.TestGlow()
+  elseif msg == "check" then
+    ns.UI.RaidCheck.Toggle() -- the raid check (UI/RaidCheck.lua)
+  elseif msg == "check buffs" then
+    ns.GameRaidCheck.ListOwn()
+  elseif msg == "check demo" then
+    ns.GameRaidCheck.DemoToggle()
+  elseif msg == "cds demo" then
+    ns.GameRaidCDs.DemoToggle()
+  elseif msg == "cds" then
+    ns.UI.RaidCDs.Toggle() -- the cooldown bars (UI/RaidCooldowns.lua)
+  elseif msg:match("^cds add %d+$") or msg:match("^cds remove %d+$") then
+    local add, id = msg:match("^cds (%a+) (%d+)$")
+    if ns.GameRaidCDs.Add(id, add == "add") then ns.Print(ns.L.RCD_ADDED:format(id)) else ns.Print(ns.L.RCD_ERR_ADD) end
   elseif msg == "events" then
     for _, line in ipairs(ns.GameEvents.Debug()) do ns.Print(line) end
   elseif msg == "ding" then

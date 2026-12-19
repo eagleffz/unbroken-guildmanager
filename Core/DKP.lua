@@ -52,6 +52,7 @@ DKP.DEFAULTS = {
   ctaWho = "all",   -- who may call: "all" members or "officers" only
   ctaPause = 5,     -- minutes between two calls of one player (0: no pause)
   ctaChat = true,   -- a call is also told in the guild chat (each player can leave it out for their calls)
+  rcFlask = "either", -- the raid check (Core/RaidCheck.lua): "flask" only, or a flask "either" both elixirs
   blacklist = true, -- the guild's blacklist (Game/Blacklist.lua): tab, warnings, tooltip line, menu entry
   tabRanks = true,  -- the Ranks tab for everyone (officers switch it off in the management tab)
   tabInfo = true,   -- the Info & Log tab for everyone
@@ -80,7 +81,7 @@ DKP.DEFAULTS = {
 -- the choices of the text settings
 local SHOW = { all = true, officers = true, off = true }
 local CHOICES = {
-  system = { dkp = true, sr = true, lc = true, both = true }, lcVotes = { open = true, anon = true }, ctaWho = { all = true, officers = true },
+  system = { dkp = true, sr = true, lc = true, both = true }, lcVotes = { open = true, anon = true }, ctaWho = { all = true, officers = true }, rcFlask = { flask = true, either = true },
   showOverview = SHOW, showFame = SHOW, showAttunes = SHOW, showRep = SHOW, showInfo = SHOW, showRanks = SHOW, showDkp = SHOW,
   showLc = SHOW, showReserves = SHOW,
 }

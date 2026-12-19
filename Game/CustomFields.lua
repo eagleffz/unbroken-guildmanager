@@ -4,7 +4,7 @@
 --     id "t1".."t4": the title of column 1..4 (at most TITLE_MAX characters)
 --     id "s1".."s4": "1" when column 1..4 shows to every player, "" (default) for the officers only
 --     id "<charKey>#1".."#4": a member's value in column 1..4 (at most VALUE_MAX characters)
---     id "x<dungeon key>": "1" when that raid is left out of the event planner's raid list, "" shown
+--     id "x<dungeon key>": of versions before 2.4.0 (a raid left out of the event planner): kept and passed on, not used
 --   Shared on the DKP channel (Game/DKP.lua): DSUM carries cf = { t, n }; DFLD { l = { {k, v, ts, by}, ... } }
 --   Taken from officers only (by the author's rank); the newest wins.
 local _, ns = ...
@@ -97,14 +97,6 @@ local function Set(id, text, max)
   ns.GameDKP.Send("DFLD", { l = { { k = id, v = rec.v, ts = rec.ts, by = rec.by } } }, "GUILD")
   return true
 end
-
--- Whether the officers left a raid (its dungeon key, Core/Stats.lua) out of the event planner
-function Fields.RaidHidden(key)
-  local rec = All()["x" .. tostring(key)]
-  return rec ~= nil and rec.v == "1"
-end
-
-function Fields.SetRaidHidden(key, hidden) return Set("x" .. tostring(key), hidden and "1" or "", 1) end
 
 function Fields.SetTitle(i, text) return Set("t" .. i, text, Fields.TITLE_MAX) end
 function Fields.SetValue(name, i, text) return Set(ns.Names.Key(name) .. "#" .. i, text, Fields.VALUE_MAX) end

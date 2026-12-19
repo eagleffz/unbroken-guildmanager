@@ -212,6 +212,7 @@ local function Build(panel)
     { key = "orderPopup", text = L.NOTIFY_ORDER_POPUP, on = true },
     { key = "marketPopup", text = L.NOTIFY_MARKET_POPUP, on = true },
     { key = "ctaPopup", text = L.NOTIFY_CTA_POPUP, on = true },
+    { key = "raidCheckAuto", text = L.NOTIFY_RAIDCHECK, on = true },
     { key = "ctaNoInstance", text = L.NOTIFY_CTA_INSTANCE, on = true, quiet = true }, -- (on is the quiet way)
     { key = "ding60", text = L.NOTIFY_DING, tip = L.OPTIONS_DING, on = true },
     { head = L.NOTIFY_CHAT },

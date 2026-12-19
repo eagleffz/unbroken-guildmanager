@@ -61,6 +61,119 @@ local function Trees(list)
   return { list[1], list[2], list[3] }
 end
 
+-- The single talents (since 2.4.0, for the talent view UI/TalentView.lua): a record may carry
+--   ranks = { "nodeID:rank,nodeID:rank", "..." }  the nodes with points, per spec group (dual spec: two)
+--   group = 1 | 2                                   the spec group in use (trees are its points)
+-- and on the wire n = ranks, a = group. Where the nodes stand is the class's tree layout, the same for every
+-- member of a class and kept account-wide: UnbrokenGMDB.talentTrees[classFile] = { s = layout, own = true? },
+-- read from the own config or an inspect (Game/Talents.lua), or sent along with a member's own talents
+-- (GEAR l = { c = classFile, s = layout }, Game/Sync.lua). A layout is "node;node;...", a node
+-- "id,tab,col,row,maxRanks,spellID,iconID,target/target" (col and row from 0, targets: the nodes it leads to).
+Talents.MAX_RANKS_LEN = 1500
+Talents.MAX_LAYOUT_LEN = 6000
+Talents.GROUPS = 2
+
+local function IsRanks(s) return type(s) == "string" and #s <= Talents.MAX_RANKS_LEN and s:match("^[%d:,]*$") ~= nil end
+function Talents.IsLayout(s)
+  return type(s) == "string" and s ~= "" and #s <= Talents.MAX_LAYOUT_LEN and s:match("^[%d,;/]*$") ~= nil
+end
+
+-- { [nodeID] = rank } of a ranks string
+function Talents.ParseRanks(s)
+  local ranks = {}
+  if type(s) ~= "string" then return ranks end
+  for id, r in s:gmatch("(%d+):(%d+)") do ranks[tonumber(id)] = tonumber(r) end
+  return ranks
+end
+
+-- The ranks string of { [nodeID] = rank }: the nodes with points, by ID
+function Talents.RanksString(ranks)
+  local ids = {}
+  for id, r in pairs(ranks) do if r > 0 then ids[#ids + 1] = id end end
+  table.sort(ids)
+  for i, id in ipairs(ids) do ids[i] = id .. ":" .. ranks[id] end
+  return table.concat(ids, ",")
+end
+
+-- A layout string worked out: { nodes = { { id, tab, col, row, max, spell, icon, to = { id } } }, byId,
+-- cols = { highest column per tab }, rows = highest row }, nil when it holds no node. Parsed once per string.
+local parsed = {}
+function Talents.ParseLayout(s)
+  if not Talents.IsLayout(s) then return nil end
+  if parsed[s] then return parsed[s] end
+  local layout = { nodes = {}, byId = {}, cols = { 0, 0, 0 }, rows = 0 }
+  for part in s:gmatch("[^;]+") do
+    local id, tab, col, row, most, spell, icon, to = part:match("^(%d+),(%d),(%d+),(%d+),(%d+),(%d+),(%d+),([%d/]*)$")
+    id, tab, col, row = tonumber(id), tonumber(tab), tonumber(col), tonumber(row)
+    if id and tab and tab >= 1 and tab <= 3 and col <= 9 and row <= 15 then
+      local node = { id = id, tab = tab, col = col, row = row, max = math.max(1, tonumber(most)),
+        spell = tonumber(spell), icon = tonumber(icon), to = {} }
+      if node.spell == 0 then node.spell = nil end
+      if node.icon == 0 then node.icon = nil end
+      for target in to:gmatch("%d+") do node.to[#node.to + 1] = tonumber(target) end
+      layout.nodes[#layout.nodes + 1] = node
+      layout.byId[id] = node
+      layout.cols[tab] = math.max(layout.cols[tab], col)
+      layout.rows = math.max(layout.rows, row)
+    end
+  end
+  if #layout.nodes == 0 then return nil end
+  parsed[s] = layout
+  return layout
+end
+
+-- The kept layout of classFile, worked out (ParseLayout), or nil
+function Talents.LayoutOf(classFile)
+  local db = ns.DB()
+  local trees = db and db.talentTrees
+  local kept = type(trees) == "table" and type(classFile) == "string" and trees[classFile]
+  return type(kept) == "table" and Talents.ParseLayout(kept.s) or nil
+end
+
+function Talents.LayoutString(classFile)
+  local db = ns.DB()
+  local kept = db and type(db.talentTrees) == "table" and db.talentTrees[classFile]
+  return type(kept) == "table" and Talents.IsLayout(kept.s) and kept.s or nil
+end
+
+-- Keeps the layout s of classFile; own: read in this client (wins over one sent by others). True when taken.
+function Talents.KeepLayout(classFile, s, own)
+  local db = ns.DB()
+  if not db or type(classFile) ~= "string" or not classFile:match("^%u+$") or not Talents.IsLayout(s) then return false end
+  if not Talents.ParseLayout(s) then return false end
+  if type(db.talentTrees) ~= "table" then db.talentTrees = {} end
+  local have = db.talentTrees[classFile]
+  if type(have) == "table" and have.s == s then
+    if own then have.own = true end
+    return false
+  end
+  if type(have) == "table" and have.own and not own then return false end
+  db.talentTrees[classFile] = { s = s, own = own or nil }
+  return true
+end
+
+-- Points per tab of a ranks string in a layout: { p1, p2, p3 }
+function Talents.Spent(layout, s)
+  local spent, ranks = { 0, 0, 0 }, Talents.ParseRanks(s)
+  for _, node in ipairs(layout and layout.nodes or {}) do
+    local r = ranks[node.id]
+    if r then spent[node.tab] = spent[node.tab] + math.min(r, node.max) end
+  end
+  return spent
+end
+
+local function RanksList(raw)
+  if type(raw) ~= "table" then return nil end
+  local list = {}
+  for i = 1, Talents.GROUPS do
+    if raw[i] ~= nil then
+      if not IsRanks(raw[i]) then return nil end
+      list[i] = raw[i]
+    end
+  end
+  return list[1] and list or nil
+end
+
 -- A record from the guild (wire form) as stored, or nil
 function Talents.Validate(raw, now)
   if type(raw) ~= "table" or not IsInt(raw.ts) or raw.ts <= 0 or raw.ts > now + 300 then return nil end
@@ -68,13 +181,20 @@ function Talents.Validate(raw, now)
   if not trees then return nil end
   local rec = { ts = raw.ts, src = Talents.SOURCES[raw.src] and raw.src or "relay", trees = trees }
   if IsInt(raw.s) and raw.s > 0 then rec.spec = raw.s end
+  local ranks = RanksList(raw.n)
+  if ranks then
+    rec.ranks = ranks
+    rec.group = IsInt(raw.a) and raw.a >= 1 and raw.a <= Talents.GROUPS and ranks[raw.a] and raw.a or 1
+  end
   return rec
 end
 
--- The wire form of a stored record (s: the main tree's specialization ID, where known)
+-- The wire form of a stored record (s: the main tree's specialization ID, where known; n, a: the single
+-- talents per spec group and the group in use)
 function Talents.Wire(rec)
+  local ranks = RanksList(rec.ranks)
   return { ts = rec.ts, src = rec.src, p = { rec.trees[1], rec.trees[2], rec.trees[3] },
-    s = IsInt(rec.spec) and rec.spec > 0 and rec.spec or nil }
+    s = IsInt(rec.spec) and rec.spec > 0 and rec.spec or nil, n = ranks, a = ranks and rec.group or nil }
 end
 
 -- Newer wins; at the same time the member's own reading wins. True when rec was taken.
@@ -95,7 +215,11 @@ function Talents.Same(a, b)
   for i = 1, 3 do
     if a.trees[i] ~= b.trees[i] then return false end
   end
-  return true
+  local ar, br = type(a.ranks) == "table" and a.ranks or {}, type(b.ranks) == "table" and b.ranks or {}
+  for i = 1, Talents.GROUPS do
+    if ar[i] ~= br[i] then return false end
+  end
+  return (a.group or 1) == (b.group or 1)
 end
 
 -- { [nameKey] = ts } of the records younger than MAX_AGE

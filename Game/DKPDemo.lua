@@ -118,6 +118,14 @@ function Demo.StopAll()
     ns.GameSR.DemoOff()
     any = true
   end
+  if ns.GameRaidCheck and ns.GameRaidCheck.demo then
+    ns.GameRaidCheck.DemoToggle(false)
+    any = true
+  end
+  if ns.GameRaidCDs and ns.GameRaidCDs.demo then
+    ns.GameRaidCDs.DemoToggle(false)
+    any = true
+  end
   ns.Print(any and ns.L.DEMO_ALL_OFF or ns.L.DEMO_NONE)
   ns.Fire("DEMO")
   return any

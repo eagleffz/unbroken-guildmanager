@@ -131,7 +131,7 @@ local function OpenBlizzard(item)
     if load then pcall(load, "Blizzard_Calendar") end
   end
   local open = rawget(_G, "CalendarFrame_OpenToGuildEventIndex")
-  if item and open then
+  if item and item.index and open then -- (a private event has no place in the guild's list)
     pcall(open, item.index)
   elseif rawget(_G, "ToggleCalendar") then
     pcall(rawget(_G, "ToggleCalendar"))
@@ -308,6 +308,17 @@ local function BuildDetail(view, box)
     view:RenderDetail()
   end, 170, { small = true })
   W.Tooltip(d.Invite, L.EV_INVITE_ALL, L.EV_INVITE_RAID_TIP)
+  -- a private event: the names the calendar has not taken yet (Game/Events.lua InviteRest)
+  d.InviteRest = W.Button(d, "", function()
+    local item = view:PickedItem()
+    local name, why = GE.InviteRest(item)
+    if not name and why == "notopen" then ns.Print(L.EV_ERR_NOTOPEN) elseif not name and why == "api" then ns.Print(L.EV_ERR_API) end
+    view:RenderDetail()
+  end, 170, { small = true })
+  W.Tooltip(d.InviteRest, L.EV_INVITE_REST_TITLE, function()
+    local item = view:PickedItem()
+    return item and L.EV_INVITE_REST_TIP:format(table.concat(GE.InvitesLeft(item.key), ", ")) or nil
+  end)
   -- the creator (or who may edit) invites more characters to the event: a guild member's name, completed
   -- while typing (W.MemberBox); they stand in the list as invited and can answer themselves
   d.AddLabel = W.Text(d, "GameFontHighlightSmall", L.EV_ADD_CHAR)
@@ -714,8 +725,76 @@ local function BuildForm(view, box)
   f.Desc.EditBox:SetMaxLetters(255)
   f.Desc:SetScript("OnSizeChanged", function(self, width) self.EditBox:SetWidth(math.max(50, width or 300)) end)
 
+  -- private: only the invited see it. The row below holds who is invited then, else the post in guild chat
+  f.Private = Check(f, L.EV_FORM_PRIVATE)
+  f.Private:SetPoint("TOPLEFT", f.DescBox, "BOTTOMLEFT", -4, -8)
+  f.Private:SetScript("OnClick", function() view:FormChanged() end)
+  f.PrivateHint = W.Text(f, "GameFontDisableSmall", L.EV_FORM_PRIVATE_HINT)
+  f.PrivateHint:SetPoint("LEFT", f.Private.Label, "RIGHT", 8, 0)
   f.Announce = Check(f, L.EV_FORM_ANNOUNCE)
-  f.Announce:SetPoint("TOPLEFT", f.DescBox, "BOTTOMLEFT", -4, -10)
+  f.Announce:SetPoint("TOPLEFT", f.Private, "BOTTOMLEFT", 0, -2)
+
+  f.invites = {}
+  local function Invited(name)
+    for _, n in ipairs(f.invites) do if ns.Names.Same(n, name) then return true end end
+    return false
+  end
+  local function Invite(name)
+    if type(name) ~= "string" or name == "" or ns.Names.Same(name, ns.PlayerName()) or Invited(name) then return end
+    f.invites[#f.invites + 1] = name
+  end
+  f.InviteRow = ns.CreateFrame("Frame", nil, f)
+  f.InviteRow:SetPoint("TOPLEFT", f.Private, "BOTTOMLEFT", 4, -2)
+  f.InviteRow:SetPoint("RIGHT", f, "RIGHT", 0, 0)
+  f.InviteRow:SetHeight(24)
+  f.InviteRow:Hide()
+  f.InviteName = W.MemberBox(f.InviteRow, 140, function(m)
+    Invite(m.name)
+    view:FormChanged()
+  end, { skip = function(m) return Invited(m.name) end })
+  f.InviteName:SetPoint("LEFT", 6, 0)
+  W.Tooltip(f.InviteName, L.EV_FORM_INVITE, L.EV_FORM_INVITE_TIP)
+  f.InviteAdd = W.Button(f.InviteRow, L.EV_ADD_BUTTON, function() f.InviteName.Submit() end, 80, { small = true })
+  f.InviteAdd:SetPoint("LEFT", f.InviteName, "RIGHT", 6, 0)
+  -- everyone of a loot roster at once (Game/LootWish.lua)
+  f.InviteRoster = W.MenuButton(f.InviteRow, L.EV_FORM_INVITE_ROSTER, function()
+    local items = { { text = L.EV_FORM_INVITE_ROSTER, isTitle = true } }
+    for _, r in ipairs(ns.GameLW and ns.GameLW.Rosters() or {}) do
+      local members = ns.GameLW.Members(r)
+      items[#items + 1] = { text = ("%s  |cff999999%d|r"):format(r.n, #members), disabled = #members == 0, onClick = function()
+        for _, member in ipairs(members) do Invite(member.name) end
+        view:FormChanged()
+      end }
+    end
+    if #items == 1 then items[2] = { text = L.EV_FORM_INVITE_NO_ROSTER, disabled = true } end
+    return items
+  end, 120)
+  f.InviteRoster:SetPoint("LEFT", f.InviteAdd, "RIGHT", 6, 0)
+  f.InviteList = W.MenuButton(f.InviteRow, "", function()
+    local items = { { text = #f.invites > 0 and L.EV_FORM_INVITE_REMOVE or L.EV_FORM_INVITE_NONE, isTitle = true } }
+    local names = {}
+    for _, name in ipairs(f.invites) do names[#names + 1] = name end
+    table.sort(names)
+    for _, name in ipairs(names) do
+      local m = ns.Roster.Find(name)
+      items[#items + 1] = { text = m and W.ClassName(m.name, m.classFile) or name, onClick = function()
+        for i, n in ipairs(f.invites) do if n == name then table.remove(f.invites, i) break end end
+        W.CloseMenu()
+        view:FormChanged()
+      end }
+    end
+    if #items <= 21 then return items end
+    -- a whole raid is longer than the screen: fifteen names a submenu, "A – F"
+    local parts = { items[1] }
+    for first = 2, #items, 15 do
+      local last = math.min(first + 14, #items)
+      local part = {}
+      for i = first, last do part[#part + 1] = items[i] end
+      parts[#parts + 1] = { text = names[first - 1]:match("^[^%-]+") .. " – " .. names[last - 1]:match("^[^%-]+"), submenu = part }
+    end
+    return parts
+  end, 130)
+  f.InviteList:SetPoint("LEFT", f.InviteRoster, "RIGHT", 6, 0)
   f.Lock = Check(f, L.EV_FORM_LOCK)
   f.Lock:SetPoint("TOPLEFT", f.Announce, "BOTTOMLEFT", 0, -2)
   f.LockHint = W.Text(f, "GameFontDisableSmall", L.EV_FORM_LOCK_HINT)
@@ -827,6 +906,7 @@ local function Build(panel)
     local sub = TypeMark(item.kind) .. " " .. E.Clock(h, mi) .. " · " .. Colored(COLORS[item.kind] or COLORS.other, GE.Labels()[item.kind])
     local detail = GE.Detail(item.key)
     if detail and detail.locked then sub = sub .. " · " .. L.EV_FORM_LOCK end
+    if item.private then sub = sub .. " · " .. Colored("c8a0ff", L.EV_PRIVATE) end
     row.Sub:SetText(sub)
     if not item.answerable then
       row.Answer:SetText("")
@@ -946,6 +1026,7 @@ local function Build(panel)
     d.Title:SetText(DungeonMark(item.dungeon, 26) .. item.name)
     local badge = TypeMark(item.kind) .. " " .. Colored(COLORS[item.kind] or COLORS.other, GE.Labels()[item.kind])
     if item.dungeon and not item.dungeon.raid then badge = badge .. "  ·  " .. DungeonLevels(item.dungeon) end
+    if item.private then badge = badge .. "  ·  " .. Colored("c8a0ff", L.EV_PRIVATE_BADGE) end
     d.Badge:SetText(badge)
     local date, clock = ShownDate(item.stamp)
     local parts = { date, clock, Relative(item.stamp + shift, now + shift) }
@@ -1045,7 +1126,10 @@ local function Build(panel)
     local chatLeft = ns.GameRaidGroups.ChatLeft()
     d.Invite:SetText(chatLeft > 0 and L.EV_INVITE_NEXT:format(chatLeft) or (yes > 5 and L.EV_INVITE_RAID or L.EV_INVITE_ALL))
     local canInvite = (yes > 0 or chatLeft > 0) and leader and true or false
-    for _, entry in ipairs({ { d.Edit, canEdit }, { d.Announce, GE.CanAnnounce(item) }, { d.Invite, canInvite } }) do
+    local waiting = item.private and canEdit and #GE.InvitesLeft(item.key) or 0
+    d.InviteRest:SetText(L.EV_INVITE_REST:format(waiting))
+    for _, entry in ipairs({ { d.Edit, canEdit }, { d.Announce, GE.CanAnnounce(item) }, { d.InviteRest, waiting > 0 },
+      { d.Invite, canInvite } }) do
       local button, shown = entry[1], entry[2] and true or false
       button:SetShown(shown)
       if shown then
@@ -1098,6 +1182,11 @@ local function Build(panel)
       if picked then
         for _, dungeon in ipairs(Dungeons()) do
           if dungeon.key == picked then item.dungeon = dungeon end
+        end
+      elseif item.private and (item.kind == "raid" or item.kind == "dungeon") then
+        -- the invited are not told the pick: the title counts where it is the exact name
+        for _, dungeon in ipairs(Dungeons()) do
+          if dungeon.name == item.name and dungeon.raid == (item.kind == "raid") then item.dungeon = dungeon end
         end
       end
       if item.dungeon and item.kind == "other" then item.kind = item.dungeon.raid and "raid" or "dungeon" end
@@ -1154,7 +1243,6 @@ local function Build(panel)
     local now = GE.Now() + f.shift
     local today = math.floor(now / 1440)
     f.editing = editing
-    f.Heading:SetText(editing and L.EV_FORM_EDIT_TITLE or L.EV_FORM_TITLE)
     if editing then
       GE.Open(editing) -- saving needs it open in the client
       local detail = GE.Detail(editing.key)
@@ -1180,8 +1268,10 @@ local function Build(panel)
     local detail = editing and GE.Detail(editing.key)
     f.Lock:SetChecked(detail and detail.locked or false)
     f.Announce:SetChecked(not editing)
-    f.Announce:SetShown(not editing)
-    f.Announce.Label:SetShown(not editing)
+    -- (the calendar cannot turn a guild event into a private one, or back)
+    f.Private:SetChecked(editing and editing.private or false)
+    f.invites = {}
+    f.InviteName:SetText("")
     f.Error:SetText("")
     f.Create:SetEnabled(true)
     f.Create:SetText(editing and L.EV_FORM_SAVE or L.EV_FORM_CREATE)
@@ -1197,6 +1287,7 @@ local function Build(panel)
     f:Hide()
     f.Name:ClearFocus()
     f.Desc.EditBox:ClearFocus()
+    f.InviteName:ClearFocus()
     if not quiet then self:Refresh() end
   end
 
@@ -1214,11 +1305,8 @@ local function Build(panel)
     if picking then
       f.WhenLabel:SetPoint("TOPLEFT", f.Picker, "BOTTOMLEFT", -FORM_LABEL, -14)
       local choices = {}
-      -- (raids the officers left out on the Management tab do not show, unless picked already)
-      local F = ns.GameFields
       for _, dungeon in ipairs(Dungeons()) do
-        local hidden = dungeon.raid and F and F.RaidHidden(dungeon.key) and not (f.dungeon and f.dungeon.key == dungeon.key)
-        if dungeon.raid == (f.kind == "raid") and not hidden then choices[#choices + 1] = dungeon end
+        if dungeon.raid == (f.kind == "raid") then choices[#choices + 1] = dungeon end
       end
       f.choices = choices
       local picked = f.dungeon and f.dungeon.raid == (f.kind == "raid") and f.dungeon
@@ -1227,6 +1315,14 @@ local function Build(panel)
     else
       f.WhenLabel:SetPoint("TOPLEFT", f.TypeLabel, "BOTTOMLEFT", 0, -20)
     end
+    local only, editing = f.Private:GetChecked() and true or false, f.editing ~= nil
+    f.Heading:SetText(editing and L.EV_FORM_EDIT_TITLE or only and L.EV_FORM_PRIVATE_TITLE or L.EV_FORM_TITLE)
+    f.Private:SetEnabled(not editing)
+    f.Announce:SetShown(not editing and not only)
+    f.Announce.Label:SetShown(not editing and not only)
+    f.InviteRow:SetShown(not editing and only)
+    f.InviteList:SetText(L.EV_FORM_INVITED:format(#f.invites))
+    f.Remind:SetText(only and L.EV_FORM_REMIND_PRIVATE or L.EV_FORM_REMIND)
     local now, today = GE.Now(), FormToday()
     f.Date:SetText(E.ShortDate((f.day or today) * 1440, GE.DayNames(), L.EV_MONTH_FIRST == "1"))
     f.Hour:SetText(("%02d"):format(f.hour or 0))
@@ -1250,10 +1346,16 @@ local function Build(panel)
   -- inside the click: AddEvent needs the key press
   function view:Submit()
     local send = f.editing and function(form) return GE.Edit(f.editing, form) end or GE.Create
+    local only = f.Private:GetChecked() == true
+    local invites = {}
+    if only and not f.editing then
+      for _, name in ipairs(f.invites) do invites[#invites + 1] = name end
+    end
     local ok, err = send({
+      private = only or nil, invites = invites,
       title = f.Name:GetText() or "", kind = f.kind or "other", stamp = FormStamp(),
       description = f.Desc.EditBox:GetText() or "", locked = f.Lock:GetChecked() == true,
-      announce = not f.editing and f.Announce:GetChecked() == true,
+      announce = not f.editing and not only and f.Announce:GetChecked() == true,
     })
     if not ok then
       self:FormError(ERRORS[err] or L.EV_ERR_API)

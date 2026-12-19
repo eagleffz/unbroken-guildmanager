@@ -26,7 +26,7 @@ local function Build()
   frame = f
   f:SetFrameStrata("HIGH")
   f:SetToplevel(true)
-  f:SetSize(476, 318)
+  f:SetSize(476, 346)
   f:SetClampedToScreen(true)
   f:EnableMouse(true)
   f:SetMovable(true)
@@ -115,6 +115,10 @@ local function Build()
     { L.DEMO_PANEL_T_WISH, function() Tab("wishlist") end },
     { L.DEMO_PANEL_T_DKP, function() Tab("dkp") end },
   })
+  Row({
+    { L.DEMO_PANEL_RC, function() ns.GameRaidCheck.DemoToggle() end, L.DEMO_PANEL_RC_TIP, "Rc" },
+    { L.DEMO_PANEL_RCD, function() ns.GameRaidCDs.DemoToggle() end, L.DEMO_PANEL_RCD_TIP, "Rcd" },
+  })
 
   f.Stop = W.Button(f, "|cffff5a4a" .. L.DEMO_STOP_ALL .. "|r", function()
     Demo().StopAll()
@@ -142,6 +146,8 @@ function DP.Refresh()
   frame.State:SetText(#on > 0 and ("|cffff9933" .. L.DEMO_PANEL_ON:format(table.concat(on, ", ")) .. "|r")
     or Gray(L.DEMO_PANEL_OFF))
   frame.Dkp:SetText(dkp and not lc and L.DEMO_PANEL_DKP_OFF or L.DEMO_PANEL_DKP)
+  if frame.Rc then frame.Rc:SetText(ns.GameRaidCheck and ns.GameRaidCheck.demo and L.DEMO_PANEL_RC_OFF or L.DEMO_PANEL_RC) end
+  if frame.Rcd then frame.Rcd:SetText(ns.GameRaidCDs and ns.GameRaidCDs.demo and L.DEMO_PANEL_RCD_OFF or L.DEMO_PANEL_RCD) end
   frame.Stop:SetEnabled(#on > 0)
 end
 

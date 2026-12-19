@@ -327,6 +327,13 @@ function HUD.Refresh()
       end
     end
 
+    -- the raid check (UI/RaidCheck.lua): how many lack something; a click opens the dashboard
+    local notReady = ns.GameRaidCheck and ns.GameRaidCheck.NotReady()
+    if notReady then
+      Add(notReady > 0 and ("|cffffd100" .. L.RC_HUD:format(notReady) .. "|r") or ("|cff999999" .. L.RC_HUD_OK .. "|r"),
+        { action = function() UI.RaidCheck.Show() end })
+    end
+
     -- officers: boss kills, presence, reminders
     if raid then
       local present, total, missing = Presence(raid)
@@ -428,6 +435,6 @@ function HUD.Toggle()
   HUD.Refresh()
 end
 
-for _, event in ipairs({ "DKP", "DKP_RAID", "DKP_ACTIVE", "DKP_SESSION", "DKP_LOOT", "LC" }) do
+for _, event in ipairs({ "DKP", "DKP_RAID", "DKP_ACTIVE", "DKP_SESSION", "DKP_LOOT", "LC", "RAIDCHECK" }) do
   ns.On(event, function() HUD.Refresh() end)
 end
